@@ -1,4 +1,8 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
+
+import appcontracts.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

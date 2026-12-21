@@ -1,7 +1,7 @@
 import Foundation
 
 /// Ends a subscription.
-package typealias Cancel = @MainActor () -> Void
+typealias Cancel = @MainActor () -> Void
 
 // MARK: - Provided value (host side)
 
@@ -25,17 +25,17 @@ public final class ProvidedValue<T: Sendable> {
     for observer in observers.values { observer(newValue) }
   }
 
-  package func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 {
+  func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 {
     nextToken += 1
     observers[nextToken] = observer
     return nextToken
   }
 
-  package func removeObserver(_ token: UInt64) {
+  func removeObserver(_ token: UInt64) {
     observers[token] = nil
   }
 
-  package var observerCount: Int { observers.count }
+  var observerCount: Int { observers.count }
 }
 
 // MARK: - Subscription
@@ -157,12 +157,12 @@ private final class PendingRegistration {
 }
 
 /// A value listener JavaScript registered, removed from JavaScript's thread.
-package final class JSListener: @unchecked Sendable {
+@_spi(Generated) public final class JSListener: @unchecked Sendable {
   private let onRemove: () -> Void
 
   init(_ onRemove: @escaping () -> Void) { self.onRemove = onRemove }
 
-  package func remove() { onRemove() }
+  public func remove() { onRemove() }
 }
 
 // MARK: - React-provided value

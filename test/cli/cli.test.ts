@@ -21,7 +21,7 @@ function project() {
   return dir
 }
 
-const outputs = ['--js', 'out/js', '--specs', 'out/specs', '--swift', 'out/swift', '--kotlin', 'out/kotlin']
+const outputs = ['--out', 'out']
 
 function cli(cwd: string, ...args: string[]) {
   let stdout = ''
@@ -52,9 +52,9 @@ describe('contracts generate', () => {
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
     expect(r.code).toBe(0)
-    expect(r.stdout).toContain('wrote 28 files')
-    expect(filesUnder(join(dir, 'out'))).toContain('specs/contracts.manifest.json')
-    expect(filesUnder(join(dir, 'out')).length).toBe(28)
+    expect(r.stdout).toContain('wrote 41 files')
+    expect(filesUnder(join(dir, 'out'))).toContain('contracts.manifest.json')
+    expect(filesUnder(join(dir, 'out')).length).toBe(41)
   })
 
   test('a contract with diagnostics: prints them, exits non-zero and writes nothing', () => {
@@ -182,7 +182,7 @@ describe('contracts generate', () => {
     const dir = project()
     cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     const expected = snapshot(join(dir, 'out'))
-    rmSync(join(dir, 'out', 'specs', 'contracts.manifest.json'))
+    rmSync(join(dir, 'out', 'contracts.manifest.json'))
     writeFileSync(join(dir, 'out', 'specs', 'Contracts.nitro.ts'), '// what was there before the first run\n')
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
@@ -193,7 +193,7 @@ describe('contracts generate', () => {
   test('a file that already holds the new output is not a conflict, whatever the manifest says', () => {
     const dir = project()
     cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
-    rmSync(join(dir, 'out', 'specs', 'contracts.manifest.json'))
+    rmSync(join(dir, 'out', 'contracts.manifest.json'))
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
     expect(r.code).toBe(0)
@@ -204,7 +204,7 @@ describe('contracts generate', () => {
 test('never removes a file outside the output folders, even when the manifest lists it', () => {
   const dir = project()
   cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
-  const manifestFile = join(dir, 'out', 'specs', 'contracts.manifest.json')
+  const manifestFile = join(dir, 'out', 'contracts.manifest.json')
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
   manifest.files.push({ path: '../../contracts/shop.contract.ts', sha256: '0' })
   writeFileSync(manifestFile, JSON.stringify(manifest))
@@ -276,9 +276,52 @@ describe('contracts generate --check', () => {
 
 describe('@gamitolab/contracts usage', () => {
   test('--help prints the usage with every option', () => {
-    const r = cli(PKG, '--help')
+    const r = cli(project(), '--help')
     expect(r.code).toBe(0)
-    for (const option of ['generate', '--js', '--specs', '--swift', '--kotlin', '--manifest', '--check']) expect(r.stdout).toContain(option)
+    for (const option of ['--out', '--module', '--env', '--check', '--help', '-h']) expect(r.stdout).toContain(option)
+  })
+
+  test('without arguments it reads src/**/*.contract.ts and writes ./contracts', () => {
+    const dir = project()
+    mkdirSync(join(dir, 'src', 'shop'), { recursive: true })
+    copyFileSync(join(SAMPLES, 'orders.contract.ts'), join(dir, 'src', 'shop', 'orders.contract.ts'))
+    rmSync(join(dir, 'contracts'), { recursive: true })
+    expect(cli(dir, 'generate')).toMatchObject({ code: 0, stderr: '' })
+    expect(readFileSync(join(dir, 'contracts', 'index.ts'), 'utf8')).toContain("export * from './js/orders.contract.generated'")
+  })
+
+  test('an --out that is a file, or inside one, is a usage error', () => {
+    const dir = project()
+    for (const out of ['contracts/shop.contract.ts', 'contracts/shop.contract.ts/deeper']) {
+      const r = cli(dir, 'generate', 'contracts/*.contract.ts', '--out', out)
+      expect(r.code).toBe(2)
+      expect(r.stderr).toContain(`--out ${out}`)
+    }
+  })
+
+  test('the environment follows the app, and --env overrides it', () => {
+    const dir = project()
+    const environment = () => JSON.parse(readFileSync(join(dir, 'out', 'nitro.json'), 'utf8')).environment
+    const generate = (...more: string[]) => cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs, ...more)
+    expect(generate().code).toBe(0)
+    expect(environment()).toBe('react-native')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { 'nitro-ui-renderer': '0.7.0' } }))
+    expect(generate().code).toBe(0)
+    expect(environment()).toBe('bare')
+    expect(generate('--env', 'react-native').code).toBe(0)
+    expect(environment()).toBe('react-native')
+    expect(generate('--env', 'web').code).toBe(2)
+  })
+
+  test('--module names the Swift module, the Kotlin package, the C++ library and the npm package', () => {
+    const dir = project()
+    expect(cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs, '--module', 'ShopContracts').code).toBe(0)
+    expect(filesUnder(join(dir, 'out'))).toContain('kotlin/facade/shopcontracts/Shop.kt')
+    expect(JSON.parse(readFileSync(join(dir, 'out', 'package.json'), 'utf8')).name).toBe('shop-contracts')
+    expect(readFileSync(join(dir, 'out', 'Package.swift'), 'utf8')).toContain('name: "ShopContractsCore"')
+    for (const bad of ['shop', 'NitroUIThing', 'NitroContracts', 'Shop-Contracts', 'A'.repeat(25)]) {
+      expect(cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs, '--module', bad).code).toBe(2)
+    }
   })
 
   test('-h prints the same usage as --help and exits 0', () => {
@@ -314,35 +357,10 @@ describe('@gamitolab/contracts usage', () => {
     usageError(cli(dir, 'generate', 'contr*', ...outputs), 'no file matches contr*')
   })
 
-  test('a file given as an output folder is a usage error that names the option and the file', () => {
-    const dir = project()
-    const args = ['generate', 'contracts/*.contract.ts', '--js', 'contracts/shop.contract.ts', '--specs', 'out/specs', '--swift', 'out/swift', '--kotlin', 'out/kotlin']
-    usageError(cli(dir, ...args), '--js contracts/shop.contract.ts is a file; it must be a folder')
-    usageError(bin(dir, ...args), '--js contracts/shop.contract.ts is a file; it must be a folder')
-    const inside = ['generate', 'contracts/*.contract.ts', '--js', 'out/js', '--specs', 'out/specs', '--swift', 'contracts/shop.contract.ts/swift', '--kotlin', 'out/kotlin']
-    usageError(cli(dir, ...inside), '--swift contracts/shop.contract.ts/swift is inside contracts/shop.contract.ts, which is a file; it must be a folder')
-    expect(existsSync(join(dir, 'out'))).toBe(false)
-  })
-
-  test('a directory given as the manifest file is a usage error that names it', () => {
-    const dir = project()
-    const args = ['generate', 'contracts/*.contract.ts', ...outputs, '--manifest', 'contracts']
-    usageError(cli(dir, ...args), '--manifest contracts is a directory; it must be a file')
-    usageError(bin(dir, ...args), '--manifest contracts is a directory; it must be a file')
-    expect(existsSync(join(dir, 'out'))).toBe(false)
-  })
-
   test('an unknown command and an unknown short option are usage errors that name them', () => {
     usageError(cli(PKG, 'frobnicate'), 'unknown command "frobnicate"; the command is "generate"')
     usageError(bin(PKG, 'frobnicate', 'x.contract.ts'), 'unknown command "frobnicate"; the command is "generate"')
     usageError(cli(PKG, 'generate', 'x.contract.ts', ...outputs, '-x'), 'unknown option -x')
-  })
-
-  test('a missing output folder is a usage error', () => {
-    const dir = project()
-    const r = cli(dir, 'generate', 'contracts/*.contract.ts', '--js', 'out/js')
-    expect(r.code).toBe(2)
-    expect(r.stderr).toContain('--specs')
   })
 
   test('an unknown option is a usage error', () => {

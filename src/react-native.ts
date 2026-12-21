@@ -9,7 +9,7 @@ import { setEnvironment } from './runtime/surface'
 
 /** The native half in this package: it follows each root view and the life of the React Native instance. */
 interface ReactNativeHost extends TurboModule {
-  connected(): void
+  connected(): number
   track(surfaceId: string): void
 }
 
@@ -27,7 +27,7 @@ setEnvironment({
     }
     return id
   },
-  connected: () => host?.connected(),
+  connected: () => void host?.connected(),
 })
 
 export * from './index'

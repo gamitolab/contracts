@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { hashContract } from '../../src/generator/canonical'
-import { NITRO_MODULE, SWIFT } from '../../src/generator/emit/names'
+import { SWIFT } from '../../src/generator/emit/names'
 import { emitSet, readSet, SETS, type SetName } from './helpers'
 
 /**
@@ -11,9 +11,9 @@ import { emitSet, readSet, SETS, type SetName } from './helpers'
 const LEAK = /margelo|NitroModules|NitroUI|Nitro[A-Z][a-zA-Z]*Core|HybridObject|AnyMap|Promise<|ArrayBuffer|Callback|Variant_|com\.margelo/
 
 test('the leak pattern catches the Nitro core module and any NitroUI name, not the facade module', () => {
-  expect(LEAK.test(NITRO_MODULE.appleModule)).toBe(true)
+  expect(LEAK.test('NitroUICore')).toBe(true)
   expect(LEAK.test('NitroUIRuntime')).toBe(true)
-  expect(LEAK.test(`import ${SWIFT.facadeModule}`)).toBe(false)
+  expect(LEAK.test(`import ${SWIFT.runtimeModule}`)).toBe(false)
 })
 
 const sets = Object.keys(SETS) as SetName[]
@@ -131,13 +131,13 @@ describe('a host void call to a React provider is sent through ContractCore', ()
 
   test('Swift: sendToJS decides whether JavaScript runs here or on its own thread', () => {
     const body = member(adapter('swift-core', '/HybridShop.swift'), 'trackEvent: { event in')
-    expect(body).toContain('try ContractCore.sendToJS(js, NitroContracts.Shop.self, member: "trackEvent") { try provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }')
+    expect(body).toContain('try ContractCore.sendToJS(js, AppContracts.Shop.self, member: "trackEvent") { try provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }')
     expect(body).not.toContain('callAndForget')
   })
 
   test('Kotlin: sendToJS decides whether JavaScript runs here or on its own thread', () => {
     const body = member(adapter('kotlin-core', '/HybridShop.kt'), 'trackEvent = { event ->')
-    expect(body).toContain('ContractCore.sendToJS(js, com.gamitolab.contracts.Shop, "trackEvent") { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }')
+    expect(body).toContain('ContractCore.sendToJS(js, appcontracts.Shop, "trackEvent") { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }')
     expect(body).not.toContain('callAndForget')
   })
 

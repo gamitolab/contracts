@@ -1,5 +1,5 @@
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// The four resolution rules (`ContractRuntime.resolve`; `ruleN` in a test name is resolution rule N), provider
 /// changes and handles.

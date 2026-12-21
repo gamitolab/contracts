@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// JavaScript on its own thread (React Native): a real second thread stands in for it, and `wake` posts to that
 /// thread's queue as Nitro's callbacks do.

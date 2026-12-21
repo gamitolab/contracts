@@ -1,5 +1,5 @@
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// Runtime lifecycle and the thread rule.
 @MainActor

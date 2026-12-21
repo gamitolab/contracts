@@ -29,4 +29,4 @@ export {
   type Manifest,
   type OutputRoots,
 } from './emit'
-export { FIXED_RUNTIME, GENERATOR_BIN, KOTLIN, NITRO_MODULE, SPEC, SWIFT, TS, nitroConfig } from './emit/names'
+export { FIXED_RUNTIME, GENERATOR_BIN, isModuleName, KOTLIN, moduleNames, type ModuleNames, SPEC, SWIFT, TS, nitroConfig } from './emit/names'

@@ -22,32 +22,56 @@ export const EMITTER_VERSION = 1
 /** The generator command. */
 export const GENERATOR_BIN = 'contracts'
 
-/**
- * The Nitro module that holds the emitted specs and nitrogen's output. Its `nitro.json` must use these values
- * (`nitroConfig()`); the Kotlin package of nitrogen's code follows from `androidNamespace`.
- *
- * The Apple module and the Android C++ library may not start with `NitroUI`, which Nitro UI's
- * CLI reserves for the framework's own modules (`discoverModules` refuses them). The C++ and Android namespaces stay:
- * the CLI only asks them to be unique, and the Kotlin package of nitrogen's code derives from `androidNamespace`.
- */
-export const NITRO_MODULE = {
-  cxxNamespace: ['contracts'],
-  appleModule: 'NitroContractsCore',
-  androidNamespace: ['contracts'],
-  cxxLibName: 'NitroContractsCore',
-  /** The npm package nitrogen's runtime and the specs import. */
-  runtimePackage: 'nitro-core',
-} as const
+/** The npm package the specs import Nitro's types from. Types only, so it is the same for every environment. */
+export const NITRO_TYPES = 'nitro-core'
 
-/** The `nitro.json` the generated Nitro module needs (written by whoever sets the module up, not by the emitters). */
-export function nitroConfig(): Record<string, unknown> {
+/** The names of one generated module. An app has one; a library that brings its own contracts has its own. */
+export interface ModuleNames {
+  /** The Swift module the app imports, and the root of every other name: `AppContracts`. */
+  readonly swift: string
+  /** The Swift module of the Nitro adapters, and the C++ library: `AppContractsCore`. */
+  readonly core: string
+  /** The Kotlin package the app imports: `appcontracts`. */
+  readonly kotlin: string
+  /** The Kotlin package of nitrogen's code and the adapters. */
+  readonly kotlinCore: string
+  /** The C++ namespace, below `margelo::nitro`. */
+  readonly namespace: string
+  /** The npm name: `app-contracts`. */
+  readonly npm: string
+}
+
+export const DEFAULT_MODULE = 'AppContracts'
+
+/** nitrogen writes the module name into its file names, so its length is part of their limit. */
+export const MODULE_NAME_MAX = 24
+
+/** A Swift module name that every other name can derive from, short enough, and that neither Nitro UI nor the runtime uses. */
+export const isModuleName = (name: string) => /^[A-Z][A-Za-z0-9]*$/.test(name) && name.length <= MODULE_NAME_MAX && !/^(NitroUI|NitroModules|NitroContracts$|Contracts$)/.test(name)
+
+export function moduleNames(swift: string = DEFAULT_MODULE): ModuleNames {
+  const namespace = swift.toLowerCase()
   return {
-    environment: 'bare',
-    cxxNamespace: [...NITRO_MODULE.cxxNamespace],
-    apple: { moduleName: NITRO_MODULE.appleModule },
-    android: { namespace: [...NITRO_MODULE.androidNamespace], cxxLibName: NITRO_MODULE.cxxLibName },
-    // `test/` holds golden spec files of other contract sets; they are not part of the module.
-    ignorePaths: ['**/node_modules', '**/.build', '**/.swiftpm', '**/test/**'],
+    swift,
+    core: `${swift}Core`,
+    kotlin: namespace,
+    kotlinCore: `com.margelo.nitro.${namespace}`,
+    namespace,
+    npm: swift.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(),
+  }
+}
+
+/** The environments nitrogen distinguishes: the npm package its JavaScript loads Nitro from, and its Android build. */
+export type NitroEnvironment = 'bare' | 'react-native'
+
+/** The `nitro.json` of a generated module. */
+export function nitroConfig(names: ModuleNames = moduleNames(), environment: NitroEnvironment = 'bare'): Record<string, unknown> {
+  return {
+    environment,
+    cxxNamespace: [names.namespace],
+    apple: { moduleName: names.core },
+    android: { namespace: [names.namespace], cxxLibName: names.core },
+    ignorePaths: ['**/node_modules'],
   }
 }
 
@@ -116,10 +140,10 @@ export const TS = {
   reasons: REASONS,
 } as const
 
-/** Swift names. `facadeModule` is what the app imports; `coreModule` holds nitrogen's code and the adapters. */
+/** Swift names. */
 export const SWIFT = {
-  facadeModule: 'NitroContracts',
-  coreModule: NITRO_MODULE.appleModule,
+  /** The module of the fixed runtime. The generated one exports it again, so the app imports one module. */
+  runtimeModule: 'NitroContracts',
   /** Entry point (`Contracts.provide`, `Contracts.consume`); only doc comments name it. */
   entryPoint: 'Contracts',
   /** The error a consumer call or `Contracts.provide` throws, its cause field and the cause cases. */
@@ -165,10 +189,12 @@ export const SWIFT = {
   toFacade: (type: string) => `toFacade${type}`,
 } as const
 
-/** Kotlin names. `facadePackage` is what the app imports. */
+/** Kotlin names. */
 export const KOTLIN = {
-  facadePackage: 'com.gamitolab.contracts',
-  corePackage: `com.margelo.nitro.${NITRO_MODULE.androidNamespace.join('.')}`,
+  /** The package of the fixed runtime. */
+  runtimePackage: 'com.gamitolab.contracts',
+  /** What marks the runtime's functions that only generated code calls. */
+  optIn: 'InternalContractsApi',
   /** `object Contracts`: avoids `kotlinx.coroutines.channels.Channel`. */
   entryPoint: 'Contracts',
   /** `Throwable.cause` is taken, so the cause field is `reason` here too. */
@@ -245,21 +271,10 @@ export const FIXED_RUNTIME = {
 } as const
 
 /**
- * Every other type the fixed native runtime declares at top level (any access level), in the facade module or Kotlin
- * package the generated facade compiles into, or in the core module nitrogen's types compile into. A contract
- * or a contract type may not take one; `test/generator/runtime-names.test.ts` scans the runtime sources against it.
+ * The runtime's other public types. The app sees them next to the generated ones, so a contract or a contract type may
+ * not take their names. `test/generator/runtime-names.test.ts` scans the runtime's sources against this list.
  */
-export const NATIVE_RUNTIME_NAMES: readonly string[] = [
-  // Both platforms
-  'ContractRuntime', 'ContractIntegration', 'JSRuntime', 'JSListener', 'ValueMirror', 'Wire', 'Relay', 'RelayKey',
-  'ListenerOwner', 'RuntimeNames',
-  // Swift
-  'Cancel', 'StartedSource', 'UncheckedBox', 'PendingRegistration',
-  // Kotlin
-  'MainThread', 'MainThreadPort', 'Line', 'LineProvider', 'ValueAccess', 'FlatJson', 'ReasonNames', 'WireNames',
-  // Kotlin, Android library only (android/nitro/kotlin)
-  'AndroidMainThread',
-]
+export const NATIVE_RUNTIME_NAMES: readonly string[] = ['ContractIntegration', 'InternalContractsApi', 'JSListener', 'JSRuntime']
 
 export const SWIFT_FIXED = Object.keys(FIXED_RUNTIME.swift)
 export const KOTLIN_FIXED = Object.keys(FIXED_RUNTIME.kotlin)

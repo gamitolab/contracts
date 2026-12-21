@@ -1,4 +1,8 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
+
+import appcontracts.*
 
 // A hand-written contract in the generator's Kotlin shape, for a `Value<string | undefined>` member, which the
 // `samples` goldens do not have (the Swift tests' `Maybe`).

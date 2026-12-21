@@ -1,3 +1,5 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 import java.util.concurrent.TimeUnit
@@ -17,7 +19,8 @@ import kotlin.concurrent.withLock
  * sides cannot block each other. Main never waits without a limit: a call React has not answered in time fails with
  * `TimedOut`, and if React had not started it, it never runs.
  */
-internal class JSRuntime private constructor(val generation: Long, private val wake: () -> Unit) {
+@InternalContractsApi
+class JSRuntime private constructor(internal val generation: Long, private val wake: () -> Unit) {
   private enum class Side { MAIN, SCRIPT }
 
   private enum class State { WAITING, RUNNING, DONE }
@@ -33,30 +36,30 @@ internal class JSRuntime private constructor(val generation: Long, private val w
   private val forScript = ArrayDeque<Call>()
   private var closed = false
 
-  val isClosed: Boolean get() = monitor.withLock { closed }
+  internal val isClosed: Boolean get() = monitor.withLock { closed }
 
   /** Whether the caller runs on this runtime's thread. */
-  val isCurrent: Boolean get() = Thread.currentThread() === owner
+  internal val isCurrent: Boolean get() = Thread.currentThread() === owner
 
   /** Runs [body] on main and waits for its result. Called on the JavaScript thread. */
-  fun <R> onMain(body: () -> R): R = cross(Side.MAIN, scriptPatience, waitsForEnd = true, body)
+  internal fun <R> onMain(body: () -> R): R = cross(Side.MAIN, scriptPatience, waitsForEnd = true, body)
 
   /** Runs [body] on main on a later turn, in order with the other calls of this thread. */
-  fun postToMain(body: () -> Unit) = enqueue(Call(body), Side.MAIN)
+  internal fun postToMain(body: () -> Unit) = enqueue(Call(body), Side.MAIN)
 
   /** Runs [body] on the JavaScript thread and waits for its result. Called on main. */
-  fun <R> onScript(body: () -> R): R = cross(Side.SCRIPT, hostPatience, waitsForEnd = false, body)
+  internal fun <R> onScript(body: () -> R): R = cross(Side.SCRIPT, hostPatience, waitsForEnd = false, body)
 
   /** Runs [body] on the JavaScript thread on a later turn, in order with main's other calls. */
-  fun postToScript(body: () -> Unit) = enqueue(Call(body), Side.SCRIPT)
+  internal fun postToScript(body: () -> Unit) = enqueue(Call(body), Side.SCRIPT)
 
   /** Runs what main asked for. On the JavaScript thread, when [wake] made it call back. */
-  fun drain() {
+  internal fun drain() {
     while (true) finish(take(Side.SCRIPT) ?: return)
   }
 
   /** The runtime is going away: waits for it fail, nothing queued for it runs, and its lines leave the list. */
-  fun end() {
+  internal fun end() {
     synchronized(Companion) { if (connected === this) connected = null }
     close()
     onMainInOrder { ContractRuntime.shared.runtimeEnded(generation) }
@@ -136,7 +139,7 @@ internal class JSRuntime private constructor(val generation: Long, private val w
   }
 
   /** Why a wait ended without an answer; [ContractCore] names the contract and member. */
-  class Interruption(val reason: ContractFailureReason) : RuntimeException(null, null, false, false)
+  internal class Interruption(val reason: ContractFailureReason) : RuntimeException(null, null, false, false)
 
   // Mirrors.
 
@@ -144,33 +147,33 @@ internal class JSRuntime private constructor(val generation: Long, private val w
 
   /** The mirror of one host value for this runtime, made on main the first time JavaScript uses it. */
   @Suppress("UNCHECKED_CAST")
-  fun <T> mirror(value: ConsumedValue<T>): ValueMirror<T> {
+  internal fun <T> mirror(value: ConsumedValue<T>): ValueMirror<T> {
     synchronized(mirrors) { mirrors[value.key] }?.let { return it as ValueMirror<T> }
     return onMain { synchronized(mirrors) { mirrors.getOrPut(value.key) { ValueMirror(value) } } as ValueMirror<T> }
   }
 
   companion object {
     /** How long main waits for a React provider's sync answer, below the 5 s after which Android reports an ANR. */
-    const val DEFAULT_HOST_PATIENCE = 2_000L
+    internal const val DEFAULT_HOST_PATIENCE = 2_000L
 
     /** How long JavaScript waits for main to take a sync call. Once main runs it, JavaScript waits for its end. */
-    const val DEFAULT_SCRIPT_PATIENCE = 10_000L
+    internal const val DEFAULT_SCRIPT_PATIENCE = 10_000L
 
-    @Volatile var hostPatience = DEFAULT_HOST_PATIENCE
+    @Volatile internal var hostPatience = DEFAULT_HOST_PATIENCE
 
-    @Volatile var scriptPatience = DEFAULT_SCRIPT_PATIENCE
+    @Volatile internal var scriptPatience = DEFAULT_SCRIPT_PATIENCE
 
     private var connected: JSRuntime? = null
     private var lastGeneration = 0L
 
     /** The runtime that connected last and has not ended. */
-    val current: JSRuntime? get() = synchronized(this) { connected }
+    internal val current: JSRuntime? get() = synchronized(this) { connected }
 
     /**
      * JavaScript of a new runtime says hello from its thread. [wake] makes that thread call [drain], later and in
      * order; [tellJS] reports a surface to it. The runtime before it, if it is still open, ends.
      */
-    fun connect(wake: () -> Unit, tellJS: ((String, Boolean) -> Unit)?): JSRuntime {
+    internal fun connect(wake: () -> Unit, tellJS: ((String, Boolean) -> Unit)?): JSRuntime {
       val previous: JSRuntime?
       val runtime: JSRuntime
       synchronized(this) {
@@ -184,7 +187,7 @@ internal class JSRuntime private constructor(val generation: Long, private val w
       return runtime
     }
 
-    fun disconnectForTests() {
+    internal fun disconnectForTests() {
       synchronized(this) { connected.also { connected = null } }?.close()
     }
   }

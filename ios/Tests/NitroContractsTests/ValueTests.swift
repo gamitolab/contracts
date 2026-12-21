@@ -1,5 +1,5 @@
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// Provided and consumed values, relays across provider changes, React values.
 @MainActor

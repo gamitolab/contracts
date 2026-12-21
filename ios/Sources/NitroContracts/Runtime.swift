@@ -3,8 +3,8 @@ import Foundation
 /// The native line list, the surfaces, the value relays and the lifecycle of the JavaScript runtime. Confined to the
 /// main thread. One shared instance.
 @MainActor
-package final class ContractRuntime {
-  package private(set) static var shared = ContractRuntime()
+final class ContractRuntime {
+  private(set) static var shared = ContractRuntime()
 
   /// Tests only: a fresh shared runtime with no lines.
   static func resetShared() -> ContractRuntime {

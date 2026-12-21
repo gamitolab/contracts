@@ -30,7 +30,7 @@
  * `<Name>-Swift.hpp`); nitrogen's other files for the same identifier are shorter.
  */
 import type { ContractModel, Member, NamedType, PrimitiveKind, StructType, TypeRef } from '../model'
-import { NITRO_MODULE, SPEC, escapeCppName } from './names'
+import { SPEC, escapeCppName, moduleNames } from './names'
 import { fieldPosition, losesUnionAlias, paramPosition, type Position, type Types } from './types'
 
 /** The file-name limit of the file systems nitrogen and the builds write to (APFS, ext4, NTFS): 255 bytes. */
@@ -102,7 +102,8 @@ function primitiveCases(type: Extract<NamedType, { kind: 'union' }>): PrimitiveK
 
 type Context = 'arg' | 'param' | 'return'
 const ref = (code: string, ctx: Context) => (ctx === 'param' ? `const ${code}&` : code)
-const M = NITRO_MODULE.appleModule
+/** The core module whose files are being predicted; `predictFileNames` sets it. */
+let M = moduleNames().core
 const SWIFT_PRIMITIVE: Record<PrimitiveKind, string> = { string: 'String', number: 'Double', boolean: 'Bool', int64: 'Int64', uint64: 'UInt64', arrayBuffer: 'ArrayBuffer' }
 const KOTLIN_PRIMITIVE: Record<PrimitiveKind, string> = { string: 'String', number: 'Double', boolean: 'Boolean', int64: 'Long', uint64: 'ULong', arrayBuffer: 'ArrayBuffer' }
 const CXX_PRIMITIVE: Record<Exclude<PrimitiveKind, 'string' | 'arrayBuffer'> | 'void', string> = { number: 'double', boolean: 'bool', int64: 'int64_t', uint64: 'uint64_t', void: 'void' }
@@ -365,7 +366,8 @@ function structFiles(type: StructType, types: Types, out: Collector): void {
  * member), each with the contract and member that bring it. For a declared identifier only its longest file is
  * listed.
  */
-export function predictFileNames(contracts: readonly ContractModel[], types: Types, shapes: ReadonlyMap<string, ReadonlyMap<string, ProvidedShape>>): PredictedFile[] {
+export function predictFileNames(contracts: readonly ContractModel[], types: Types, shapes: ReadonlyMap<string, ReadonlyMap<string, ProvidedShape>>, core: string = moduleNames().core): PredictedFile[] {
+  M = core
   const root = new Collector()
   for (const c of contracts) {
     const cShapes = shapes.get(c.name) ?? new Map()

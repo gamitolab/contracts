@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// The generated adapters' entry check.
 @MainActor

@@ -11,7 +11,7 @@ import Foundation
 /// answers by calling the host again works like a plain nested call, and two calls started at the same moment from
 /// both sides cannot block each other. Main never waits without a limit: a call React has not answered in time fails
 /// with `.timedOut`, and if React had not started it, it never runs.
-package final class JSRuntime: @unchecked Sendable {
+@_spi(Generated) public final class JSRuntime: @unchecked Sendable {
   // MARK: The connected runtime
 
   private static let registry = NSLock()
@@ -20,14 +20,14 @@ package final class JSRuntime: @unchecked Sendable {
 
   /// How long main waits for a React provider's sync answer, below the time after which a system reports the app as
   /// not responding.
-  package static let defaultHostPatience: TimeInterval = 2
+  static let defaultHostPatience: TimeInterval = 2
   /// How long JavaScript waits for main to take a sync call. Once main runs it, JavaScript waits for its end.
-  package static let defaultScriptPatience: TimeInterval = 10
+  static let defaultScriptPatience: TimeInterval = 10
   nonisolated(unsafe) static var hostPatience = defaultHostPatience
   nonisolated(unsafe) static var scriptPatience = defaultScriptPatience
 
   /// The runtime that connected last and has not ended.
-  package static var current: JSRuntime? { registry.withLock { connected } }
+  static var current: JSRuntime? { registry.withLock { connected } }
 
   /// JavaScript of a new runtime says hello from its thread. `wake` makes that thread call `drain`, later and in
   /// order; `tellJS` reports a surface to it. The runtime before it, if it is still open, ends.
@@ -47,7 +47,7 @@ package final class JSRuntime: @unchecked Sendable {
   }
 
   /// The runtime is going away: waits for it fail, nothing queued for it runs, and its lines leave the list.
-  package func end() {
+  func end() {
     Self.registry.withLock { if Self.connected === self { Self.connected = nil } }
     close()
     onMainInOrder { [generation] in ContractRuntime.shared.runtimeEnded(generation) }
@@ -67,7 +67,7 @@ package final class JSRuntime: @unchecked Sendable {
   }
 
   /// Changes with each runtime; the generation of every line this runtime provides.
-  package let generation: UInt64
+  let generation: UInt64
   private let wake: () -> Void
   private let owner = Thread.current
 
@@ -77,7 +77,7 @@ package final class JSRuntime: @unchecked Sendable {
   }
 
   /// Whether the caller runs on this runtime's thread.
-  package var isCurrent: Bool { Thread.current === owner }
+  var isCurrent: Bool { Thread.current === owner }
 
   // MARK: Queues
 
@@ -124,7 +124,7 @@ package final class JSRuntime: @unchecked Sendable {
   }
 
   /// Runs what main asked for. On the JavaScript thread, when `wake` made it call back.
-  package func drain() {
+  func drain() {
     while let call = take(for: .script) { finish(call) }
   }
 

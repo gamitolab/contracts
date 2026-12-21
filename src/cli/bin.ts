@@ -1,9 +1,20 @@
 #!/usr/bin/env node
-/** The `@gamitolab/contracts` command. See `main.ts` for the options, or run it with `--help`. */
-import { run } from './main'
+/** The `contracts` command. */
+import { run, target, type Io } from './main'
+import { nitrogen } from './nitrogen'
 
-process.exitCode = run(process.argv.slice(2), {
-  cwd: process.cwd(),
-  stdout: (line) => process.stdout.write(`${line}\n`),
-  stderr: (line) => process.stderr.write(`${line}\n`),
-})
+const args = process.argv.slice(2)
+const io: Io = { cwd: process.cwd(), stdout: (line) => console.log(line), stderr: (line) => console.error(line) }
+
+process.exitCode = run(args, io)
+if (process.exitCode === 0) {
+  const { root, check } = target(args, io.cwd)
+  if (!check) {
+    const result = nitrogen(root)
+    if (result.ok) io.stdout(`contracts: nitrogen ${result.version} wrote the bindings`)
+    else {
+      io.stderr(`contracts: ${result.message}`)
+      process.exitCode = 1
+    }
+  }
+}

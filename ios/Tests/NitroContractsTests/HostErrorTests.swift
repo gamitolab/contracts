@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// A host provider's error is not parsed for the wire marker.
 @MainActor

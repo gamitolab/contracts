@@ -7,12 +7,14 @@ import type * as $Returns from '../specs/Returns.nitro'
 export type { Amount, Item, Kind } from '../../../returns/returns.contract'
 
 export type Returns = $source0.Returns
-export const Returns: $Token<$source0.Returns, $Returns.Returns, Omit<$Returns.ReturnsProvider, 'later' | 'getShelf' | 'addOnShelfChangedListener' | 'nested' | 'grid'> & {
+export const Returns: $Token<$source0.Returns, $Returns.Returns, Omit<$Returns.ReturnsProvider, 'deep' | 'later' | 'lonely' | 'getShelf' | 'addOnShelfChangedListener' | 'nested' | 'grid'> & {
+  deep: () => $Returns.ReturnsDeepResult['value']
   later: () => Promise<$Returns.ReturnsLaterResult['value']>
+  lonely: (byKind: $Returns.ReturnsLonelyArguments['byKind']) => ReturnType<$Returns.ReturnsProvider['lonely']>
   getShelf: () => $Returns.ReturnsShelfValue['value']
   addOnShelfChangedListener: (listener: (shelf: $Returns.ReturnsShelfValue['value']) => void) => ReturnType<$Returns.ReturnsProvider['addOnShelfChangedListener']>
   nested: () => Promise<$Returns.ReturnsNestedResult['value']>
-  grid: (rows: $Returns.ReturnsGridArguments['rows'], kinds: $Returns.ReturnsGridArguments['kinds']) => ReturnType<$Returns.ReturnsProvider['grid']>
+  grid: (rows: $Returns.ReturnsGridArguments['rows'], kinds: $Returns.ReturnsGridArguments['kinds']) => $Returns.ReturnsGridResult['value']
 }> = {
   name: 'Returns',
   hash: 'dcb8f795ee4c941f8cc8fbf0ade126041085251555effa0a2d354e49b9931c5d',
@@ -38,10 +40,12 @@ export const Returns: $Token<$source0.Returns, $Returns.Returns, Omit<$Returns.R
   consume: (hash) => $registry.consumeReturns(hash),
   provide: (hash, provider, scope, enabled) => $registry.provideReturns(hash, {
     ...provider,
+    deep: () => ({ value: provider.deep() }),
     later: async () => ({ value: await provider.later() }),
+    lonely: (args) => provider.lonely(args.byKind),
     getShelf: () => ({ value: provider.getShelf() }),
     addOnShelfChangedListener: (listener) => provider.addOnShelfChangedListener((shelf) => listener({ value: shelf })),
     nested: async () => ({ value: await provider.nested() }),
-    grid: (args) => provider.grid(args.rows, args.kinds),
+    grid: (args) => ({ value: provider.grid(args.rows, args.kinds) }),
   }, scope, enabled),
 }

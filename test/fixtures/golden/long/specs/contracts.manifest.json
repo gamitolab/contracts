@@ -14,31 +14,35 @@
   "files": [
     {
       "path": "../js/long.contract.generated.ts",
-      "sha256": "26287354c6b26a16f335642724fdcb29f8ab944f1f0083cb9bf02deee1d47c49"
+      "sha256": "0a57a1779566dad620283042523381689754bbfca66398545b22d0abe0f4df0c"
     },
     {
-      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
-      "sha256": "42f47e966d991a7cb6ed1cbb6849ffb9c9da26c523b13006c7a133ca5b1b40c6"
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "8f0360c9163fa9192844dfae88975c5e9f35a6952d7d61f40a64f770db7d3693"
     },
     {
-      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridLengthy.kt",
-      "sha256": "7cb134b491c4594ae50be439ccc6e442f5fcc5ac2b3637c6cacb11c6f6717310"
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLengthy.kt",
+      "sha256": "05f4e1d1e9e1676e6005c9ae8a7e7263d934e2d15c2888440bb7be74d754e867"
     },
     {
-      "path": "../kotlin/facade/com/gamitolab/contracts/Lengthy.kt",
-      "sha256": "ce1a1af76edf5c2496c58cd44ce4db9cf8d9694005e3333c0c3e488294f4886a"
+      "path": "../kotlin/facade/appcontracts/Lengthy.kt",
+      "sha256": "b21428ac7a93eeeedb6aa6950840144fdf35e3f28e88aa2c0e2a37b059d65d74"
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "3293fff97ca82528fa9a7243fec3c65f9476db4fea8c1f4e3a6a82c5e1658aeb"
+      "sha256": "30c6ba1857bde288789073436fd410af78ec10d43af2a28ea44a20d2c846d5fc"
     },
     {
       "path": "../swift/core/HybridLengthy.swift",
-      "sha256": "c2f1f75c8bb36dd24fc022b83795f7b2b4382c850b907102b6fb4c11bcbfb32e"
+      "sha256": "ca0a3fdb0733d3bb95f6871f5206f1b5c053261c6ad95dbc35ecf518df903c42"
+    },
+    {
+      "path": "../swift/facade/Exports.swift",
+      "sha256": "32c86043343834c31a4ec85ed77b2f66fecbf41a882c9bd4be9e3970d4292d25"
     },
     {
       "path": "../swift/facade/Lengthy.swift",
-      "sha256": "e37e4d8ba8d64591f986a596f9902db21674138efc2fbeefa55fecc979788559"
+      "sha256": "6060cbdf00807129117b73e157eac6d88df236929c348de2fb0b2594eb967d17"
     },
     {
       "path": "Contracts.nitro.ts",
@@ -46,7 +50,7 @@
     },
     {
       "path": "Lengthy.nitro.ts",
-      "sha256": "4a8025da313f238b471a925a71513eaa35ce114fa62e25417ee52acbfb17288a"
+      "sha256": "b5fc9d52110c2b32e045f993c94c49f218a9d44142054bfea483e245dad96f97"
     }
   ]
 }

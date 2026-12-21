@@ -5,7 +5,7 @@
  * the registration handle. The app-facing file names no Nitro or C++ type.
  */
 import type { ContractModel, Member, NamedType, Parameter, TypeRef } from '../model'
-import { SPEC, SWIFT, swiftEnumCaseName as swiftCase } from './names'
+import { SPEC, SWIFT, swiftEnumCaseName as swiftCase, type ModuleNames } from './names'
 import type { ProvidedShape } from './wire'
 import { HelperSet, fieldPosition, paramPosition, swiftCanThrow, swiftConvert, swiftFacade, swiftHelpers, swiftWire, type Types } from './types'
 
@@ -145,6 +145,7 @@ export function swiftFacadeFile(contract: ContractModel, hash: string, ownTypes:
   const usesData = ownTypes.some((t) => reachesData({ kind: 'named', name: t.name }, types)) || contract.members.some((m) => (m.kind === 'value' ? reachesData(m.type, types) : m.parameters.some((p) => reachesData(p.type, types)) || (m.kind === 'syncCall' && reachesData(m.result, types)) || (m.kind === 'promiseCall' && m.result.kind !== 'void' && reachesData(m.result, types))))
   const lines = [header]
   if (usesData) lines.push('import Foundation')
+  lines.push(`import ${SWIFT.runtimeModule}`)
   lines.push(
     '',
     `/// The \`${c}\` contract. Pass \`${c}.self\` to \`${SWIFT.entryPoint}.provide\` and \`${SWIFT.entryPoint}.consume\`.`,
@@ -263,7 +264,7 @@ function hostAdapterMember(m: Member, types: Types, helpers: HelperSet, contract
 
 /** One closure of `<C>Functions` over a stored JS function of the provider struct, packing the generated structs. */
 function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSet, shape: ProvidedShape = {}): string[] {
-  const enter = (call: string) => `ContractCore.${call}(js, ${SWIFT.facadeModule}.${contract}.self, member: ${JSON.stringify(m.name)}`
+  const enter = (call: string) => `ContractCore.${call}(js, ${helpers.facade}.${contract}.self, member: ${JSON.stringify(m.name)}`
   if (m.kind === 'value') {
     const getter = SPEC.valueGetter(m.name)
     const listener = SPEC.valueListener(m.name)
@@ -294,7 +295,7 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
     case 'syncCall':
       return [`${m.name}: ${head}`, `  try ${enter('callJS')}) { ${result(m.result, `try provider.${m.name}.callSync(${wireArgs.join(', ')})`)} }`, '}']
     case 'promiseCall': {
-      const failed = `throw ContractCore.providerFailed(${SWIFT.facadeModule}.${contract}.self, member: ${JSON.stringify(m.name)}, error)`
+      const failed = `throw ContractCore.providerFailed(${helpers.facade}.${contract}.self, member: ${JSON.stringify(m.name)}, error)`
       const call = `try await provider.${m.name}.callAsync(${wireArgs.join(', ')}).await().await()`
       const body = m.result.kind === 'void' ? `do { ${call} } catch { ${failed} }` : `do { return ${result(m.result, call)} } catch { ${failed} }`
       return [`${m.name}: ${head}`, `  ${body}`, '}']
@@ -304,11 +305,11 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   }
 }
 
-export function swiftAdapterFile(contract: ContractModel, types: Types, header: string, shapes: ReadonlyMap<string, ProvidedShape> = new Map()): string {
+export function swiftAdapterFile(contract: ContractModel, types: Types, header: string, names: ModuleNames, shapes: ReadonlyMap<string, ProvidedShape> = new Map()): string {
   const c = contract.name
-  const F = SWIFT.facadeModule
+  const F = names.swift
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
-  const helpers = new HelperSet('swift', types)
+  const helpers = new HelperSet('swift', types, F)
   const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(m, types, helpers, `${F}.${c}.self`)])
   // One argument per member; every block but the last ends with a comma.
   const functionArgs = contract.members.flatMap((m, i) => {
@@ -320,6 +321,7 @@ export function swiftAdapterFile(contract: ContractModel, types: Types, header: 
   const lines = [
     header,
     'internal import NitroModules',
+    `@_spi(Generated) internal import ${SWIFT.runtimeModule}`,
     `internal import ${F}`,
     '',
     `/// \`${c}\` as JS sees it: every call goes through \`${F}.${SWIFT.consumer(c)}\`, so it reaches whoever provides \`${c}\` now.`,
@@ -357,13 +359,13 @@ export function swiftAdapterFile(contract: ContractModel, types: Types, header: 
 }
 
 export function swiftRegistryFile(contracts: readonly ContractModel[], header: string): string {
-  const F = SWIFT.facadeModule
+  const F = SWIFT.runtimeModule
   const p = SPEC.staticParameters
   const registration = SPEC.implementation(SPEC.registrationClass)
   const lines = [
     header,
     'internal import NitroModules',
-    `internal import ${F}`,
+    `@_spi(Generated) internal import ${F}`,
     '',
     '/// The handle JS keeps for a provider it registered.',
     `final class ${registration}: ${registration}Spec {`,
@@ -408,4 +410,9 @@ export function swiftRegistryFile(contracts: readonly ContractModel[], header: s
   })
   lines.push('}', '')
   return lines.join('\n')
+}
+
+/** The app imports the generated module alone: it brings the runtime's `Contracts`, `ProvidedValue` and the rest. */
+export function swiftExportsFile(header: string): string {
+  return `${header}\n@_exported import ${SWIFT.runtimeModule}\n`
 }

@@ -1,3 +1,5 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -18,7 +20,8 @@ import kotlin.coroutines.suspendCoroutine
  * JavaScript consumer of a host line gets the marker; JavaScript failures arrive already typed by the core adapter.
  */
 @Suppress("UNCHECKED_CAST")
-internal object ContractCall {
+@InternalContractsApi
+object ContractCall {
   /** A sync member. Main thread only; off it, `WrongThread` and nothing runs. */
   fun <P, C, F, R> sync(contract: Contract<P, C, F>, member: String, target: ConsumerTarget, host: (P) -> R, js: (F) -> R): R {
     val runtime = ContractRuntime.onMain(contract.name, member)

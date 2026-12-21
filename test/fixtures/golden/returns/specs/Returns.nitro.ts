@@ -13,8 +13,16 @@ export type Kind = 'in-store' | 'home'
 export type Amount = string | number
 
 /** The argument, result and value structs of members provided from JS. */
+export type ReturnsDeepResult = {
+  value: Record<string, Item[]> | undefined
+}
+
 export type ReturnsLaterResult = {
   value: Record<string, Item[]> | undefined
+}
+
+export type ReturnsLonelyArguments = {
+  byKind: Record<string, Kind[]> | undefined
 }
 
 export type ReturnsShelfValue = {
@@ -28,6 +36,10 @@ export type ReturnsNestedResult = {
 export type ReturnsGridArguments = {
   rows: Item[][]
   kinds: Kind[][]
+}
+
+export type ReturnsGridResult = {
+  value: Item[][]
 }
 
 /** `Returns` provided by the host and consumed from JS. */
@@ -47,13 +59,13 @@ export declare class Returns extends HybridObject {
 
 /** `Returns` provided from JS: the functions native stores and calls. */
 export type ReturnsProvider = {
-  deep: () => Record<string, Item[]> | undefined
+  deep: () => ReturnsDeepResult
   later: () => Promise<ReturnsLaterResult>
-  lonely: (byKind: Record<string, Kind[]> | undefined) => void
+  lonely: (args: ReturnsLonelyArguments) => void
   pick: (note: string) => Amount | undefined
   getShelf: () => ReturnsShelfValue
   addOnShelfChangedListener: (listener: (shelf: ReturnsShelfValue) => void) => ValueSubscription
   nested: () => Promise<ReturnsNestedResult>
-  grid: (args: ReturnsGridArguments) => Item[][]
+  grid: (args: ReturnsGridArguments) => ReturnsGridResult
   sparse: () => Promise<Item[][] | undefined>
 }

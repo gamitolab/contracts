@@ -128,17 +128,17 @@ function isLostUnion(t: TypeRef, types: Types, position: Position): t is { kind:
   return t.kind === 'optional' && t.type.kind === 'named' && named(types, t.type.name).kind === 'union' && LOSES_UNION_ALIAS.has(position)
 }
 
-/** The app-facing Swift type. `qualify` prefixes named types with the facade module (inside adapter files). */
-export function swiftFacade(t: TypeRef, qualify = false): string {
+/** The app-facing Swift type. */
+export function swiftFacade(t: TypeRef): string {
   switch (t.kind) {
     case 'optional':
-      return `${swiftFacade(t.type, qualify)}?`
+      return `${swiftFacade(t.type)}?`
     case 'array':
-      return `[${swiftFacade(t.element, qualify)}]`
+      return `[${swiftFacade(t.element)}]`
     case 'record':
-      return `[String: ${swiftFacade(t.value, qualify)}]`
+      return `[String: ${swiftFacade(t.value)}]`
     case 'named':
-      return qualify ? `${SWIFT.facadeModule}.${t.name}` : t.name
+      return t.name
     default:
       return SWIFT_FACADE_PRIMITIVE[t.kind]
   }
@@ -161,17 +161,17 @@ export function swiftWire(t: TypeRef, types: Types, position: Position): string 
   }
 }
 
-/** The app-facing Kotlin type. `qualify` writes named types with the facade package (inside adapter files). */
-export function kotlinFacade(t: TypeRef, qualify = false): string {
+/** The app-facing Kotlin type. */
+export function kotlinFacade(t: TypeRef): string {
   switch (t.kind) {
     case 'optional':
-      return `${kotlinFacade(t.type, qualify)}?`
+      return `${kotlinFacade(t.type)}?`
     case 'array':
-      return `List<${kotlinFacade(t.element, qualify)}>`
+      return `List<${kotlinFacade(t.element)}>`
     case 'record':
-      return `Map<String, ${kotlinFacade(t.value, qualify)}>`
+      return `Map<String, ${kotlinFacade(t.value)}>`
     case 'named':
-      return qualify ? `${KOTLIN.facadePackage}.${t.name}` : t.name
+      return t.name
     default:
       return KOTLIN_FACADE_PRIMITIVE[t.kind]
   }
@@ -222,6 +222,8 @@ export class HelperSet {
   constructor(
     readonly language: 'swift' | 'kotlin',
     readonly types: Types,
+    /** The Swift module or Kotlin package of the app-facing types, which an adapter writes in front of them. */
+    readonly facade: string,
   ) {}
 
   use(type: string, direction: Direction, variant: boolean): string {
@@ -311,7 +313,7 @@ export function swiftHelpers(helpers: HelperSet): string[] {
   const out: string[] = []
   for (const h of [...helpers.helpers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const type = named(helpers.types, h.type)
-    const facade = `${SWIFT.facadeModule}.${h.type}`
+    const facade = `${helpers.facade}.${h.type}`
     const wire = h.variant ? variantName(helpers.types, h.type, 'swift') : h.type
     const from = h.direction === 'toWire' ? facade : wire
     const to = h.direction === 'toWire' ? wire : facade
@@ -397,7 +399,7 @@ export function kotlinHelpers(helpers: HelperSet): string[] {
   const out: string[] = []
   for (const h of [...helpers.helpers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const type = named(helpers.types, h.type)
-    const facade = `${KOTLIN.facadePackage}.${h.type}`
+    const facade = `${helpers.facade}.${h.type}`
     const wire = h.variant ? variantName(helpers.types, h.type, 'kotlin') : h.type
     const from = h.direction === 'toWire' ? facade : wire
     const to = h.direction === 'toWire' ? wire : facade

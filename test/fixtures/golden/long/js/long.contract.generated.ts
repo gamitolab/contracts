@@ -8,7 +8,7 @@ export type { Amount, Item, Kind } from '../../../long/long.contract'
 
 export type Lengthy = $source0.Lengthy
 export const Lengthy: $Token<$source0.Lengthy, $Lengthy.Lengthy, Omit<$Lengthy.LengthyProvider, 'options' | 'everything'> & {
-  options: (note?: $Lengthy.LengthyOptionsArguments['note'], amount?: $Lengthy.LengthyOptionsArguments['amount'], kind?: $Lengthy.LengthyOptionsArguments['kind']) => ReturnType<$Lengthy.LengthyProvider['options']>
+  options: (note?: $Lengthy.LengthyOptionsArguments['note'], amount?: $Lengthy.LengthyOptionsArguments['amount'], kind?: $Lengthy.LengthyOptionsArguments['kind']) => $Lengthy.LengthyOptionsResult['value']
   everything: (item: $Lengthy.LengthyEverythingArguments['item'], items: $Lengthy.LengthyEverythingArguments['items'], byName: $Lengthy.LengthyEverythingArguments['byName']) => ReturnType<$Lengthy.LengthyProvider['everything']>
 }> = {
   name: 'Lengthy',
@@ -29,7 +29,7 @@ export const Lengthy: $Token<$source0.Lengthy, $Lengthy.Lengthy, Omit<$Lengthy.L
   consume: (hash) => $registry.consumeLengthy(hash),
   provide: (hash, provider, scope, enabled) => $registry.provideLengthy(hash, {
     ...provider,
-    options: (args) => provider.options(args.note, args.amount, args.kind),
+    options: (args) => ({ value: provider.options(args.note, args.amount, args.kind) }),
     everything: (args) => provider.everything(args.item, args.items, args.byName),
   }, scope, enabled),
 }

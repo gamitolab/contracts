@@ -1,3 +1,5 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 /** Who answers a line. */

@@ -18,6 +18,10 @@ export type LengthyOptionsArguments = {
   kind?: Kind
 }
 
+export type LengthyOptionsResult = {
+  value: Kind | undefined
+}
+
 export type LengthyEverythingArguments = {
   item: Item
   items: Item[]
@@ -34,6 +38,6 @@ export declare class Lengthy extends HybridObject {
 
 /** `Lengthy` provided from JS: the functions native stores and calls. */
 export type LengthyProvider = {
-  options: (args: LengthyOptionsArguments) => Kind | undefined
+  options: (args: LengthyOptionsArguments) => LengthyOptionsResult
   everything: (args: LengthyEverythingArguments) => Item
 }

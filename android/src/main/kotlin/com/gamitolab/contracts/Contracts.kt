@@ -1,3 +1,5 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 /** Provide and consume contracts. Main thread only. */

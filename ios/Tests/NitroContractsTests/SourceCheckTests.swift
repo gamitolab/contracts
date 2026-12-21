@@ -70,9 +70,16 @@ final class SourceCheckTests: XCTestCase {
     let runtime = try swiftFiles(in: Self.sources).map(\.path)
     let sets = try goldenFacadeSets()
     XCTAssertGreaterThanOrEqual(sets.count, 4)
+    // The runtime as its own module, as an app has it; the generated code only sees what is public.
+    let modules = FileManager.default.temporaryDirectory.appendingPathComponent("contracts-modules-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: modules) }
+    let built = Self.run(swiftc + ["-emit-module", "-swift-version", "6", "-module-name", "NitroContracts",
+      "-emit-module-path", modules.appendingPathComponent("NitroContracts.swiftmodule").path] + runtime)
+    XCTAssertEqual(built.status, 0, built.output)
     for (name, files) in sets {
-      let result = Self.run(swiftc + ["-typecheck", "-swift-version", "6", "-package-name", "contract",
-        "-module-name", "NitroContracts"] + runtime + files.map(\.path))
+      let result = Self.run(swiftc + ["-typecheck", "-swift-version", "6", "-package-name", "app",
+        "-module-name", "AppContracts", "-I", modules.path] + files.map(\.path))
       XCTAssertEqual(result.status, 0, "golden set \(name):\n\(result.output)")
     }
   }

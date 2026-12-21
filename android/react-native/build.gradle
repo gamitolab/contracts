@@ -1,0 +1,35 @@
+// The Android library of @gamitolab/contracts in a React Native app: the runtime, Android's main thread, and the module
+// that follows the app's root views.
+def fromApp = { name, fallback -> rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback }
+
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+android {
+  namespace "com.gamitolab.contracts"
+  compileSdk fromApp("compileSdkVersion", 36)
+  defaultConfig {
+    minSdk fromApp("minSdkVersion", 24)
+    consumerProguardFiles "consumer-rules.pro"
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  sourceSets.main.java.srcDirs += ["../src/main/kotlin", "../src/android/kotlin", "../src/reactnative/kotlin"]
+}
+
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+
+react {
+  jsRootDir = file("../../react-native")
+  libraryName = "GamitolabContractsSpec"
+  codegenJavaPackageName = "com.gamitolab.contracts.reactnative"
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+  implementation "androidx.core:core-ktx:1.13.1"
+  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.8.7"
+}

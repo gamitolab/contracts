@@ -1,4 +1,8 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
+
+import appcontracts.*
 
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -40,7 +44,7 @@ class SourceChecksTest {
    */
   @Test fun test_goldenFacade_typechecksAgainstRuntime() {
     for (name in listOf("Shop", "ShopConsumer", "ShopFunctions", "Orders", "Loyalty", "BackHandler")) {
-      Class.forName("com.gamitolab.contracts.$name")
+      Class.forName("appcontracts.$name")
     }
     for (set in listOf("goldenWide", "goldenReturns", "goldenLong")) {
       val classes = File("build/classes/kotlin/$set")

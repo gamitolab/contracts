@@ -8,9 +8,10 @@ import { basename, dirname, join, relative, sep } from 'node:path'
 import { CANONICAL_FORM, hashContract } from '../canonical'
 import type { ContractModel, ContractModule, NamedType } from '../model'
 import { kotlinAdapterFile, kotlinFacadeFile, kotlinRegistryFile } from './kotlin'
-import { EMITTER_VERSION, GENERATOR_BIN, KOTLIN, SPEC, TS } from './names'
+import { scaffold } from '../scaffold'
+import { EMITTER_VERSION, GENERATOR_BIN, moduleNames, SPEC, TS, type ModuleNames, type NitroEnvironment } from './names'
 import { contractSpec, registrySpec } from './spec'
-import { swiftAdapterFile, swiftFacadeFile, swiftRegistryFile } from './swift'
+import { swiftAdapterFile, swiftFacadeFile, swiftRegistryFile, swiftExportsFile } from './swift'
 import { tsHalf } from './ts'
 import { typeIndex } from './types'
 import { moduleShapes } from './wire'
@@ -29,7 +30,7 @@ export interface OutputRoots {
 }
 
 /** What a file is for. App-facing files are the ones the leak checks read (no Nitro type, no surface). */
-export type FileRole = 'js' | 'spec' | 'swift-facade' | 'swift-core' | 'kotlin-facade' | 'kotlin-core' | 'manifest'
+export type FileRole = 'build' | 'js' | 'spec' | 'swift-facade' | 'swift-core' | 'kotlin-facade' | 'kotlin-core' | 'manifest'
 
 export interface EmittedFile {
   path: string
@@ -75,7 +76,7 @@ function typeOwners(contracts: readonly ContractModel[]): Map<string, string> {
   return owner
 }
 
-export function emitModule(model: ContractModule, roots: OutputRoots): EmittedFile[] {
+export function emitModule(model: ContractModule, roots: OutputRoots, names: ModuleNames = moduleNames(), build?: { root: string; environment: NitroEnvironment; runtime: string }): EmittedFile[] {
   const contracts = [...model.contracts].sort((a, b) => a.name.localeCompare(b.name))
   if (contracts.length === 0) return []
   const types = typeIndex(model.types)
@@ -123,12 +124,19 @@ export function emitModule(model: ContractModule, roots: OutputRoots): EmittedFi
     const own: NamedType[] = c.types.filter((t) => owner.get(t.name) === c.name)
     const source = `${basename(c.location.file)} (contract ${c.name})`
     files.push({ path: join(roots.swift, 'facade', `${c.name}.swift`), role: 'swift-facade', contents: swiftFacadeFile(c, hash(c), own, types, header(source)) })
-    files.push({ path: join(roots.swift, 'core', `${SPEC.implementation(c.name)}.swift`), role: 'swift-core', contents: swiftAdapterFile(c, types, header(source), shapesOf(c)) })
-    files.push({ path: join(roots.kotlin, 'facade', kotlinPath(KOTLIN.facadePackage), `${c.name}.kt`), role: 'kotlin-facade', contents: kotlinFacadeFile(c, hash(c), own, header(source)) })
-    files.push({ path: join(roots.kotlin, 'core', kotlinPath(KOTLIN.corePackage), `${SPEC.implementation(c.name)}.kt`), role: 'kotlin-core', contents: kotlinAdapterFile(c, types, header(source), shapesOf(c)) })
+    files.push({ path: join(roots.swift, 'core', `${SPEC.implementation(c.name)}.swift`), role: 'swift-core', contents: swiftAdapterFile(c, types, header(source), names, shapesOf(c)) })
+    files.push({ path: join(roots.kotlin, 'facade', kotlinPath(names.kotlin), `${c.name}.kt`), role: 'kotlin-facade', contents: kotlinFacadeFile(c, hash(c), own, header(source), names) })
+    files.push({ path: join(roots.kotlin, 'core', kotlinPath(names.kotlinCore), `${SPEC.implementation(c.name)}.kt`), role: 'kotlin-core', contents: kotlinAdapterFile(c, types, header(source), names, shapesOf(c)) })
   }
+  files.push({ path: join(roots.swift, 'facade', 'Exports.swift'), role: 'swift-facade', contents: swiftExportsFile(moduleHeader) })
   files.push({ path: join(roots.swift, 'core', `${SPEC.implementation(SPEC.registryClass)}.swift`), role: 'swift-core', contents: swiftRegistryFile(contracts, moduleHeader) })
-  files.push({ path: join(roots.kotlin, 'core', kotlinPath(KOTLIN.corePackage), `${SPEC.implementation(SPEC.registryClass)}.kt`), role: 'kotlin-core', contents: kotlinRegistryFile(contracts, moduleHeader) })
+  files.push({ path: join(roots.kotlin, 'core', kotlinPath(names.kotlinCore), `${SPEC.implementation(SPEC.registryClass)}.kt`), role: 'kotlin-core', contents: kotlinRegistryFile(contracts, moduleHeader, names) })
+
+  // The files that make a Nitro module of it.
+  if (build !== undefined) {
+    const tokens = files.filter((f) => f.role === 'js').map((f) => posix(relative(build.root, f.path)).replace(/\.ts$/, ''))
+    for (const f of scaffold({ names, tokens, ...build })) files.push({ path: join(build.root, f.path), role: 'build', contents: f.contents })
+  }
 
   // Manifest.
   const mPath = manifestPath(roots)

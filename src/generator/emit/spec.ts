@@ -4,7 +4,7 @@
  * statics that carry the hash, the registration handle and the value subscription).
  */
 import type { ContractModel, Member, NamedType, Parameter, PrimitiveKind } from '../model'
-import { NITRO_MODULE, SPEC } from './names'
+import { NITRO_TYPES, SPEC } from './names'
 import { specType, usesKinds, type Types } from './types'
 import { shapeStructs, type ProvidedShape } from './wire'
 
@@ -76,7 +76,7 @@ function nitroCoreImport(kinds: ReadonlySet<PrimitiveKind>, withDecorators: bool
   const names = withDecorators ? ['Android', 'iOS', 'type HybridObject'] : []
   if (kinds.has('int64')) names.push(`type ${SPEC.int64}`)
   if (kinds.has('uint64')) names.push(`type ${SPEC.uint64}`)
-  return `import { ${names.join(', ')} } from '${NITRO_MODULE.runtimePackage}'`
+  return `import { ${names.join(', ')} } from '${NITRO_TYPES}'`
 }
 
 const decorators = (hybridClass: string) => [
@@ -131,7 +131,7 @@ export function contractSpec(contract: ContractModel, source: string, ctx: SpecC
 
 export function registrySpec(contracts: readonly ContractModel[], header: string): string {
   const p = SPEC.staticParameters
-  const lines = [header, `import { Android, iOS, type HybridObject } from '${NITRO_MODULE.runtimePackage}'`]
+  const lines = [header, `import { Android, iOS, type HybridObject } from '${NITRO_TYPES}'`]
   for (const c of contracts) {
     lines.push(`import type { ${SPEC.hostClass(c.name)}, ${SPEC.providerStruct(c.name)} } from './${SPEC.specFile(c.name).replace(/\.ts$/, '')}'`)
   }
@@ -166,20 +166,4 @@ export function registrySpec(contracts: readonly ContractModel[], header: string
   }
   lines.push('}', '')
   return lines.join('\n')
-}
-
-/**
- * The registry for no contract: what the package ships as `generated/specs/Contracts.nitro.ts` in place of an app's
- * contract code (test/module/module.test.ts compares the two). nitrogen accepts it, so `nitro-ui prepare` passes in a
- * project that has the package and no generated code yet; the library's own Swift and Gradle builds still stop,
- * since they look for the generated facade (`Package.swift`, `android/library/build.gradle.kts`).
- */
-export function emptyRegistrySpec(): string {
-  return registrySpec(
-    [],
-    [
-      "// Shipped by @gamitolab/contracts in place of an app's contract code: the registry for no contract, which",
-      '// nitrogen accepts. `contracts generate` (README "Generating") replaces this file. Do not edit.',
-    ].join('\n'),
-  )
 }

@@ -42,29 +42,24 @@
     },
     "./package.json": "./package.json"
   },
-  "imports": {
-    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
-  },
   "bin": {
     "contracts": "dist/cli/bin.js"
   },
   "files": [
     "dist",
-    "generated/README.md",
-    "generated/specs/Contracts.nitro.ts",
-    "nitro.json",
+    "react-native",
     "Package.swift",
+    "NitroContracts.podspec",
+    "react-native.config.cjs",
     "ios/Sources",
-    "ios/Base",
-    "ios/NotGenerated",
-    "android/nitro-ui.gradle",
-    "android/library",
-    "!android/library/build",
+    "ios/ReactNative",
+    "android/react-native",
+    "!android/react-native/build",
     "android/src/main",
-    "android/nitro",
+    "android/src/android",
+    "android/src/reactnative",
     "README.md",
-    "LICENSE",
-    "NOTICE"
+    "LICENSE"
   ],
   "engines": {
     "node": ">=24"
@@ -112,6 +107,26 @@
     },
     "nitrogen": {
       "optional": true
+    }
+  },
+  "author": "Manuel López",
+  "swiftpmConfig": {
+    "name": "NitroContracts",
+    "dependencies": [
+      "react-native-nitro-modules"
+    ]
+  },
+  "codegenConfig": {
+    "name": "GamitolabContractsSpec",
+    "type": "modules",
+    "jsSrcsDir": "./react-native",
+    "android": {
+      "javaPackageName": "com.gamitolab.contracts.reactnative"
+    },
+    "ios": {
+      "modulesProvider": {
+        "GamitolabContracts": "GamitolabContracts"
+      }
     }
   }
 }

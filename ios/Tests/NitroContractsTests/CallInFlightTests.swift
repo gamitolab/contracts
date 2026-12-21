@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 /// A host call awaiting a React Promise member when the runtime goes away.
 @MainActor

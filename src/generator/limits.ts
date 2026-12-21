@@ -5,10 +5,13 @@
  */
 import { diagnostic, type Diagnostic } from './diagnostics'
 import { FILE_NAME_LIMIT, FILE_NAME_MARGIN, FILE_NAME_MAX, byteLength, predictFileNames, type PredictedFile } from './emit/filenames'
-import { SPEC } from './emit/names'
+import { MODULE_NAME_MAX, moduleNames, SPEC } from './emit/names'
 import { typeIndex } from './emit/types'
 import { contractShapes } from './emit/wire'
 import type { ContractModel, NamedType } from './model'
+
+/** A contract is accepted for every module name or for none. */
+const LONGEST_MODULE = moduleNames('M'.repeat(MODULE_NAME_MAX)).core
 
 function advice(contract: ContractModel, file: PredictedFile): string {
   if (file.member !== undefined) return "shorten the member's types (fewer nested arrays, records and optionals, or shorter type names) or its name"
@@ -23,7 +26,7 @@ export function fileNameRefusals(contracts: readonly ContractModel[], types: rea
   for (const contract of contracts) {
     const shapes = new Map([[contract.name, contractShapes(contract, index)]])
     const worst = new Map<string, PredictedFile>()
-    for (const file of predictFileNames([contract], index, shapes)) {
+    for (const file of predictFileNames([contract], index, shapes, LONGEST_MODULE)) {
       if (file.contract !== contract.name || byteLength(file.name) <= FILE_NAME_MAX) continue
       const key = file.member ?? ''
       const current = worst.get(key)

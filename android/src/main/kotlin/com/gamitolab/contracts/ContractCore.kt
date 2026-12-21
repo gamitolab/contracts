@@ -1,7 +1,10 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 /** What the generated Nitro adapters call. JavaScript reaches these from its own thread, which may be main. */
-internal object ContractCore {
+@InternalContractsApi
+object ContractCore {
   // JavaScript's thread.
 
   /**
@@ -172,6 +175,7 @@ internal object ContractCore {
 }
 
 /** A value listener JavaScript registered, removed from JavaScript's thread. */
-internal class JSListener(private val onRemove: () -> Unit) {
+@InternalContractsApi
+class JSListener(private val onRemove: () -> Unit) {
   fun remove() = onRemove()
 }

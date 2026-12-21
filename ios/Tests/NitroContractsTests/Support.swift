@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import NitroContracts
+@_spi(Generated) @testable import NitroContracts
 
 // A hand-written contract with the shape the generator emits (test/fixtures/golden/samples/swift/facade): one member
 // of each kind. The goldens themselves are type-checked against this module in SourceCheckTests.

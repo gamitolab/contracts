@@ -1,3 +1,5 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
 
 /**
@@ -96,7 +98,8 @@ class ValueSubscription internal constructor(private val onRemove: () -> Unit) {
  * registers one listener and returns what removes it. The runtime registers once, the first time a consumer uses
  * the value, keeps the last value it received, and releases it when the provider's line is removed.
  */
-internal class JSValueSource<T>(
+@InternalContractsApi
+class JSValueSource<T>(
   private val js: JSRuntime?,
   val contract: String,
   val member: String,

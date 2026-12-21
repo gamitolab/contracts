@@ -4,7 +4,7 @@
  * `suspend fun` on the app side. The app-facing file names no Nitro or JNI type.
  */
 import type { ContractModel, Member, NamedType, Parameter, TypeRef } from '../model'
-import { KOTLIN, SPEC, enumEntryName } from './names'
+import { KOTLIN, SPEC, enumEntryName, type ModuleNames } from './names'
 import type { ProvidedShape } from './wire'
 import { HelperSet, fieldPosition, paramPosition, kotlinConvert, kotlinFacade, kotlinHelpers, kotlinWire, type Types } from './types'
 
@@ -77,11 +77,22 @@ function consumerMember(contract: string, m: Member): string[] {
   }
 }
 
-export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes: readonly NamedType[], header: string): string {
+/** The runtime's types an app-facing file uses. */
+function facadeImports(contract: ContractModel): string[] {
+  const hasValue = contract.members.some((m) => m.kind === 'value')
+  const types = ['ConsumerTarget', KOTLIN.contractClass, 'ContractCall', KOTLIN.optIn, ...(hasValue ? [KOTLIN.consumedValue, 'JSValueSource', KOTLIN.providedValue] : [])]
+  return types.sort().map((name) => `import ${KOTLIN.runtimePackage}.${name}`)
+}
+
+export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes: readonly NamedType[], header: string, names: ModuleNames): string {
   const c = contract.name
   const lines = [
     header,
-    `package ${KOTLIN.facadePackage}`,
+    `@file:OptIn(${KOTLIN.optIn}::class)`,
+    '',
+    `package ${names.kotlin}`,
+    '',
+    ...facadeImports(contract),
     '',
     `/** The \`${c}\` contract. Pass \`${c}\` to \`${KOTLIN.entryPoint}.provide\` and \`${KOTLIN.entryPoint}.consume\`. */`,
     `object ${c} : ${KOTLIN.contractClass}<${KOTLIN.providerInterface(c)}, ${KOTLIN.consumer(c)}, ${KOTLIN.functions(c)}>() {`,
@@ -120,7 +131,7 @@ export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes
 const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types, paramPosition(p))}`).join(', ')
 
 function hostAdapterMember(contract: string, m: Member, types: Types, helpers: HelperSet): string[] {
-  const entry = (call: string) => `ContractCore.${call}(${KOTLIN.facadePackage}.${contract}, ${JSON.stringify(m.name)})`
+  const entry = (call: string) => `ContractCore.${call}(${helpers.facade}.${contract}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     return [
       `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types, 'result')} =`,
@@ -156,7 +167,7 @@ function hostAdapterMember(contract: string, m: Member, types: Types, helpers: H
 
 /** One lambda of `<C>Functions` over a stored JS function of the provider struct, packing the generated structs. */
 function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSet, shape: ProvidedShape = {}): string[] {
-  const facadeToken = `${KOTLIN.facadePackage}.${contract}`
+  const facadeToken = `${helpers.facade}.${contract}`
   const enter = (call: string) => `ContractCore.${call}(js, ${facadeToken}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     // With a value struct the getter returns it and the listener receives it: unpack `.value` (a field).
@@ -201,10 +212,10 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   }
 }
 
-export function kotlinAdapterFile(contract: ContractModel, types: Types, header: string, shapes: ReadonlyMap<string, ProvidedShape> = new Map()): string {
+export function kotlinAdapterFile(contract: ContractModel, types: Types, header: string, names: ModuleNames, shapes: ReadonlyMap<string, ProvidedShape> = new Map()): string {
   const c = contract.name
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
-  const helpers = new HelperSet('kotlin', types)
+  const helpers = new HelperSet('kotlin', types, names.kotlin)
   const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(c, m, types, helpers)])
   const functionArgs = contract.members.flatMap((m, i) => {
     const block = jsFunction(c, m, types, helpers, shapes.get(m.name))
@@ -212,7 +223,7 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
     return block
   })
   const p = SPEC.staticParameters
-  const F = KOTLIN.facadePackage
+  const F = names.kotlin
   const helperLines = kotlinHelpers(helpers)
   const body = [
     `/** \`${c}\` as JS sees it: every call goes through \`${KOTLIN.consumer(c)}\`, so it reaches whoever provides \`${c}\` now. */`,
@@ -247,23 +258,27 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
     ...(text.includes('.callAndForget(') ? ['com.margelo.nitro.core.callAndForget'] : []),
     ...(text.includes('.callAsync(') ? ['com.margelo.nitro.core.callAsync'] : []),
     ...(text.includes('.callSync(') ? ['com.margelo.nitro.core.callSync'] : []),
-    `${F}.ContractCore`,
-    `${F}.ConsumerTarget`,
+    `${KOTLIN.runtimePackage}.ConsumerTarget`,
+    `${KOTLIN.runtimePackage}.ContractCore`,
+    `${KOTLIN.runtimePackage}.${KOTLIN.optIn}`,
   ]
-  return [header, `package ${KOTLIN.corePackage}`, '', ...imports.map((i) => `import ${i}`), '', text].join('\n')
+  return [header, `@file:OptIn(${KOTLIN.optIn}::class)`, '', `package ${names.kotlinCore}`, '', ...imports.map((i) => `import ${i}`), '', text].join('\n')
 }
 
-export function kotlinRegistryFile(contracts: readonly ContractModel[], header: string): string {
+export function kotlinRegistryFile(contracts: readonly ContractModel[], header: string, names: ModuleNames): string {
   const p = SPEC.staticParameters
   const registration = SPEC.implementation(SPEC.registrationClass)
   const lines = [
     header,
-    `package ${KOTLIN.corePackage}`,
+    `@file:OptIn(${KOTLIN.optIn}::class)`,
+    '',
+    `package ${names.kotlinCore}`,
     '',
     'import com.margelo.nitro.core.Callback',
     'import com.margelo.nitro.core.callAndForget',
-    `import ${KOTLIN.facadePackage}.ContractCore`,
-    `import ${KOTLIN.facadePackage}.Provision`,
+    `import ${KOTLIN.runtimePackage}.ContractCore`,
+    `import ${KOTLIN.runtimePackage}.${KOTLIN.optIn}`,
+    `import ${KOTLIN.runtimePackage}.Provision`,
     '',
     '/** The handle JS keeps for a provider it registered. */',
     `class ${registration} internal constructor(private val provision: Provision) : ${registration}Spec() {`,

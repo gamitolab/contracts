@@ -47,6 +47,10 @@ export type WideEverythingArguments = {
   items: Item[]
 }
 
+export type WideByNameArguments = {
+  items: Record<string, Item>
+}
+
 export type WideOptionsArguments = {
   note?: string
   amount?: Amount
@@ -58,6 +62,14 @@ export type WideNumbersArguments = {
   c: UInt64[]
 }
 
+export type WideLaterArguments = {
+  level: Level
+}
+
+export type WideLaterResult = {
+  value: Amount | undefined
+}
+
 export type WideFireArguments = {
   flag: Flag
   amount: Amount | undefined
@@ -65,6 +77,10 @@ export type WideFireArguments = {
 
 export type WideMaybeValue = {
   value: Amount | undefined
+}
+
+export type WideAttachmentValue = {
+  value: Blob | undefined
 }
 
 /** `Wide` provided by the host and consumed from JS. */
@@ -96,14 +112,14 @@ export declare class Wide extends HybridObject {
 /** `Wide` provided from JS: the functions native stores and calls. */
 export type WideProvider = {
   everything: (args: WideEverythingArguments) => Item
-  byName: (items: Record<string, Item>) => Record<string, Item>
+  byName: (args: WideByNameArguments) => Record<string, Item>
   options: (args: WideOptionsArguments) => boolean
   optionalKindParameter: (kind?: Kind) => void
   optionalResult: () => Amount | undefined
   optionalKind: () => Kind | undefined
   bytes: (data: ArrayBuffer) => ArrayBuffer
   numbers: (args: WideNumbersArguments) => Record<string, boolean>
-  later: (level: Level) => Promise<Amount | undefined>
+  later: (args: WideLaterArguments) => Promise<WideLaterResult>
   laterItems: () => Promise<Item[]>
   nothing: () => Promise<void>
   fire: (args: WideFireArguments) => void
@@ -113,6 +129,6 @@ export type WideProvider = {
   addOnMaybeChangedListener: (listener: (maybe: WideMaybeValue) => void) => ValueSubscription
   getCount: () => number
   addOnCountChangedListener: (listener: (count: number) => void) => ValueSubscription
-  getAttachment: () => Blob | undefined
-  addOnAttachmentChangedListener: (listener: (attachment: Blob | undefined) => void) => ValueSubscription
+  getAttachment: () => WideAttachmentValue
+  addOnAttachmentChangedListener: (listener: (attachment: WideAttachmentValue) => void) => ValueSubscription
 }

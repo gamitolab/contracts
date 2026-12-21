@@ -1,4 +1,8 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
+
+import appcontracts.*
 
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext

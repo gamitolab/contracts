@@ -1,14 +1,13 @@
 /**
- * The generator command: `contracts generate <contract files or patterns> --js <dir> --specs <dir>
- * --swift <dir> --kotlin <dir> [--manifest <file>] [--check]`. `run` is the whole command with its I/O injected, so
- * tests call it in process; `bin.ts` wires it to the process.
+ * The generator command. `run` writes the module from the contracts, with its I/O injected, so tests call it in process;
+ * `bin.ts` wires it to the process and runs nitrogen on the result.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { formatDiagnostic } from '../generator/diagnostics'
 import { emitModule, manifestHashes, manifestPath, type EmittedFile, type Manifest, type OutputRoots } from '../generator/emit'
-import { GENERATOR_BIN } from '../generator/emit/names'
+import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNames, PACKAGE_NAME, type NitroEnvironment } from '../generator/emit/names'
 import { readContracts } from '../generator/reader'
 
 export interface Io {
@@ -17,37 +16,41 @@ export interface Io {
   stderr: (line: string) => void
 }
 
-export const USAGE = `Usage: ${GENERATOR_BIN} generate <contract files or patterns...> --js <dir> --specs <dir> --swift <dir> --kotlin <dir> [--manifest <file>] [--check]
+export const DEFAULT_OUT = 'contracts'
+const DEFAULT_INPUT = 'src/**/*.contract.ts'
 
-Reads the contracts in the given files (patterns such as 'src/**/*.contract.ts' are expanded), checks them, and
-writes the generated code. Nothing is written when any contract has a diagnostic.
+export const USAGE = `Usage: ${GENERATOR_BIN} generate [contract files or patterns...] [options]
+
+Reads the contracts, checks them, and writes a module with their TypeScript, Swift and Kotlin into the app. Nothing is
+written when any contract has a problem. Run it in the app's folder, after a contract changes.
+
+  contracts files    default 'src/**/*.contract.ts'
 
 Options:
-  --js <dir>         the generated TypeScript half, one <file>.generated.ts per contract file
-  --specs <dir>      the Nitro specs (*.nitro.ts): the src folder of the Nitro module the generated code lives in
-  --swift <dir>      Swift: facade/ (what the app imports) and core/ (adapters to nitrogen's code)
-  --kotlin <dir>     Kotlin: facade/ (what the app imports) and core/ (adapters to nitrogen's code)
-  --manifest <file>  the list of written files with their hashes (default <specs>/${GENERATOR_BIN}.manifest.json)
+  --out <dir>        the folder of the generated module (default ${DEFAULT_OUT})
+  --module <name>    the Swift module the app imports (default ${DEFAULT_MODULE}); the other names derive from it
+  --env <name>       react-native or nitro-ui; by default, the one package.json depends on
   --check            write nothing; exit 1 when the output on disk is missing, stale or left over
   --help, -h         print this text
 
-Exit codes: 0 done or up to date, 1 diagnostics, stale output or a file that would be lost, 2 usage error.
-A second run with the same inputs writes nothing. Files of a contract that is gone are removed, and only files the
-previous manifest lists. A file the previous manifest lists is overwritten or removed only while its content has the
-hash recorded there: when it was changed since it was generated, the run names it, writes and removes nothing, and
-exits 1. Delete that file or move it away, then run again.`
+Exit codes: 0 done or up to date, 1 a contract has a problem or the output cannot be written, 2 usage error.
+A generated file that was edited by hand is never overwritten: the run names it and stops.`
 
 interface Options {
   inputs: string[]
-  roots: Partial<OutputRoots>
+  out: string
+  module: string
+  env: NitroEnvironment | undefined
   check: boolean
   help: boolean
 }
 
+const ENVIRONMENTS: Record<string, NitroEnvironment> = { 'react-native': 'react-native', 'nitro-ui': 'bare' }
+
 class UsageError extends Error {}
 
 function parse(args: readonly string[]): Options {
-  const options: Options = { inputs: [], roots: {}, check: false, help: false }
+  const options: Options = { inputs: [], out: DEFAULT_OUT, module: DEFAULT_MODULE, env: undefined, check: false, help: false }
   const rest = [...args]
   if (rest[0] === 'generate') rest.shift()
   else if (!rest.includes('--help') && !rest.includes('-h')) throw new UsageError(rest.length === 0 ? 'no command given' : `unknown command "${rest[0]}"; the command is "generate"`)
@@ -59,13 +62,19 @@ function parse(args: readonly string[]): Options {
   while (rest.length > 0) {
     const arg = rest.shift()!
     switch (arg) {
-      case '--js':
-      case '--specs':
-      case '--swift':
-      case '--kotlin':
-      case '--manifest':
-        options.roots[arg.slice(2) as keyof OutputRoots] = valueOf(arg)
+      case '--out':
+        options.out = valueOf(arg)
         break
+      case '--module':
+        options.module = valueOf(arg)
+        if (!isModuleName(options.module)) throw new UsageError(`--module ${options.module}: use letters and digits, a capital first, at most ${MODULE_NAME_MAX} characters, and not a name of Nitro or of this library`)
+        break
+      case '--env': {
+        const name = valueOf(arg)
+        options.env = ENVIRONMENTS[name]
+        if (options.env === undefined) throw new UsageError(`--env ${name}: it is react-native or nitro-ui`)
+        break
+      }
       case '--check':
         options.check = true
         break
@@ -78,7 +87,26 @@ function parse(args: readonly string[]): Options {
         options.inputs.push(arg)
     }
   }
+  if (options.inputs.length === 0) options.inputs.push(DEFAULT_INPUT)
   return options
+}
+
+/** The framework the app in `cwd` depends on. An app outside both gets React Native's, the common case. */
+function environmentOf(cwd: string): NitroEnvironment {
+  try {
+    const { dependencies = {} } = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+    if (dependencies['react-native'] === undefined && Object.keys(dependencies).some((name) => name.startsWith('nitro-ui'))) return 'bare'
+  } catch {}
+  return 'react-native'
+}
+
+/** The installed runtime package as the app in `cwd` sees it, for the paths written into the module. */
+function runtimeOf(cwd: string): string {
+  for (let directory = cwd; ; directory = dirname(directory)) {
+    const candidate = join(directory, 'node_modules', ...PACKAGE_NAME.split('/'))
+    if (existsSync(candidate)) return relative(cwd, candidate).split(sep).join('/')
+    if (dirname(directory) === directory) return `node_modules/${PACKAGE_NAME}`
+  }
 }
 
 const isDirectory = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
@@ -106,20 +134,6 @@ function fileInTheWay(path: string): string | undefined {
   let current = path
   while (!existsSync(current) && dirname(current) !== current) current = dirname(current)
   return existsSync(current) && !isDirectory(current) ? current : undefined
-}
-
-/** Refuses output arguments that cannot hold the output: a folder option at or under a file, a manifest that is a folder. */
-function checkOutputArguments(given: Partial<OutputRoots>, roots: OutputRoots, cwd: string): void {
-  for (const key of ['js', 'specs', 'swift', 'kotlin'] as const) {
-    const blocker = fileInTheWay(roots[key])
-    if (blocker === undefined) continue
-    if (blocker === roots[key]) throw new UsageError(`--${key} ${given[key]} is a file; it must be a folder`)
-    throw new UsageError(`--${key} ${given[key]} is inside ${show(cwd, blocker)}, which is a file; it must be a folder`)
-  }
-  if (roots.manifest === undefined) return
-  if (isDirectory(roots.manifest)) throw new UsageError(`--manifest ${given.manifest} is a directory; it must be a file`)
-  const blocker = fileInTheWay(dirname(roots.manifest))
-  if (blocker !== undefined) throw new UsageError(`--manifest ${given.manifest} is inside ${show(cwd, blocker)}, which is a file`)
 }
 
 /** What the previous run wrote, from its manifest: each path with the SHA-256 of its content. Empty without one. */
@@ -154,9 +168,16 @@ function replaceFile(path: string, contents: string): void {
   }
 }
 
+/** The folder and environment of the module `args` name, for what runs after `run`. */
+export function target(args: readonly string[], cwd: string): { root: string; check: boolean } {
+  const options = parse(args)
+  return { root: resolve(cwd, options.out), check: options.check || options.help }
+}
+
 export function run(args: readonly string[], io: Io): number {
   let options: Options
   let inputs: string[]
+  let root: string
   let roots: OutputRoots
   try {
     options = parse(args)
@@ -164,18 +185,11 @@ export function run(args: readonly string[], io: Io): number {
       io.stdout(USAGE)
       return 0
     }
-    const missing = (['js', 'specs', 'swift', 'kotlin'] as const).filter((k) => options.roots[k] === undefined)
-    if (missing.length > 0) throw new UsageError(`missing ${missing.map((k) => `--${k}`).join(', ')}`)
-    if (options.inputs.length === 0) throw new UsageError('no contract file given')
     inputs = expand(options.inputs, io.cwd)
-    roots = {
-      js: resolve(io.cwd, options.roots.js!),
-      specs: resolve(io.cwd, options.roots.specs!),
-      swift: resolve(io.cwd, options.roots.swift!),
-      kotlin: resolve(io.cwd, options.roots.kotlin!),
-      ...(options.roots.manifest === undefined ? {} : { manifest: resolve(io.cwd, options.roots.manifest) }),
-    }
-    checkOutputArguments(options.roots, roots, io.cwd)
+    root = resolve(io.cwd, options.out)
+    const blocker = fileInTheWay(root)
+    if (blocker !== undefined) throw new UsageError(`--out ${options.out} is ${blocker === root ? '' : `inside ${show(io.cwd, blocker)}, which is `}a file; it must be a folder`)
+    roots = { js: join(root, 'js'), specs: join(root, 'specs'), swift: join(root, 'swift'), kotlin: join(root, 'kotlin'), manifest: join(root, `${GENERATOR_BIN}.manifest.json`) }
   } catch (error) {
     if (!(error instanceof UsageError)) throw error
     io.stderr(`${GENERATOR_BIN}: ${error.message}`)
@@ -192,7 +206,8 @@ export function run(args: readonly string[], io: Io): number {
 
   let files: EmittedFile[]
   try {
-    files = emitModule(model, roots)
+    const environment = options.env ?? environmentOf(io.cwd)
+    files = emitModule(model, roots, moduleNames(options.module), { root, environment, runtime: runtimeOf(io.cwd) })
   } catch (error) {
     io.stderr(`${GENERATOR_BIN}: ${error instanceof Error ? error.message : String(error)}; nothing written`)
     return 1
@@ -200,8 +215,8 @@ export function run(args: readonly string[], io: Io): number {
 
   const changed = files.filter((f) => !existsSync(f.path) || isDirectory(f.path) || readFileSync(f.path, 'utf8') !== f.contents)
   const produced = new Set(files.map((f) => f.path))
-  // Only files the previous manifest lists, and only inside the output folders, are ever removed.
-  const inside = (path: string) => [roots.js, roots.specs, roots.swift, roots.kotlin].some((root) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path)))
+  // Only files the previous manifest lists, and only inside the module's folder, are ever removed.
+  const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path))
   const previous = previousOutput(manifestPath(roots))
   const leftOver = [...previous.keys()].filter((p) => !produced.has(p) && inside(p) && existsSync(p))
 
@@ -222,8 +237,7 @@ export function run(args: readonly string[], io: Io): number {
   }
 
   // A file the previous manifest lists is overwritten or removed only while its content has the hash recorded there.
-  // Every conflict is found before the first write, so a refused run changes nothing. A file the manifest does not
-  // list is not compared: that is how the placeholder spec the package ships is replaced on the first run.
+  // Every conflict is found before the first write, so a refused run changes nothing.
   const edited = (path: string) => previous.has(path) && existsSync(path) && previous.get(path) !== hashOfFile(path)
   const conflicts = [
     ...changed.filter((f) => f.role !== 'manifest' && edited(f.path)).map((f) => `${show(io.cwd, f.path)} was changed since it was generated, and this run would overwrite it`),

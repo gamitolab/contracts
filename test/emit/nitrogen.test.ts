@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { readContracts } from '../../src/generator/reader'
 import { emitModule, type EmittedFile } from '../../src/generator/emit'
-import { KOTLIN, SPEC, nitroConfig } from '../../src/generator/emit/names'
+import { moduleNames, SPEC, nitroConfig } from '../../src/generator/emit/names'
 import { fieldPosition, kotlinWire, swiftWire, typeIndex, type Types } from '../../src/generator/emit/types'
 import { FILE_NAME_MAX, byteLength, isExactFamily, predictFileNames } from '../../src/generator/emit/filenames'
 import { moduleShapes, withShapeStructs, type ProvidedShape, type Shapes } from '../../src/generator/emit/wire'
@@ -75,7 +75,7 @@ function prepare(set: string, sources: readonly string[]): Run {
 /** Every file name under a folder (names only, the limit applies to each name). */
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [e.name]))
 const generated = (run: Run, ...parts: string[]) => join(run.scratch, 'module', 'nitrogen', 'generated', ...parts)
-const kotlinDir = (run: Run) => generated(run, 'android', 'kotlin', ...KOTLIN.corePackage.split('.'))
+const kotlinDir = (run: Run) => generated(run, 'android', 'kotlin', ...moduleNames().kotlinCore.split('.'))
 const uncomment = (line: string) => line.replace(/\/\*[^*]*\*\/ ?/g, '').trim()
 
 /** Method lines of a nitrogen Swift protocol, as `func name(params) throws -> R`. */

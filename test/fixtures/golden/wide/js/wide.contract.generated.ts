@@ -8,13 +8,17 @@ export type { Money } from '../../../wide/extra.contract'
 export type { Amount, Blob, Flag, Item, Kind, Level } from '../../../wide/wide.contract'
 
 export type Wide = $source0.Wide
-export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'everything' | 'options' | 'numbers' | 'fire' | 'getMaybe' | 'addOnMaybeChangedListener'> & {
+export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'everything' | 'byName' | 'options' | 'numbers' | 'later' | 'fire' | 'getMaybe' | 'addOnMaybeChangedListener' | 'getAttachment' | 'addOnAttachmentChangedListener'> & {
   everything: (item: $Wide.WideEverythingArguments['item'], items: $Wide.WideEverythingArguments['items']) => ReturnType<$Wide.WideProvider['everything']>
+  byName: (items: $Wide.WideByNameArguments['items']) => ReturnType<$Wide.WideProvider['byName']>
   options: (note?: $Wide.WideOptionsArguments['note'], amount?: $Wide.WideOptionsArguments['amount']) => ReturnType<$Wide.WideProvider['options']>
   numbers: (a: $Wide.WideNumbersArguments['a'], b: $Wide.WideNumbersArguments['b'], c: $Wide.WideNumbersArguments['c']) => ReturnType<$Wide.WideProvider['numbers']>
+  later: (level: $Wide.WideLaterArguments['level']) => Promise<$Wide.WideLaterResult['value']>
   fire: (flag: $Wide.WideFireArguments['flag'], amount: $Wide.WideFireArguments['amount']) => ReturnType<$Wide.WideProvider['fire']>
   getMaybe: () => $Wide.WideMaybeValue['value']
   addOnMaybeChangedListener: (listener: (maybe: $Wide.WideMaybeValue['value']) => void) => ReturnType<$Wide.WideProvider['addOnMaybeChangedListener']>
+  getAttachment: () => $Wide.WideAttachmentValue['value']
+  addOnAttachmentChangedListener: (listener: (attachment: $Wide.WideAttachmentValue['value']) => void) => ReturnType<$Wide.WideProvider['addOnAttachmentChangedListener']>
 }> = {
   name: 'Wide',
   hash: '4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732',
@@ -49,10 +53,14 @@ export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'e
   provide: (hash, provider, scope, enabled) => $registry.provideWide(hash, {
     ...provider,
     everything: (args) => provider.everything(args.item, args.items),
+    byName: (args) => provider.byName(args.items),
     options: (args) => provider.options(args.note, args.amount),
     numbers: (args) => provider.numbers(args.a, args.b, args.c),
+    later: async (args) => ({ value: await provider.later(args.level) }),
     fire: (args) => provider.fire(args.flag, args.amount),
     getMaybe: () => ({ value: provider.getMaybe() }),
     addOnMaybeChangedListener: (listener) => provider.addOnMaybeChangedListener((maybe) => listener({ value: maybe })),
+    getAttachment: () => ({ value: provider.getAttachment() }),
+    addOnAttachmentChangedListener: (listener) => provider.addOnAttachmentChangedListener((attachment) => listener({ value: attachment })),
   }, scope, enabled),
 }

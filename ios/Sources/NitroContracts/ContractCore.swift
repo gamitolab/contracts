@@ -1,25 +1,25 @@
 import Foundation
 
-/// What the generated Nitro adapters (core module) call. `package`: not part of the app-facing API.
+/// What the generated Nitro adapters (core module) call. `@_spi`: not part of the app-facing API.
 @MainActor
-package enum ContractCore {
+@_spi(Generated) public enum ContractCore {
   // MARK: JavaScript's thread
 
   /// JS says hello (static `connect(drain, surfaceChanged)`), before its first consume or provide. `wake` makes JS
   /// call `drain()` later, on its own thread; JavaScript that runs on main is never woken. `surfaceChanged` tells it
   /// which surfaces are active.
-  package nonisolated static func connect(wake: @escaping () -> Void, surfaceChanged: ((String, Bool) -> Void)? = nil) {
+  public nonisolated static func connect(wake: @escaping () -> Void, surfaceChanged: ((String, Bool) -> Void)? = nil) {
     JSRuntime.connect(wake: wake, tellJS: surfaceChanged)
   }
 
   /// JS runs what main asked of it (static `drain()`).
-  package nonisolated static func drain() {
+  public nonisolated static func drain() {
     guard let script = JSRuntime.current, script.isCurrent else { return }
     script.drain()
   }
 
   /// The thread the caller's JavaScript runs on, for the calls a provider will get. Nil on main.
-  package nonisolated static func scriptThread() -> JSRuntime? {
+  public nonisolated static func scriptThread() -> JSRuntime? {
     guard !Thread.isMainThread, let script = JSRuntime.current, script.isCurrent else { return nil }
     return script
   }
@@ -27,7 +27,7 @@ package enum ContractCore {
   // MARK: JavaScript → native
 
   /// A JS call that waits for its answer: `body` runs on main. On main already, directly.
-  package nonisolated static func fromJS<C: Contract, R>(
+  public nonisolated static func fromJS<C: Contract, R>(
     _ contract: C.Type, member: String?, _ body: @escaping @MainActor () throws -> R
   ) throws -> R {
     if Thread.isMainThread { return try MainActor.assumeIsolated { UncheckedBox(try body()) }.value }
@@ -36,7 +36,7 @@ package enum ContractCore {
 
   /// A JS call without an answer. On main it runs at once and its failure throws; from JavaScript's own thread it is
   /// posted to main in order, and a failure is reported, since nobody waits for it.
-  package nonisolated static func sendFromJS<C: Contract>(
+  public nonisolated static func sendFromJS<C: Contract>(
     _ contract: C.Type, member: String, _ body: @escaping @MainActor () throws -> Void
   ) throws {
     if Thread.isMainThread { return try MainActor.assumeIsolated(body) }
@@ -46,14 +46,14 @@ package enum ContractCore {
   }
 
   /// A value read by JS: directly on main, from the runtime's mirror on JavaScript's own thread.
-  package nonisolated static func readFromJS<T: Sendable>(_ value: ConsumedValue<T>) throws -> T {
+  public nonisolated static func readFromJS<T: Sendable>(_ value: ConsumedValue<T>) throws -> T {
     if Thread.isMainThread { return try value.currentFromAnyThread() }
     return try mirror(value).read()
   }
 
   /// A value listener of JS, dropped when the runtime goes away. From JavaScript's own thread it hears every change
   /// after this returns; JS reads the value after it registers, so no change is lost in between.
-  package nonisolated static func listenFromJS<T: Sendable>(
+  public nonisolated static func listenFromJS<T: Sendable>(
     _ value: ConsumedValue<T>, _ listener: @escaping (T) -> Void
   ) throws -> JSListener {
     if Thread.isMainThread {
@@ -76,7 +76,7 @@ package enum ContractCore {
   // stops the process when it runs on JavaScript's thread.
 
   /// A call into a JS function that waits for its answer. `body` runs on JavaScript's thread: this one, or `script`.
-  package nonisolated static func callJS<C: Contract, R>(
+  public nonisolated static func callJS<C: Contract, R>(
     _ script: JSRuntime?, _ contract: C.Type, member: String, _ body: @escaping @Sendable () throws -> R
   ) throws -> R {
     do {
@@ -89,7 +89,7 @@ package enum ContractCore {
 
   /// A call into a JS function without an answer: at once when JavaScript runs on this thread, otherwise posted to
   /// its thread in order.
-  package nonisolated static func sendToJS<C: Contract>(
+  public nonisolated static func sendToJS<C: Contract>(
     _ script: JSRuntime?, _ contract: C.Type, member: String, _ body: @escaping @Sendable () throws -> Void
   ) throws {
     guard let script, !script.isCurrent else { return try callJS(nil, C.self, member: member, body) }
@@ -115,7 +115,7 @@ package enum ContractCore {
   // MARK: Consume and provide
 
   /// JS consumes `C` (static `consume<C>(hash)`): the bundle's hash must equal the binary's.
-  package nonisolated static func checkConsume<C: Contract>(_ contract: C.Type, bundleHash: String) throws {
+  public nonisolated static func checkConsume<C: Contract>(_ contract: C.Type, bundleHash: String) throws {
     guard bundleHash == C.hash else {
       throw ContractError(contract: C.name, member: nil, reason: .contractMismatch(bundleHash: bundleHash, binaryHash: C.hash))
     }
@@ -125,7 +125,7 @@ package enum ContractCore {
   /// mismatch it stores a refused line, so later consumes fail with `.contractMismatch`, and throws.
   ///
   /// From JavaScript's own thread the line is added on a later main turn, before anything JS asks of main afterwards.
-  package nonisolated static func provideFromJS<C: Contract>(
+  public nonisolated static func provideFromJS<C: Contract>(
     _ contract: C.Type, bundleHash: String, functions: C.Functions, scope: String?, enabled: Bool
   ) throws -> Provision {
     let matches = bundleHash == C.hash
@@ -149,12 +149,12 @@ package enum ContractCore {
   }
 
   /// JS turns its provider on or off, from its thread.
-  package nonisolated static func setEnabled(_ provision: Provision, _ enabled: Bool) throws {
+  public nonisolated static func setEnabled(_ provision: Provision, _ enabled: Bool) throws {
     try onRegistration(provision, "setEnabled") { provision.setEnabled(enabled) }
   }
 
   /// JS withdraws its provider, from its thread.
-  package nonisolated static func withdraw(_ provision: Provision) throws {
+  public nonisolated static func withdraw(_ provision: Provision) throws {
     try onRegistration(provision, "withdraw") { provision.withdraw() }
   }
 
@@ -166,14 +166,14 @@ package enum ContractCore {
 
   /// A JS throw or rejection reaching native: the marked payload when the message carries one, otherwise
   /// `.providerFailed(message:)` with the whole text.
-  package nonisolated static func providerFailed<C: Contract>(_ contract: C.Type, member: String, _ error: any Error) -> any Error {
+  public nonisolated static func providerFailed<C: Contract>(_ contract: C.Type, member: String, _ error: any Error) -> any Error {
     normalize(error, C.self, member: member)
   }
 
   /// A value provided from JavaScript: `read` is the getter, `subscribe` registers the one listener and returns its
   /// remover; both run on JavaScript's thread. With a thread of its own (`script`), JS starts the value here, while it
   /// provides, so the host reads a cached value and never waits for it.
-  package nonisolated static func jsValue<C: Contract, T: Sendable>(
+  public nonisolated static func jsValue<C: Contract, T: Sendable>(
     _ script: JSRuntime?, _ contract: C.Type, member: String,
     read: @escaping @Sendable () throws -> T,
     subscribe: @escaping @Sendable (@escaping (T) -> Void) throws -> () -> Void

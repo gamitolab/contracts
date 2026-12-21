@@ -19,7 +19,7 @@
 //   | `Provision`        | handle of one provided line                  | Provision.swift        |
 //   | `ContractError`    | the typed error; `reason`; `message`         | ContractError.swift    |
 //   | `ContractCall`     | what generated consumers call                | ContractCall.swift     |
-//   | `ContractCore`     | what generated adapters call (package)       | ContractCore.swift     |
+//   | `ContractCore`     | what generated adapters call (SPI)           | ContractCore.swift     |
 //
 //   Reason cases: `.noProvider`, `.notProvidedHere(id:)`, `.contractMismatch(bundleHash:binaryHash:)`,
 //   `.runtimeGone`, `.wrongThread`, `.timedOut`, `.providerFailed(message:)`.

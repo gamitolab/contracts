@@ -1,4 +1,8 @@
+@file:OptIn(InternalContractsApi::class)
+
 package com.gamitolab.contracts
+
+import appcontracts.*
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
