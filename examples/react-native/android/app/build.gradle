@@ -113,8 +113,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    // The contracts of this app, and the library's own API with them.
-    implementation project(":app-contracts")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
