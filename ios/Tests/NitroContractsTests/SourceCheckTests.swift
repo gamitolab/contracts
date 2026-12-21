@@ -23,8 +23,7 @@ final class SourceCheckTests: XCTestCase {
     }
   }
 
-  /// The leak pattern: Nitro's own names, any `NitroUI` name (the base's barrier rejects it in a published interface)
-  /// and a Nitro core module such as `NitroContractsCore`, but not the facade module itself.
+  /// Names that must not reach an app: Nitro's own, a framework's, and those of a generated core module.
   private static let leakPattern = #"margelo|NitroModules|NitroUI|Nitro[A-Z][a-zA-Z]*Core|HybridObject|AnyMap|Promise<"#
 
   private func leaks(_ line: String) throws -> Bool {

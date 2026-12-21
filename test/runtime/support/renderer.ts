@@ -6,7 +6,7 @@
  * The root is a concurrent root (tag 1), like the Nitro UI renderer's roots. `render` and `unmount` commit before
  * they return (`updateContainerSync` + `flushSyncWork`, as the Nitro UI renderer's sync path does); updates
  * scheduled from outside React are committed by `settle()`; `flushSync(fn)` is the reconciler's own flush, the
- * mechanism the base's `flushSurface` wraps.
+ * one an integration would pass to `<ContractSurface flush>`.
  */
 import type { ReactNode } from 'react'
 import Reconciler from 'react-reconciler'

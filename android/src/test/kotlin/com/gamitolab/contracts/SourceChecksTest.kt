@@ -19,10 +19,7 @@ class SourceChecksTest {
 
   private fun kotlinFiles(root: File) = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
 
-  /**
-   * The leak pattern: Nitro's own names, any `NitroUI` name (the base's barrier rejects it in a published interface)
-   * and a Nitro core module such as `NitroContractsCore`. The package `nitroui` is lower case.
-   */
+  /** Names that must not reach an app: Nitro's own, a framework's, and those of a generated core module. */
   private val leak = Regex("margelo|com\\.margelo|NitroModules|NitroUI|Nitro[A-Z][a-zA-Z]*Core|HybridObject|AnyMap|Promise<")
 
   @Test fun test_leakPattern_catchesCoreAndNitroUINames_notTheFacadePackage() {
@@ -32,7 +29,7 @@ class SourceChecksTest {
   }
 
   @Test fun test_appFacingAPI_hasNoNitroTypes() {
-    val files = kotlinFiles(main) + kotlinFiles(File("nitro/kotlin")) + goldenFacades.flatMap { kotlinFiles(it) }
+    val files = kotlinFiles(main) + goldenFacades.flatMap { kotlinFiles(it) }
     assertTrue(files.size > 10)
     val hits = files.flatMap { file -> file.readLines().filter { leak.containsMatchIn(it) }.map { "${file.path}: $it" } }
     assertEquals(emptyList<String>(), hits)

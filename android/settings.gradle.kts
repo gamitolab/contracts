@@ -1,5 +1,5 @@
-// The fixed Android runtime of @gamitolab/contracts: the core that needs neither Nitro nor the base,
-// built and unit-tested on the JVM. The Android library that joins it to the Nitro core module is `library/`.
+// Builds and tests the Android runtime on the JVM: it needs neither Nitro, nor React Native, nor a device.
+// Apps do not use this build. They compile the same sources through `react-native/` or `nitro-ui.gradle`.
 pluginManagement {
   repositories { gradlePluginPortal(); mavenCentral() }
 }

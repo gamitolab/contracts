@@ -1,28 +1,6 @@
 /*
- * NAMES of the Android runtime. This file is the runtime's one place for them.
- *
- * Public identifiers and where each is declared (a rename is an edit of that declaration and of this list):
- *
- *   package              com.gamitolab.contracts
- *   Contracts            Contracts.kt  entry point: provide, consume
- *   Provision            Contracts.kt  handle: withdraw(), setEnabled(enabled)
- *   ContractSurface      ExplicitForm.kt  receiver of the explicit form `consume` (resolution rule 1);
- *                        the base's `SurfaceHost` gets the same form (nitro/kotlin/.../ExplicitFormHosts.kt)
- *   Contract             Contract.kt   base class of the generated contract tokens
- *   ConsumerTarget       Contract.kt   AnyProvider or Named(id)
- *   ProvidedValue        Values.kt     value: T, set(value)
- *   ConsumedValue        Values.kt     current, addListener(listener)
- *   ValueSubscription    Values.kt     remove()
- *   ContractException    Errors.kt     contract, member, reason
- *   ContractFailureReason Errors.kt    NoProvider, NotProvidedHere(id), ContractMismatch(bundleHash, binaryHash),
- *                                      RuntimeGone, WrongThread, TimedOut, ProviderFailed(message)
- *
- * Library-internal names the emitted code calls (`FIXED_RUNTIME` in `src/generator/emit/names.ts`): ContractCall, ContractCore,
- * JSValueSource. They are `internal`: the generated facade and adapters compile into the same module.
- *
- * The reason strings and wire keys below cross the bridge and are read by the JS runtime
- * (src/runtime/names.ts, REASONS and WIRE). They are internal and may keep these spellings whatever the public
- * names become.
+ * The strings that cross the bridge. The iOS runtime (`RuntimeNames.swift`) and the JavaScript runtime
+ * (`src/runtime/names.ts`, `REASONS` and `WIRE`) use the same ones; `WireTest` pins the exact text.
  */
 package com.gamitolab.contracts
 

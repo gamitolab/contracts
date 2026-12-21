@@ -19,7 +19,7 @@ function orders(overrides: Partial<ProviderOf<OrdersShape>> = {}): ProviderOf<Or
 
 describe('component-scoped provide', () => {
   test('useProvide registers once per mount in a layout effect, visible before useEffect callbacks run', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     const seenInEffect: number[] = []
     let rerender: () => void = () => {}
     function Screen() {
@@ -32,78 +32,78 @@ describe('component-scoped provide', () => {
       return h('text', null, String(n))
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen)))
-    root.render(base.inside('s1', h(Screen)))
+    root.render(integration.inside('s1', h(Screen)))
+    root.render(integration.inside('s1', h(Screen)))
     rerender()
-    root.render(base.inside('s1', h(Screen)))
+    root.render(integration.inside('s1', h(Screen)))
     expect(native.log.filter((l) => l.startsWith('provide '))).toEqual(['provide Orders bbbb s1 true'])
     expect(seenInEffect[0]).toBe(1)
   })
 
   test('useProvide calls the latest implementation without re-registering', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen({ label }: { label: string }) {
       useProvide(token, orders({ showOrder: (id) => id === label }))
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen, { label: 'a' })))
+    root.render(integration.inside('s1', h(Screen, { label: 'a' })))
     expect(native.callReact('Orders', 'showOrder', 'a')).toBe(true)
-    root.render(base.inside('s1', h(Screen, { label: 'b' })))
+    root.render(integration.inside('s1', h(Screen, { label: 'b' })))
     expect(native.callReact('Orders', 'showOrder', 'a')).toBe(false)
     expect(native.callReact('Orders', 'showOrder', 'b')).toBe(true)
     expect(native.log.filter((l) => l.startsWith('provide '))).toHaveLength(1)
   })
 
   test('useProvide withdraws on unmount, once', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen() {
       useProvide(token, orders())
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen)))
+    root.render(integration.inside('s1', h(Screen)))
     root.unmount()
     expect(native.log.filter((l) => l.startsWith('withdraw '))).toEqual(['withdraw Orders'])
     expect(() => native.callReact('Orders', 'showOrder', 'a')).toThrow()
   })
 
   test('useProvide enabled toggles without re-registering', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen({ enabled }: { enabled: boolean }) {
       useProvide(token, orders(), { enabled })
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen, { enabled: true })))
-    root.render(base.inside('s1', h(Screen, { enabled: false })))
-    root.render(base.inside('s1', h(Screen, { enabled: false })))
-    root.render(base.inside('s1', h(Screen, { enabled: true })))
+    root.render(integration.inside('s1', h(Screen, { enabled: true })))
+    root.render(integration.inside('s1', h(Screen, { enabled: false })))
+    root.render(integration.inside('s1', h(Screen, { enabled: false })))
+    root.render(integration.inside('s1', h(Screen, { enabled: true })))
     expect(native.log.filter((l) => !l.startsWith('consume'))).toEqual(['provide Orders bbbb s1 true', 'setEnabled Orders false', 'setEnabled Orders true'])
   })
 
   test('useProvide registers disabled when it mounts with enabled false', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen() {
       useProvide(token, orders(), { enabled: false })
       return null
     }
-    createTestRoot().render(base.inside('s1', h(Screen)))
+    createTestRoot().render(integration.inside('s1', h(Screen)))
     expect(native.log).toEqual(['provide Orders bbbb s1 false'])
   })
 
   test('useProvide passes the surface id of the calling component without the developer writing it', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen() {
       useProvide(token, orders())
       return null
     }
-    createTestRoot().render(base.inside('checkout-7', h(Screen)))
+    createTestRoot().render(integration.inside('checkout-7', h(Screen)))
     expect(native.lines[0]!.scope).toBe('checkout-7')
   })
 
   test('useProvide hash mismatch throws ContractError from the layout effect to an error boundary', () => {
-    const { native, base } = setup()
+    const { native, integration } = setup()
     const stale = native.token<OrdersShape>({ ...ORDERS, members: { ...ORDERS.members } }, 'ffff')
     const errors: unknown[] = []
     function Screen() {
@@ -111,25 +111,25 @@ describe('component-scoped provide', () => {
       return h('text', null, 'rendered')
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Boundary, { onError: (e) => errors.push(e) }, h(Screen))))
+    root.render(integration.inside('s1', h(Boundary, { onError: (e) => errors.push(e) }, h(Screen))))
     expect(root.text()).toBe('failed')
     expect((errors[0] as ContractError).reason).toBe('contract-mismatch')
     expect((errors[0] as ContractError).bundleHash).toBe('ffff')
   })
 
   test('a JS consumer reaches a React provider through native (JS to native to JS)', async () => {
-    const { base, orders: token } = setup()
+    const { integration, orders: token } = setup()
     function Screen() {
       useProvide(token, orders({ showOrder: (id) => id === 'A-42' }))
       return null
     }
-    createTestRoot().render(base.inside('s1', h(Screen)))
+    createTestRoot().render(integration.inside('s1', h(Screen)))
     expect(consume(token).showOrder('A-42')).toBe(true)
     expect(await consume(token).loadOrder('7')).toBe('order 7')
   })
 
   test('a React provider that throws reaches the caller as ContractError provider-failed with the message', async () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen() {
       useProvide(
         token,
@@ -144,7 +144,7 @@ describe('component-scoped provide', () => {
       )
       return null
     }
-    createTestRoot().render(base.inside('s1', h(Screen)))
+    createTestRoot().render(integration.inside('s1', h(Screen)))
     let thrown: unknown
     try {
       native.callReact('Orders', 'showOrder', 'x')
@@ -164,38 +164,38 @@ describe('component-scoped provide', () => {
 
 describe('React-provided values', () => {
   test('React-provided value pushes to native listeners after commit; an unchanged value does not', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen({ status }: { status: string }) {
       useProvide(token, orders({ status }))
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen, { status: 'idle' })))
+    root.render(integration.inside('s1', h(Screen, { status: 'idle' })))
     expect(native.callReact('Orders', 'getStatus')).toBe('idle')
     const a: unknown[] = []
     const b: unknown[] = []
     native.callReact('Orders', 'addOnStatusChangedListener', (v: unknown) => a.push(v))
     native.callReact('Orders', 'addOnStatusChangedListener', (v: unknown) => b.push(v))
-    root.render(base.inside('s1', h(Screen, { status: 'loading' })))
+    root.render(integration.inside('s1', h(Screen, { status: 'loading' })))
     expect(a).toEqual(['loading'])
     expect(b).toEqual(['loading'])
-    root.render(base.inside('s1', h(Screen, { status: 'loading' })))
+    root.render(integration.inside('s1', h(Screen, { status: 'loading' })))
     expect(a).toEqual(['loading'])
     expect(native.callReact('Orders', 'getStatus')).toBe('loading')
   })
 
   test('a removed native listener is not called again', () => {
-    const { native, base, orders: token } = setup()
+    const { native, integration, orders: token } = setup()
     function Screen({ status }: { status: string }) {
       useProvide(token, orders({ status }))
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen, { status: 'idle' })))
+    root.render(integration.inside('s1', h(Screen, { status: 'idle' })))
     const seen: unknown[] = []
     const sub = native.callReact('Orders', 'addOnStatusChangedListener', (v: unknown) => seen.push(v)) as { remove(): void }
     sub.remove()
-    root.render(base.inside('s1', h(Screen, { status: 'done' })))
+    root.render(integration.inside('s1', h(Screen, { status: 'done' })))
     expect(seen).toEqual([])
   })
 
@@ -220,7 +220,7 @@ describe('React-provided values', () => {
   })
 
   test('a JS value listener on a React-provided value follows a provider change', async () => {
-    const { base, orders: token } = setup()
+    const { integration, orders: token } = setup()
     provide(token, orders({ status: 'module' }))
     const seen: unknown[] = []
     consume(token).status.addListener((v) => seen.push(v))
@@ -229,7 +229,7 @@ describe('React-provided values', () => {
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Screen)))
+    root.render(integration.inside('s1', h(Screen)))
     root.unmount()
     await settle()
     expect(seen).toEqual(['screen', 'module'])

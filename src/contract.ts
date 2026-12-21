@@ -5,8 +5,7 @@
  * kind: a value (sync call), a `Promise` (async call), `void` (call without an answer), or a property typed
  * `Value<T>` (a value that can change). Nothing here is a Nitro type.
  *
- * Every public name of the
- * vocabulary lives in this file; the generator recognises them through `VOCABULARY` in `generator/names.ts`.
+ * The generator recognises these names through `VOCABULARY` in `generator/names.ts`.
  */
 
 /** Marks an interface as a contract. It carries no scope, no side and no props. */

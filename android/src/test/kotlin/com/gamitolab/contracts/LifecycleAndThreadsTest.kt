@@ -114,8 +114,8 @@ class LifecycleAndThreadsTest {
 
   /**
    * A React provider settles its Promise inside a JavaScript call. The caller must resume on a later
-   * main-thread turn, never inside that call: code after the `await` (for example `BrownfieldRuntime.restart()`)
-   * would otherwise run inside the runtime's dispatcher entry and abort the process on Android.
+   * main-thread turn, never inside that call: code after the `await` could reload React, and a runtime that ends
+   * inside its own call aborts the process.
    */
   @Test fun react_promise_resumes_the_caller_on_a_later_main_turn() {
     ContractCore.provideFromJS(Shop, Shop.hash, shopFunctions(), null, true)

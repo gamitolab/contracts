@@ -54,7 +54,7 @@ export const REASONS = {
 export type ContractFailureReason = (typeof REASONS)[keyof typeof REASONS]
 
 /**
- * The marked-JSON wire convention . Internal: the marker and the keys cross the bridge and are
+ * The marked-JSON wire convention. Internal: the marker and the keys cross the bridge and are
  * read by the native runtimes too, so they are independent of the public names.
  */
 export const WIRE = {

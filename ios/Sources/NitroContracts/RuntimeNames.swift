@@ -1,28 +1,5 @@
-// NAMES of the iOS runtime.
-//
-// This file is the iOS runtime's one place for them.
-//
-// - Strings (wire marker, keys, reason values, sentences): change them here, and nowhere else.
-// - Swift identifiers: each is declared once, in the file named below. A rename is an edit of that one declaration
-//   (plus the generator's name table, `src/generator/emit/names.ts`, for the names the emitted code uses).
-//
-//   | Name               | What it is                                   | Declared in            |
-//   | ------------------ | -------------------------------------------- | ---------------------- |
-//   | `Contracts`        | app-facing entry point (provide, consume)    | Contracts.swift        |
-//   | `ContractIntegration` | what the code that hosts React reports    | ContractIntegration.swift |
-//   | `Contract`         | protocol of a generated contract token       | Contract.swift         |
-//   | `ConsumerTarget`   | whom a consumer addresses                    | Contract.swift         |
-//   | `ProvidedValue`    | a value the host owns and sets               | Values.swift           |
-//   | `ConsumedValue`    | a value read from whoever provides           | Values.swift           |
-//   | `ValueSubscription`| returned by `addListener`                    | Values.swift           |
-//   | `JSValueSource`    | a React-provided value, cached on native     | Values.swift           |
-//   | `Provision`        | handle of one provided line                  | Provision.swift        |
-//   | `ContractError`    | the typed error; `reason`; `message`         | ContractError.swift    |
-//   | `ContractCall`     | what generated consumers call                | ContractCall.swift     |
-//   | `ContractCore`     | what generated adapters call (SPI)           | ContractCore.swift     |
-//
-//   Reason cases: `.noProvider`, `.notProvidedHere(id:)`, `.contractMismatch(bundleHash:binaryHash:)`,
-//   `.runtimeGone`, `.wrongThread`, `.timedOut`, `.providerFailed(message:)`.
+// The strings that cross the bridge. The Android runtime (`Names.kt`) and the JavaScript runtime
+// (`src/runtime/names.ts`, `REASONS` and `WIRE`) use the same ones; `ErrorTests` pins the exact text.
 
 enum RuntimeNames {
   /// The marked-JSON wire convention. Internal: it crosses the bridge, so it may keep

@@ -9,15 +9,15 @@ afterEach(teardown)
 
 describe('consume', () => {
   test('useContract returns the same object across renders and components', () => {
-    const { base, shop } = setup()
+    const { integration, shop } = setup()
     const seen: unknown[] = []
     function A() {
       seen.push(useContract(shop))
       return null
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h('view', null, h(A), h(A))))
-    root.render(base.inside('s1', h('view', null, h(A), h(A))))
+    root.render(integration.inside('s1', h('view', null, h(A), h(A))))
+    root.render(integration.inside('s1', h('view', null, h(A), h(A))))
     expect(seen.length).toBe(4)
     expect(new Set(seen).size).toBe(1)
     expect(consume(shop)).toBe(seen[0] as never)
@@ -39,7 +39,7 @@ describe('consume', () => {
   })
 
   test('useContract throws ContractError on hash mismatch, during render', () => {
-    const { native, base } = setup()
+    const { native, integration } = setup()
     const stale = native.token<ShopShape>({ ...SHOP, members: { ...SHOP.members } }, 'ffff')
     const errors: unknown[] = []
     function A() {
@@ -47,7 +47,7 @@ describe('consume', () => {
       return h('text', null, 'rendered')
     }
     const root = createTestRoot()
-    root.render(base.inside('s1', h(Boundary, { onError: (e) => errors.push(e) }, h(A))))
+    root.render(integration.inside('s1', h(Boundary, { onError: (e) => errors.push(e) }, h(A))))
     expect(root.text()).toBe('failed')
     const e = errors[0] as ContractError
     expect(e).toBeInstanceOf(ContractError)

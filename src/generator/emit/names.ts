@@ -175,7 +175,7 @@ export const SWIFT = {
   consumer: (contract: string) => `${contract}Consumer`,
   /** The closures over a React line's JS functions, built by the core adapter (internal members). */
   functions: (contract: string) => `${contract}Functions`,
-  /** Case names of a union of primitives in the app-facing enum (a public-name choice, see the report). */
+  /** Case names of the app-facing enum of a union of primitives. */
   unionCase: {
     string: 'string',
     number: 'number',
@@ -233,7 +233,7 @@ export const KOTLIN = {
   providerInterface: (contract: string) => `${contract}Provider`,
   consumer: (contract: string) => `${contract}Consumer`,
   functions: (contract: string) => `${contract}Functions`,
-  /** Subclass names of the sealed class of a union of primitives (a public-name choice, see the report). */
+  /** Subclass names of the app-facing sealed class of a union of primitives. */
   unionCase: {
     string: 'StringValue',
     number: 'NumberValue',

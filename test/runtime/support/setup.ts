@@ -53,10 +53,10 @@ export function teardown() {
 export function setup() {
   resetRuntimeState()
   const native = new FakeNative()
-  const base = new FakeIntegration(native)
+  const integration = new FakeIntegration(native)
   const shop = native.token<ShopShape>({ ...SHOP, members: { ...SHOP.members } })
   const orders = native.token<OrdersShape>({ ...ORDERS, members: { ...ORDERS.members } })
-  return { native, base, shop, orders }
+  return { native, integration, shop, orders }
 }
 
 /** A host implementation of `Shop` in wire shape (what the fake hybrid calls). */

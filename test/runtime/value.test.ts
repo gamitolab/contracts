@@ -24,7 +24,7 @@ describe('useValue', () => {
       return h('text', null, value?.userId ?? 'none')
     }
     const root = createTestRoot()
-    root.render(env.base.inside(surface, h(Reader)))
+    root.render(env.integration.inside(surface, h(Reader)))
     return { ...env, session, renders, root, poke: () => poke() }
   }
 
@@ -39,8 +39,8 @@ describe('useValue', () => {
   })
 
   test('useValue does not render while covered', async () => {
-    const { base, session, renders, root } = mountReader()
-    base.setActive('s1', false)
+    const { integration, session, renders, root } = mountReader()
+    integration.setActive('s1', false)
     for (let i = 1; i <= 100; i++) session.set({ userId: `u${i}`, signedIn: true })
     await settle()
     expect(renders).toEqual(['u0'])
@@ -48,19 +48,19 @@ describe('useValue', () => {
   })
 
   test('useValue renders once with the latest value when the surface becomes active', async () => {
-    const { base, session, renders, root } = mountReader()
-    base.setActive('s1', false)
+    const { integration, session, renders, root } = mountReader()
+    integration.setActive('s1', false)
     for (let i = 1; i <= 100; i++) session.set({ userId: `u${i}`, signedIn: true })
     await settle()
-    base.setActive('s1', true)
+    integration.setActive('s1', true)
     await settle()
     expect(renders).toEqual(['u0', 'u100'])
     expect(root.text()).toBe('u100')
   })
 
   test('useValue getSnapshot stays stable while covered: an unrelated re-render shows the old value', async () => {
-    const { base, session, renders, poke } = mountReader()
-    base.setActive('s1', false)
+    const { integration, session, renders, poke } = mountReader()
+    integration.setActive('s1', false)
     session.set({ userId: 'u9', signedIn: true })
     poke()
     await settle()
@@ -89,27 +89,27 @@ describe('useValue', () => {
   })
 
   test('useValue with no change while covered does not render on return', async () => {
-    const { base, renders } = mountReader()
-    base.setActive('s1', false)
+    const { integration, renders } = mountReader()
+    integration.setActive('s1', false)
     await settle()
-    base.setActive('s1', true)
+    integration.setActive('s1', true)
     await settle()
     expect(renders).toEqual(['u0'])
   })
 
   test('a change back to the shown value while covered does not render on return', async () => {
-    const { base, session, renders } = mountReader()
-    base.setActive('s1', false)
+    const { integration, session, renders } = mountReader()
+    integration.setActive('s1', false)
     session.set({ userId: 'u5', signedIn: true })
     session.set({ userId: 'u0', signedIn: true })
-    base.setActive('s1', true)
+    integration.setActive('s1', true)
     await settle()
     expect(renders).toEqual(['u0'])
   })
 
   test('the gate follows the surface of the calling component only', async () => {
-    const { base, session, renders } = mountReader('s1')
-    base.setActive('other', false)
+    const { integration, session, renders } = mountReader('s1')
+    integration.setActive('other', false)
     session.set({ userId: 'u1', signedIn: true })
     await settle()
     expect(renders).toEqual(['u0', 'u1'])
@@ -130,7 +130,7 @@ describe('useValue', () => {
       return null
     }
     const root = createTestRoot()
-    root.render(env.base.inside('s1', h(Reader)))
+    root.render(env.integration.inside('s1', h(Reader)))
     expect(root.uncaught).toEqual([])
     expect(renders).toEqual([undefined])
     env.native.provideHost('Shop', hostShop())
@@ -165,7 +165,7 @@ describe('useValue', () => {
       }, [])
       return null
     }
-    createTestRoot().render(env.base.inside('s1', h('view', null, h(Reader), h(Changer))))
+    createTestRoot().render(env.integration.inside('s1', h('view', null, h(Reader), h(Changer))))
     await settle()
     expect(renders).toEqual(['u0', 'late'])
   })
@@ -187,9 +187,9 @@ describe('useValue', () => {
       renders.push(`${tag}:${value?.userId}`)
       return null
     }
-    createTestRoot().render(env.base.inside('a', h(Reader, { tag: 'a' })))
-    createTestRoot().render(env.base.inside('b', h(Reader, { tag: 'b' })))
-    env.base.setActive('a', false)
+    createTestRoot().render(env.integration.inside('a', h(Reader, { tag: 'a' })))
+    createTestRoot().render(env.integration.inside('b', h(Reader, { tag: 'b' })))
+    env.integration.setActive('a', false)
     session.set({ userId: 'u1', signedIn: true })
     await settle()
     expect(renders).toEqual(['a:u0', 'b:u0', 'b:u1'])

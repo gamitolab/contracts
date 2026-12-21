@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Kotlin 2.2.0 and Gradle 8.13: the versions the repository's Android builds use (examples/android/android).
+// The oldest Kotlin a supported framework compiles these sources with.
 plugins {
   kotlin("jvm") version "2.2.0"
 }

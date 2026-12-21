@@ -71,12 +71,12 @@ describe('the connection to native', () => {
 
 describe('surfaces', () => {
   function provided(tree: (screen: ReactNode, inside: (id: string, node: ReactNode) => ReactNode) => ReactNode) {
-    const { native, base, orders } = setup()
+    const { native, integration, orders } = setup()
     function Screen() {
       useProvide(orders, { showOrder: () => true, loadOrder: async () => 'x', logOrder: () => {}, status: 'idle' })
       return null
     }
-    createTestRoot().render(tree(h(Screen), (id, node) => base.inside(id, node)))
+    createTestRoot().render(tree(h(Screen), (id, node) => integration.inside(id, node)))
     return native.lines.map((line) => line.scope)
   }
 
