@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { createElement as h, useLayoutEffect, useState } from 'react'
-import { useContract, useValue } from '../../src/index'
+import { createElement as h, memo, useLayoutEffect, useState } from 'react'
+import { ContractSurface, useContract, useValue } from '../../src/index'
 import { createTestRoot, settle } from './support/renderer'
 import { HostValue, hostShop, setup, type Session } from './support/setup'
 import { teardown } from './support/setup'
@@ -65,6 +65,27 @@ describe('useValue', () => {
     poke()
     await settle()
     expect(renders).toEqual(['u0', 'u0'])
+  })
+
+  test('a render of what is around a surface does not render the components inside it', async () => {
+    const env = setup()
+    env.native.provideHost('Shop', hostShop({ session: new HostValue<Session>({ userId: 'u0', signedIn: true }) }))
+    let renders = 0
+    const Reader = memo(function Reader() {
+      renders += 1
+      useValue(useContract(env.shop).session)
+      return null
+    })
+    let renderAround: () => void = () => {}
+    function Around() {
+      const [, set] = useState(0)
+      renderAround = () => set((n) => n + 1)
+      return h(ContractSurface, { id: 's1' }, h(Reader))
+    }
+    createTestRoot().render(h(Around))
+    renderAround()
+    await settle()
+    expect(renders).toBe(1)
   })
 
   test('useValue with no change while covered does not render on return', async () => {

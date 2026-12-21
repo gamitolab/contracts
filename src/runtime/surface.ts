@@ -5,7 +5,7 @@
  * under its surface, so the surface the user sees is the one that answers, and a value does not re-render a covered
  * one. Without any information there is one surface, always active.
  */
-import { createContext, createElement, useContext, type ReactNode } from 'react'
+import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react'
 
 /** The surface of a component nobody placed in one. */
 export const DEFAULT_SURFACE = 'app'
@@ -33,7 +33,9 @@ const SurfaceContext = createContext<Surface | undefined>(undefined)
 
 /** Places everything inside it in the surface `id`. React Native apps do not need it: each root view is a surface. */
 export function ContractSurface({ id, flush, children }: ContractSurfaceProps) {
-  return createElement(SurfaceContext.Provider, { value: { id, flush } }, children)
+  // One object per surface: a new one would render everything inside again each time the parent renders.
+  const surface = useMemo(() => ({ id, flush }), [id, flush])
+  return createElement(SurfaceContext.Provider, { value: surface }, children)
 }
 
 /** What an entry (`react-native.ts`) adds for its framework. */
