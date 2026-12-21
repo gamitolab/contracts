@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { run } from '../../src/cli/main'
+import { nextStep, run } from '../../src/cli/main'
 
 const PKG = join(import.meta.dir, '..', '..')
 const SAMPLES = join(PKG, 'test', 'generator', 'samples')
@@ -52,9 +52,9 @@ describe('contracts generate', () => {
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
     expect(r.code).toBe(0)
-    expect(r.stdout).toContain('wrote 44 files')
+    expect(r.stdout).toContain('wrote 43 files')
     expect(filesUnder(join(dir, 'out'))).toContain('contracts.manifest.json')
-    expect(filesUnder(join(dir, 'out')).length).toBe(44)
+    expect(filesUnder(join(dir, 'out')).length).toBe(43)
   })
 
   test('a contract with diagnostics: prints them, exits non-zero and writes nothing', () => {
@@ -337,6 +337,54 @@ describe('@gamitolab/contracts usage', () => {
     expect(read('specs/Shop.nitro.ts')).toContain("from 'react-native-nitro-modules'")
     // Nitro UI compiles every source below android/src/main, so nothing that needs React Native is there.
     expect(filesUnder(join(dir, 'out', 'android', 'src'))).toEqual(['main/AndroidManifest.xml'])
+  })
+
+  test('the module is written for the line of the installed nitrogen, and an unknown one is refused by name', () => {
+    const dir = project()
+    const install = (version: string) => {
+      mkdirSync(join(dir, 'node_modules', 'nitrogen'), { recursive: true })
+      writeFileSync(join(dir, 'node_modules', 'nitrogen', 'package.json'), JSON.stringify({ name: 'nitrogen', version }))
+    }
+    const generate = () => cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const files = () => filesUnder(join(dir, 'out'))
+
+    install('1.0.0-alpha.nightly.137')
+    expect(generate().code).toBe(0)
+    expect(files()).toContain('Package.swift')
+
+    // CocoaPods: the Swift the app imports is a pod of its own, in a package of its own.
+    install('0.37.2')
+    expect(generate().code).toBe(0)
+    expect(files()).not.toContain('Package.swift')
+    expect(readFileSync(join(dir, 'out', 'AppContractsCore.podspec'), 'utf8')).toContain('s.dependency "AppContracts"')
+    expect(files()).toContain('swift/facade/AppContracts.podspec')
+    expect(JSON.parse(readFileSync(join(dir, 'out', 'swift', 'facade', 'package.json'), 'utf8')).name).toBe('app-contracts-swift')
+    expect(JSON.parse(readFileSync(join(dir, 'out', 'nitro.json'), 'utf8')).autolinking.AppContractsRegistry.ios.language).toBe('swift')
+
+    install('0.12.0')
+    const refused = generate()
+    expect(refused.code).toBe(1)
+    expect(refused.stderr).toContain('nitrogen 0.12.0 is not supported')
+    expect(refused.stderr).toContain('nothing written')
+  })
+
+  test('the command says how to add the module until the app depends on it', () => {
+    const dir = project()
+    mkdirSync(join(dir, 'node_modules', 'nitrogen'), { recursive: true })
+    const nitrogen = (version: string) => writeFileSync(join(dir, 'node_modules', 'nitrogen', 'package.json'), JSON.stringify({ name: 'nitrogen', version }))
+    const app = (dependencies: Record<string, string>) => writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies }))
+    const next = () => nextStep(['generate', 'contracts/*.contract.ts', '--out', 'out'], dir)
+
+    nitrogen('1.0.0-alpha.nightly.137')
+    app({ 'react-native': '0.89.1' })
+    expect(next()).toBe('add the module to the app: npm install ./out')
+    app({ 'react-native': '0.89.1', 'app-contracts': 'file:./out' })
+    expect(next()).toBeUndefined()
+    app({ 'nitro-ui-renderer': '0.7.0' })
+    expect(next()).toContain('"workspaces"')
+    nitrogen('0.37.2')
+    app({ 'react-native': '0.88.2' })
+    expect(next()).toBe('add the module to the app: npm install ./out ./out/swift/facade')
   })
 
   test('--module names the Swift module, the Kotlin package, the C++ library and the npm package', () => {

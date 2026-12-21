@@ -9,7 +9,9 @@ import { formatDiagnostic } from '../generator/diagnostics'
 import { emitModule, manifestHashes, manifestPath, type EmittedFile, type Manifest, type OutputRoots } from '../generator/emit'
 import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNames, PACKAGE_NAME, type NitroEnvironment } from '../generator/emit/names'
 import { readContracts } from '../generator/reader'
-import { locate } from './toolchain'
+import { SWIFT_PACKAGE_FOLDER, swiftPackage } from '../generator/pods'
+import type { NitroLine } from '../generator/emit/nitro'
+import { lineOf, locate, unsupported } from './toolchain'
 
 export interface Io {
   cwd: string
@@ -92,13 +94,19 @@ function parse(args: readonly string[]): Options {
   return options
 }
 
+/** The dependencies in the `package.json` of the app in `cwd`; none without one. */
+function dependenciesOf(cwd: string): Record<string, string> {
+  try {
+    return (JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }).dependencies ?? {}
+  } catch {
+    return {}
+  }
+}
+
 /** The framework the app in `cwd` depends on. An app outside both gets React Native's, the common case. */
 function environmentOf(cwd: string): NitroEnvironment {
-  try {
-    const { dependencies = {} } = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
-    if (dependencies['react-native'] === undefined && Object.keys(dependencies).some((name) => name.startsWith('nitro-ui'))) return 'bare'
-  } catch {}
-  return 'react-native'
+  const names = Object.keys(dependenciesOf(cwd))
+  return !names.includes('react-native') && names.some((name) => name.startsWith('nitro-ui')) ? 'bare' : 'react-native'
 }
 
 /** The installed runtime package as the app in `cwd` sees it, for the paths written into the module. */
@@ -169,10 +177,32 @@ function replaceFile(path: string, contents: string): void {
   }
 }
 
-/** The folder and environment of the module `args` name, for what runs after `run`. */
+/** The folder of the module `args` name, for what runs after `run`. */
 export function target(args: readonly string[], cwd: string): { root: string; check: boolean } {
   const options = parse(args)
   return { root: resolve(cwd, options.out), check: options.check || options.help }
+}
+
+/** What the app builds the module with: its framework, and the line of the nitrogen it has. */
+function buildOf(options: Options, cwd: string): { environment: NitroEnvironment; nitro: NitroLine } {
+  const installed = locate('nitrogen', cwd)
+  const nitro = installed === undefined ? '1.0' : lineOf(installed.version)
+  if (nitro === undefined) throw new Error(unsupported(installed!.version))
+  return { environment: options.env ?? environmentOf(cwd), nitro }
+}
+
+/** What is left for the app to do: depend on the module. Undefined when it does. */
+export function nextStep(args: readonly string[], cwd: string): string | undefined {
+  const options = parse(args)
+  const { environment, nitro } = buildOf(options, cwd)
+  const names = moduleNames(options.module)
+  const folder = show(cwd, resolve(cwd, options.out))
+  const packages = [{ name: names.npm, folder }]
+  if (nitro === '0.37') packages.push({ name: swiftPackage(names), folder: `${folder}/${SWIFT_PACKAGE_FOLDER}` })
+  const missing = packages.filter((p) => !(p.name in dependenciesOf(cwd)))
+  if (missing.length === 0) return undefined
+  if (environment === 'bare') return `add "${folder}" to "workspaces" and "${names.npm}": "workspace:*" to "dependencies" in package.json, then install`
+  return `add the module to the app: npm install ${missing.map((p) => `./${p.folder}`).join(' ')}`
 }
 
 export function run(args: readonly string[], io: Io): number {
@@ -207,9 +237,9 @@ export function run(args: readonly string[], io: Io): number {
 
   let files: EmittedFile[]
   try {
-    const environment = options.env ?? environmentOf(io.cwd)
+    const { environment, nitro } = buildOf(options, io.cwd)
     const nitroCore = environment === 'bare' ? locate('nitro-core', io.cwd)?.version : undefined
-    files = emitModule(model, roots, moduleNames(options.module), { root, folder: show(io.cwd, root), environment, runtime: runtimeOf(io.cwd), nitroCore })
+    files = emitModule(model, roots, moduleNames(options.module), { root, folder: show(io.cwd, root), environment, nitro, runtime: runtimeOf(io.cwd), nitroCore })
   } catch (error) {
     io.stderr(`${GENERATOR_BIN}: ${error instanceof Error ? error.message : String(error)}; nothing written`)
     return 1

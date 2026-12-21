@@ -19,19 +19,19 @@
   "files": [
     {
       "path": "../js/extra.contract.generated.ts",
-      "sha256": "77cd3033dded2dc05bebacee02a38518f3987e33d839bfefb82792c2ccabb653"
+      "sha256": "a376b6a2b643bd25cb424f865442e202bf10bac264bcd7d107c67128602f07bf"
     },
     {
       "path": "../js/registry.d.ts",
-      "sha256": "1e9a8544183554b622e5741057fec6b41716a38da37ee182d297445a7f3155ca"
+      "sha256": "b8bb0d00eef6c129f15004235d8e2f58fd07d35f8163cd782a0341288041829a"
     },
     {
       "path": "../js/registry.js",
-      "sha256": "7256065ec2cb8a96987ef26ac143e523a7a0b8983d0ddd22b9a8ece622896073"
+      "sha256": "bd028393340fe36aeede34524b468d3d7a295a1bdf1665ec76f4d69632359deb"
     },
     {
       "path": "../js/wide.contract.generated.ts",
-      "sha256": "e94b0fa358b8ce9e68a7f8f9b9d59689f9d3139157552ea633adb96027e4b8ce"
+      "sha256": "2f5f1adb314bd2b0398266079433b018e5377ba00b62e1b0fa677c0823a6d291"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
@@ -39,7 +39,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridExtra.kt",
-      "sha256": "025f50a37729db5a3b29315fa38a9bf49409a324fe48067a0c41f96b19199413"
+      "sha256": "b4aae21504b14813cdd514d02c57a74ec4180407de4d747a87c517f8e79525c4"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridWide.kt",

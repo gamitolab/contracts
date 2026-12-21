@@ -5,11 +5,13 @@
  */
 import type { NamedType, PrimitiveKind, TypeRef } from '../model'
 import { KOTLIN, SPEC, SWIFT } from './names'
+import type { NitroLine } from './nitro'
 
-export type Types = ReadonlyMap<string, NamedType>
+/** The named types of a module, by name, as the line of Nitro it is written for sees them (1.0 when it says none). */
+export type Types = ReadonlyMap<string, NamedType> & { readonly line?: NitroLine }
 
-export function typeIndex(types: readonly NamedType[]): Types {
-  return new Map(types.map((t) => [t.name, t]))
+export function typeIndex(types: readonly NamedType[], line: NitroLine = '1.0'): Types {
+  return Object.assign(new Map(types.map((t) => [t.name, t])), { line })
 }
 
 function named(types: Types, name: string): NamedType {
@@ -22,7 +24,7 @@ function named(types: Types, name: string): NamedType {
  * Where a type appears. Nitrogen loses the alias of an optional named union in these positions and writes its own
  * `Variant_<cases>` name instead (observed with nitrogen 1.0.0-alpha.nightly.137, pinned by test/emit/nitrogen.test.ts): a method
  * parameter or struct field written `x?: U`, a Promise result, the parameter of a callback and the result of a
- * callback. A method result and a parameter written `x: U | undefined` keep the alias.
+ * callback. A method result and a parameter written `x: U | undefined` keep the alias. Nitro 0.37 loses it everywhere.
  */
 export type Position = 'param' | 'questionParam' | 'field' | 'questionField' | 'result' | 'promiseResult' | 'callbackParam' | 'callbackResult' | 'inner'
 
@@ -118,14 +120,14 @@ function variantName(types: Types, name: string, language: 'swift' | 'kotlin'): 
     if (c.kind === 'optional' || c.kind === 'array' || c.kind === 'record' || c.kind === 'named') {
       throw new Error(`internal: union "${name}" has a non-primitive case`)
     }
-    return table[c.kind]
+    return table[language === 'kotlin' && crossesAsLong(c.kind, types) ? 'int64' : c.kind]
   })
   return `Variant_${cases.join('_')}`.replace(/[^a-zA-Z0-9_]/g, '_')
 }
 
 /** True when `t` is `U | undefined` for a named union `U` in a position where nitrogen drops the alias. */
 function isLostUnion(t: TypeRef, types: Types, position: Position): t is { kind: 'optional'; type: { kind: 'named'; name: string } } {
-  return t.kind === 'optional' && t.type.kind === 'named' && named(types, t.type.name).kind === 'union' && LOSES_UNION_ALIAS.has(position)
+  return t.kind === 'optional' && t.type.kind === 'named' && named(types, t.type.name).kind === 'union' && (types.line === '0.37' || LOSES_UNION_ALIAS.has(position))
 }
 
 /** The app-facing Swift type. */
@@ -179,6 +181,11 @@ export function kotlinFacade(t: TypeRef): string {
 
 const KOTLIN_PRIMITIVE_ARRAY: Partial<Record<PrimitiveKind, string>> = { number: 'DoubleArray', boolean: 'BooleanArray', int64: 'LongArray' }
 
+/** Nitro 0.37 has no unsigned type in Kotlin: a `UInt64` crosses as the `Long` with the same bits. */
+function crossesAsLong(kind: PrimitiveKind, types: Types): boolean {
+  return kind === 'uint64' && types.line === '0.37'
+}
+
 /** The Kotlin type nitrogen generates for `t` in `position`. */
 export function kotlinWire(t: TypeRef, types: Types, position: Position): string {
   if (isLostUnion(t, types, position)) return `${variantName(types, t.type.name, 'kotlin')}?`
@@ -188,7 +195,7 @@ export function kotlinWire(t: TypeRef, types: Types, position: Position): string
     case 'array': {
       const element = t.element
       if (element.kind !== 'optional' && element.kind !== 'array' && element.kind !== 'record' && element.kind !== 'named') {
-        const primitive = KOTLIN_PRIMITIVE_ARRAY[element.kind]
+        const primitive = KOTLIN_PRIMITIVE_ARRAY[crossesAsLong(element.kind, types) ? 'int64' : element.kind]
         if (primitive !== undefined) return primitive
       }
       return `Array<${kotlinWire(element, types, 'inner')}>`
@@ -198,7 +205,7 @@ export function kotlinWire(t: TypeRef, types: Types, position: Position): string
     case 'named':
       return t.name
     default:
-      return KOTLIN_WIRE_PRIMITIVE[t.kind]
+      return KOTLIN_WIRE_PRIMITIVE[crossesAsLong(t.kind, types) ? 'int64' : t.kind]
   }
 }
 
@@ -350,18 +357,18 @@ export function swiftHelpers(helpers: HelperSet): string[] {
 }
 
 /** Whether `t` needs any conversion in Kotlin (arrays always do: `List` on the app side, arrays on the wire). */
-function kotlinNeedsConversion(t: TypeRef): boolean {
+function kotlinNeedsConversion(t: TypeRef, types: Types): boolean {
   switch (t.kind) {
     case 'optional':
-      return kotlinNeedsConversion(t.type)
+      return kotlinNeedsConversion(t.type, types)
     case 'array':
       return true
     case 'record':
-      return kotlinNeedsConversion(t.value)
+      return kotlinNeedsConversion(t.value, types)
     case 'named':
       return true
     default:
-      return t.kind === 'arrayBuffer'
+      return t.kind === 'arrayBuffer' || crossesAsLong(t.kind, types)
   }
 }
 
@@ -369,7 +376,7 @@ const KOTLIN_TO_PRIMITIVE_ARRAY: Partial<Record<PrimitiveKind, string>> = { numb
 
 /** A Kotlin expression that converts `expr` of type `t` in `direction`. */
 export function kotlinConvert(t: TypeRef, expr: string, direction: Direction, helpers: HelperSet, position: Position): string {
-  if (!kotlinNeedsConversion(t)) return expr
+  if (!kotlinNeedsConversion(t, helpers.types)) return expr
   if (isLostUnion(t, helpers.types, position)) {
     return `${expr}?.let { ${helpers.use(t.type.name, direction, true)}(it) }`
   }
@@ -380,6 +387,7 @@ export function kotlinConvert(t: TypeRef, expr: string, direction: Direction, he
       const element = t.element
       const inner = kotlinConvert(element, 'it', direction, helpers, 'inner')
       if (direction === 'toFacade') return inner === 'it' ? `${expr}.toList()` : `${expr}.map { ${inner} }`
+      if (element.kind === 'uint64' && inner !== 'it') return `${expr}.map { ${inner} }.toLongArray()`
       const primitive = element.kind !== 'optional' && element.kind !== 'array' && element.kind !== 'record' && element.kind !== 'named' ? KOTLIN_TO_PRIMITIVE_ARRAY[element.kind] : undefined
       if (primitive !== undefined) return `${expr}.${primitive}()`
       return inner === 'it' ? `${expr}.toTypedArray()` : `${expr}.map { ${inner} }.toTypedArray()`
@@ -388,6 +396,8 @@ export function kotlinConvert(t: TypeRef, expr: string, direction: Direction, he
       return `${expr}.mapValues { ${kotlinConvert(t.value, 'it.value', direction, helpers, 'inner')} }`
     case 'named':
       return `${helpers.use(t.name, direction, false)}(${expr})`
+    case 'uint64':
+      return `${expr}.${direction === 'toWire' ? 'toLong' : 'toULong'}()`
     default:
       // arrayBuffer
       return direction === 'toWire' ? `ArrayBuffer.copy(java.nio.ByteBuffer.wrap(${expr}))` : `${expr}.toByteArray()`

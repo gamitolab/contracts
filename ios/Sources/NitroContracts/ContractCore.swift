@@ -191,6 +191,31 @@ import Foundation
     return source
   }
 
+  // MARK: Nitro 0.37
+  // Its Swift stops the process when an error leaves a synchronous JS function, and it cannot hand JavaScript a native
+  // listener. So a failure comes back as text, and JavaScript says that a value changed.
+
+  /// The value a JS function answered with, or its failure thrown.
+  public nonisolated static func unwrap<T>(_ value: T?, error: String?) throws -> T {
+    try check(error)
+    guard let value else { throw JSFailure("It answered without a value.") }
+    return value
+  }
+
+  /// Throws the failure a JS function returned, if any.
+  public nonisolated static func check(_ error: String?) throws {
+    if let error { throw JSFailure(error) }
+  }
+
+  /// `jsValue` for a value whose changes JavaScript announces through `changes`.
+  public nonisolated static func jsValue<C: Contract, T: Sendable>(
+    _ script: JSRuntime?, _ contract: C.Type, member: String, changes: ValueChanges, read: @escaping @Sendable () throws -> T
+  ) -> JSValueSource<T> {
+    jsValue(script, C.self, member: member, read: read) { onChange in
+      changes.follow(member) { if let value = try? read() { onChange(value) } }
+    }
+  }
+
   /// A host provider's own error as a `ContractError`: `.providerFailed` with its whole text. Never parsed for the wire
   /// marker, which only errors that crossed from JavaScript carry. A `ContractError` passes through unchanged.
   nonisolated static func hostFailed<C: Contract>(_ error: any Error, _ contract: C.Type, member: String) -> ContractError {
@@ -205,5 +230,30 @@ import Foundation
     let text = String(describing: error)
     return Wire.parse(text, contract: C.name, member: member)
       ?? ContractError(contract: C.name, member: member, reason: .providerFailed(message: text))
+  }
+}
+
+/// A failure JavaScript handed over as text.
+private struct JSFailure: Error, CustomStringConvertible {
+  let description: String
+  init(_ description: String) { self.description = description }
+}
+
+/// The values of one React provider that JavaScript announces changes of. Called on JavaScript's thread; the listener
+/// of a value may be removed from main.
+@_spi(Generated) public final class ValueChanges: @unchecked Sendable {
+  private let lock = NSLock()
+  private var listeners: [String: () -> Void] = [:]
+
+  public init() {}
+
+  /// Calls `listener` each time `member` changes, until the returned closure runs.
+  func follow(_ member: String, _ listener: @escaping () -> Void) -> () -> Void {
+    lock.withLock { listeners[member] = listener }
+    return { [weak self] in self?.lock.withLock { self?.listeners[member] = nil } }
+  }
+
+  public func changed(_ member: String) {
+    lock.withLock { listeners[member] }?()
   }
 }

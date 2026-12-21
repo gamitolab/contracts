@@ -26,6 +26,7 @@ import { moduleShapes, withShapeStructs, type ProvidedShape, type Shapes } from 
 import type { ContractModel, Member } from '../../src/generator/model'
 import { NITROGEN, NITRO_CORE } from '../support/upstream'
 import { PKG, SETS, type SetName } from './helpers'
+import { kotlinSignature, kotlinSpecMethods, swiftProtocolMethods, swiftSignature, uncomment, walk } from './signatures'
 
 const TSC = join(PKG, 'node_modules', '.bin', 'tsc')
 const DIST_TYPES = join(PKG, 'dist', 'index.d.ts')
@@ -72,54 +73,8 @@ function prepare(set: string, sources: readonly string[]): Run {
   return { scratch, files, model: { contracts: model.contracts, types, shapes: moduleShapes(model.contracts, types) }, status: result.status, output: `${result.stdout}\n${result.stderr}`, specsBefore }
 }
 
-/** Every file name under a folder (names only, the limit applies to each name). */
-const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [e.name]))
 const generated = (run: Run, ...parts: string[]) => join(run.scratch, 'module', 'nitrogen', 'generated', ...parts)
 const kotlinDir = (run: Run) => generated(run, 'android', 'kotlin', ...moduleNames().kotlinCore.split('.'))
-const uncomment = (line: string) => line.replace(/\/\*[^*]*\*\/ ?/g, '').trim()
-
-/** Method lines of a nitrogen Swift protocol, as `func name(params) throws -> R`. */
-function swiftProtocolMethods(text: string): string[] {
-  const body = text.slice(text.indexOf('public protocol'), text.indexOf('public extension'))
-  return body.split('\n').map(uncomment).filter((l) => /^(static )?func /.test(l))
-}
-
-/** Splits `prefix name(params) rest` with balanced parentheses; undefined when the line declares no function. */
-function splitFunction(line: string, keyword: RegExp): { name: string; params: string; rest: string } | undefined {
-  const head = line.match(keyword)
-  if (head === null) return undefined
-  const open = head.index! + head[0].length
-  let depth = 1
-  let i = open
-  for (; i < line.length && depth > 0; i++) {
-    if (line[i] === '(') depth++
-    if (line[i] === ')') depth--
-  }
-  return { name: head[1]!, params: line.slice(open, i - 1), rest: line.slice(i).trim() }
-}
-
-/** Normalises an adapter or protocol Swift method line to `name(params) -> R` (Void when absent, parens dropped). */
-function swiftSignature(line: string): string {
-  const f = splitFunction(uncomment(line), /^(?:static )?func (\w+)\(/)
-  if (f === undefined) return line
-  const result = (f.rest.match(/^throws(?: -> (.*?))?\s*\{?$/)?.[1] ?? 'Void').replace(/^\((.*)\)$/, '$1')
-  return `${f.name}(${f.params}) -> ${result}`
-}
-
-function kotlinSpecMethods(text: string): string[] {
-  return text
-    .split('\n')
-    .map(uncomment)
-    .filter((l) => /^abstract fun /.test(l) || /^fun \w+\(/.test(l))
-}
-
-function kotlinSignature(line: string): string {
-  const f = splitFunction(uncomment(line), /^(?:abstract |override )?fun (\w+)\(/)
-  if (f === undefined) return line
-  const result = f.rest.match(/^: (.*?)(?:\s*=.*|\s*\{.*)?$/)?.[1] ?? 'Unit'
-  return `${f.name}(${f.params}) -> ${result}`
-}
-
 /** The Swift field types of the React provider struct, as the emitters assume them. */
 function expectedSwiftProviderFields(contract: ContractModel, types: Types, shapes: ReadonlyMap<string, ProvidedShape>): string[] {
   const params = (m: Exclude<Member, { kind: 'value' }>) => {

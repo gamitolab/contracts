@@ -91,7 +91,7 @@ describe('the generated token says whether the binary knows its contract', () =>
 
   test('known() checks both statics of the registry, and a registry that cannot be loaded counts as unknown', () => {
     expect(token).toContain(
-      "  known: () => {\n    try {\n      return typeof $registry.consumeShop === 'function' && typeof $registry.provideShop === 'function'\n    } catch {\n      return false\n    }\n  },\n",
+      "  known: () => {\n    try {\n      return typeof $registry().consumeShop === 'function' && typeof $registry().provideShop === 'function'\n    } catch {\n      return false\n    }\n  },\n",
     )
   })
 })

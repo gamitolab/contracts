@@ -3,7 +3,6 @@
 
 package com.margelo.nitro.appcontracts
 
-import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore

@@ -17,7 +17,7 @@
 import type { ContractModel, Member, StructType } from '../model'
 import { byteLength, providedFunctionFiles, providedValueFiles, type ProvidedShape } from './filenames'
 import { SPEC } from './names'
-import type { Types } from './types'
+import { typeIndex, type Types } from './types'
 
 export type { ProvidedShape } from './filenames'
 
@@ -77,7 +77,5 @@ export function shapeStructs(shapes: ReadonlyMap<string, ProvidedShape>): Struct
 
 /** `types` plus every generated struct, for the emitters that convert through them. */
 export function withShapeStructs(types: Types, shapes: Shapes): Types {
-  const all = new Map(types)
-  for (const s of shapes.values()) for (const t of shapeStructs(s)) all.set(t.name, t)
-  return all
+  return typeIndex([...types.values(), ...[...shapes.values()].flatMap(shapeStructs)], types.line)
 }

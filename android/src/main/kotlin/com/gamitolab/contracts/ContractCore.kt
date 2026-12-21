@@ -2,6 +2,8 @@
 
 package com.gamitolab.contracts
 
+import java.util.concurrent.ConcurrentHashMap
+
 /** What the generated Nitro adapters call. JavaScript reaches these from its own thread, which may be main. */
 @InternalContractsApi
 object ContractCore {
@@ -156,6 +158,24 @@ object ContractCore {
     return source
   }
 
+  // Nitro 0.37. It cannot hand JavaScript a native listener, and on iOS an error cannot leave a synchronous JavaScript
+  // function. So a failure comes back as text, and JavaScript says that a value changed.
+
+  /** The value a JavaScript function answered with, or its failure thrown. */
+  fun <T : Any> unwrap(value: T?, error: String?): T {
+    check(error)
+    return value ?: throw IllegalStateException("It answered without a value.")
+  }
+
+  /** Throws the failure a JavaScript function returned, if any. */
+  fun check(error: String?) {
+    if (error != null) throw IllegalStateException(error)
+  }
+
+  /** [jsValue] for a value whose changes JavaScript announces through [changes]. */
+  fun <T> jsValue(js: JSRuntime?, contract: Contract<*, *, *>, member: String, changes: ValueChanges, read: () -> T): JSValueSource<T> =
+    jsValue(js, contract, member, read) { onChange -> changes.follow(member) { runCatching(read).onSuccess(onChange) } }
+
   // Failures.
 
   /** The typed failure for an error a JavaScript provider raised (the payload when the marker is present). */
@@ -171,6 +191,25 @@ object ContractCore {
   fun hostProviderFailed(contract: Contract<*, *, *>, member: String, error: Throwable): Throwable {
     if (error is ContractException) return error
     return ContractException(contract.name, member, ContractFailureReason.ProviderFailed(error.message ?: error.toString()))
+  }
+}
+
+/**
+ * The values of one React provider that JavaScript announces changes of. Called on JavaScript's thread; the listener of
+ * a value may be removed from main.
+ */
+@InternalContractsApi
+class ValueChanges {
+  private val listeners = ConcurrentHashMap<String, () -> Unit>()
+
+  /** Calls [listener] each time [member] changes, until the returned function runs. */
+  internal fun follow(member: String, listener: () -> Unit): () -> Unit {
+    listeners[member] = listener
+    return { listeners.remove(member) }
+  }
+
+  fun changed(member: String) {
+    listeners[member]?.invoke()
   }
 }
 

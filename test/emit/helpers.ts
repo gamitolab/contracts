@@ -2,6 +2,7 @@ import { expect } from 'bun:test'
 import { join } from 'node:path'
 import { readContracts } from '../../src/generator/reader'
 import { emitModule, type EmittedFile, type OutputRoots } from '../../src/generator/emit'
+import type { NitroLine } from '../../src/generator/emit/nitro'
 
 export const PKG = join(import.meta.dir, '..', '..')
 
@@ -23,12 +24,12 @@ export function rootsUnder(base: string): OutputRoots {
   return { js: join(base, 'js'), specs: join(base, 'specs'), swift: join(base, 'swift'), kotlin: join(base, 'kotlin') }
 }
 
-export const goldenBase = (set: SetName) => join(PKG, 'test', 'fixtures', 'golden', set)
+export const goldenBase = (set: SetName, line: NitroLine = '1.0') => join(PKG, 'test', 'fixtures', line === '1.0' ? 'golden' : `golden-${line}`, set)
 
-export function emitSet(set: SetName, roots: OutputRoots = rootsUnder(goldenBase(set)), sources: readonly string[] = SETS[set]): EmittedFile[] {
+export function emitSet(set: SetName, roots: OutputRoots = rootsUnder(goldenBase(set)), sources: readonly string[] = SETS[set], line: NitroLine = '1.0'): EmittedFile[] {
   const { model, diagnostics } = readContracts([...sources])
   expect(diagnostics).toEqual([])
-  return emitModule(model, roots)
+  return emitModule(model, roots, undefined, undefined, line)
 }
 
 export function readSet(set: SetName) {

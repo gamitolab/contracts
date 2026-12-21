@@ -74,20 +74,8 @@ export function typeDeclaration(type: NamedType): string[] {
   }
 }
 
-function nitroImport(nitro: string, kinds: ReadonlySet<PrimitiveKind>): string {
-  const names = ['Android', 'iOS', 'type HybridObject']
-  if (kinds.has('int64')) names.push(`type ${SPEC.int64}`)
-  if (kinds.has('uint64')) names.push(`type ${SPEC.uint64}`)
-  return `import { ${names.join(', ')} } from '${nitro}'`
-}
-
-const decorators = (hybridClass: string) => [
-  `@iOS({ language: 'swift', implementation: { className: '${SPEC.implementation(hybridClass)}' } })`,
-  `@Android({ language: 'kotlin', implementation: { className: '${SPEC.implementation(hybridClass)}' } })`,
-]
-
-export function contractSpec(contract: ContractModel, source: string, ctx: SpecContext): string {
-  const own = contract.types.filter((t) => ctx.owner.get(t.name) === contract.name)
+/** The import lines of a contract's spec: Nitro's types, the value subscription, and types other contracts declare. */
+export function specImports(contract: ContractModel, ctx: SpecContext, nitroImport: (integers: readonly string[]) => string): string[] {
   const kinds = new Set<PrimitiveKind>()
   for (const m of contract.members) {
     if (m.kind === 'value') usesKinds(m.type, ctx.types, kinds)
@@ -97,18 +85,28 @@ export function contractSpec(contract: ContractModel, source: string, ctx: SpecC
       if (m.kind === 'promiseCall' && m.result.kind !== 'void') usesKinds(m.result, ctx.types, kinds)
     }
   }
-  // Imports of types declared in another contract's spec file, by file.
+  const lines = [nitroImport([...(kinds.has('int64') ? [SPEC.int64] : []), ...(kinds.has('uint64') ? [SPEC.uint64] : [])])]
+  if (contract.members.some((m) => m.kind === 'value')) lines.push(`import type { ${SPEC.valueSubscription} } from './${SPEC.registryFile.replace(/\.ts$/, '')}'`)
+  // Types declared in another contract's spec file, by file.
   const imported = new Map<string, string[]>()
   for (const t of contract.types) {
     const owner = ctx.owner.get(t.name)!
-    if (owner === contract.name) continue
-    imported.set(owner, [...(imported.get(owner) ?? []), t.name])
+    if (owner !== contract.name) imported.set(owner, [...(imported.get(owner) ?? []), t.name])
   }
-  const lines = [ctx.header(source), nitroImport(ctx.nitro, kinds)]
-  if (contract.members.some((m) => m.kind === 'value')) lines.push(`import type { ${SPEC.valueSubscription} } from './${SPEC.registryFile.replace(/\.ts$/, '')}'`)
   for (const [owner, names] of [...imported].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import type { ${[...names].sort().join(', ')} } from './${SPEC.specFile(owner).replace(/\.ts$/, '')}'`)
   }
+  return lines
+}
+
+const decorators = (hybridClass: string) => [
+  `@iOS({ language: 'swift', implementation: { className: '${SPEC.implementation(hybridClass)}' } })`,
+  `@Android({ language: 'kotlin', implementation: { className: '${SPEC.implementation(hybridClass)}' } })`,
+]
+
+export function contractSpec(contract: ContractModel, source: string, ctx: SpecContext): string {
+  const own = contract.types.filter((t) => ctx.owner.get(t.name) === contract.name)
+  const lines = [ctx.header(source), ...specImports(contract, ctx, (integers) => `import { ${['Android', 'iOS', 'type HybridObject', ...integers.map((i) => `type ${i}`)].join(', ')} } from '${ctx.nitro}'`)]
   lines.push('', `export * from '#nitro/${SPEC.hostClass(contract.name)}'`)
   for (const t of own) lines.push('', ...typeDeclaration(t))
   const generated = shapeStructs(ctx.shapes)

@@ -130,16 +130,32 @@ export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes
 
 const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types, paramPosition(p))}`).join(', ')
 
-function hostAdapterMember(contract: string, m: Member, types: Types, helpers: HelperSet): string[] {
+/** What the lines of Nitro write differently in the class JavaScript consumes. */
+export interface KotlinNitro {
+  /** The type of the listener JavaScript hands over for a value. */
+  listener(name: string, type: string): string
+  notify(listener: string, value: string): string
+  /** A Kotlin function handed to JavaScript. */
+  native(body: string): string
+}
+
+const NITRO_1: KotlinNitro = {
+  listener: (name, type) => `Callback<(${name}: ${type}) -> Unit>`,
+  notify: (listener, value) => `${listener}.callAndForget(${value})`,
+  native: (body) => `Callback.native<() -> Unit> { ${body} }`,
+}
+
+/** One member of the class JavaScript consumes, for whoever provides it now. */
+export function kotlinHostMember(contract: string, m: Member, types: Types, helpers: HelperSet, nitro: KotlinNitro = NITRO_1): string[] {
   const entry = (call: string) => `ContractCore.${call}(${helpers.facade}.${contract}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     return [
       `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types, 'result')} =`,
       `  ${kotlinConvert(m.type, `ContractCore.readFromJS(consumer.${m.name})`, 'toWire', helpers, 'result')}`,
       '',
-      `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: Callback<(${m.name}: ${kotlinWire(m.type, types, 'callbackParam')}) -> Unit>): ${SPEC.valueSubscription} {`,
-      `  val subscription = ContractCore.listenFromJS(consumer.${m.name}) { value -> ${SPEC.listenerParameter}.callAndForget(${kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam')}) }`,
-      `  return ${SPEC.valueSubscription}(Callback.native<() -> Unit> { subscription.remove() })`,
+      `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, kotlinWire(m.type, types, 'callbackParam'))}): ${SPEC.valueSubscription} {`,
+      `  val subscription = ContractCore.listenFromJS(consumer.${m.name}) { value -> ${nitro.notify(SPEC.listenerParameter, kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam'))} }`,
+      `  return ${SPEC.valueSubscription}(${nitro.native('subscription.remove()')})`,
       '}',
     ]
   }
@@ -216,7 +232,7 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
   const c = contract.name
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
   const helpers = new HelperSet('kotlin', types, names.kotlin)
-  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(c, m, types, helpers)])
+  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...kotlinHostMember(c, m, types, helpers)])
   const functionArgs = contract.members.flatMap((m, i) => {
     const block = jsFunction(c, m, types, helpers, shapes.get(m.name))
     if (i < contract.members.length - 1) block[block.length - 1] += ','
@@ -250,19 +266,22 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
     ...(helperLines.length > 0 ? ['', ...helperLines] : []),
     '',
   ]
-  const text = body.join('\n')
+  return kotlinFile(header, names, body.join('\n'))
+}
+
+/** An adapter file: `text` below the imports it needs, with `runtime` the names of the runtime only some files use. */
+export function kotlinFile(header: string, names: ModuleNames, text: string, runtime: readonly string[] = []): string {
+  const uses = (name: string, mark = name) => (text.includes(mark) ? [`com.margelo.nitro.core.${name}`] : [])
   const imports = [
-    ...(text.includes('ArrayBuffer') ? ['com.margelo.nitro.core.ArrayBuffer'] : []),
-    'com.margelo.nitro.core.Callback',
-    ...(text.includes('Promise') ? ['com.margelo.nitro.core.Promise'] : []),
-    ...(text.includes('.callAndForget(') ? ['com.margelo.nitro.core.callAndForget'] : []),
-    ...(text.includes('.callAsync(') ? ['com.margelo.nitro.core.callAsync'] : []),
-    ...(text.includes('.callSync(') ? ['com.margelo.nitro.core.callSync'] : []),
-    `${KOTLIN.runtimePackage}.ConsumerTarget`,
-    `${KOTLIN.runtimePackage}.ContractCore`,
-    `${KOTLIN.runtimePackage}.${KOTLIN.optIn}`,
+    ...uses('ArrayBuffer'),
+    ...uses('Callback'),
+    ...uses('Promise'),
+    ...uses('callAndForget', '.callAndForget('),
+    ...uses('callAsync', '.callAsync('),
+    ...uses('callSync', '.callSync('),
+    ...['ConsumerTarget', 'ContractCore', KOTLIN.optIn, ...runtime].map((name) => `${KOTLIN.runtimePackage}.${name}`),
   ]
-  return [header, `@file:OptIn(${KOTLIN.optIn}::class)`, '', `package ${names.kotlinCore}`, '', ...imports.map((i) => `import ${i}`), '', text].join('\n')
+  return [header, `@file:OptIn(${KOTLIN.optIn}::class)`, '', `package ${names.kotlinCore}`, '', ...imports.map((name) => `import ${name}`), '', text].join('\n')
 }
 
 export function kotlinRegistryFile(contracts: readonly ContractModel[], header: string, names: ModuleNames): string {
@@ -293,13 +312,7 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     '/** One static per contract; each delegates to the contract\'s adapter. */',
     `class ${SPEC.implementation(SPEC.registryClass)} : ${SPEC.implementation(SPEC.registryClass)}Spec() {`,
     `  companion object : ${SPEC.implementation(SPEC.registryClass)}Spec.Companion {`,
-    '    init {',
-    '      // Nitro looks up the class of a promise callback on the thread that calls the first one. When a runtime ends',
-    '      // with a promise pending, that is a thread of the JavaScript engine, which cannot see the classes of the',
-    '      // app, and the process aborts. These two calls look both classes up here.',
-    '      Promise.resolved(Unit).then {}',
-    '      Promise.rejected<Unit>(IllegalStateException()).catch {}',
-    '    }',
+    ...KOTLIN.promiseClasses.map((line) => `    ${line}`),
     '',
     `    override fun ${SPEC.connectStatic}(drain: Callback<() -> Unit>, surfaceChanged: Callback<(id: String, isActive: Boolean) -> Unit>) =`,
     '      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) })',

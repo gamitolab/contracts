@@ -3,7 +3,6 @@
 
 package com.margelo.nitro.appcontracts
 
-import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync

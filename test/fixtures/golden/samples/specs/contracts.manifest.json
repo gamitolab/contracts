@@ -29,31 +29,31 @@
   "files": [
     {
       "path": "../js/back-handler.contract.generated.ts",
-      "sha256": "bebf3e4ac3139f03b6524058501aac52a17ed45368015ed901045804dce1381f"
+      "sha256": "771259767dd05b0d007a20b9a62660a4e1a97bd0ded19602e355b2720a6490bc"
     },
     {
       "path": "../js/loyalty.contract.generated.ts",
-      "sha256": "1c857ea6d7d9f0775cc17323dec491daf67290b14074ad33336bf49e20752819"
+      "sha256": "29f25f63dac7e78b8ded94abdc44759c9fc0e53ca64886851c02fc0a7bff6ec4"
     },
     {
       "path": "../js/orders.contract.generated.ts",
-      "sha256": "ce3fbbdabdd33b16b387a9fed909b42c2b8730cc59b8e1c05175b8477c90391a"
+      "sha256": "23f7839ecfe26257caaa4d0ae347c294d85186a90fed678fae008a0228c5c605"
     },
     {
       "path": "../js/registry.d.ts",
-      "sha256": "cd9d5cc1378b4d3a40afd82d0879b6bf32e0731690e4791930cfd69eadb6b1c9"
+      "sha256": "316db726e51cced236b652b432f78e79b82e439b6543f45e8b445d8d36be1756"
     },
     {
       "path": "../js/registry.js",
-      "sha256": "fcc24936fd44c11b2172561b52ff9b9cd613bfa7f9c486d253b3d9155663314d"
+      "sha256": "c38d829a0f78d2037e5004064426a06d5c5e89112b7841879a40ec69765a0976"
     },
     {
       "path": "../js/shop.contract.generated.ts",
-      "sha256": "1372d17d6418df8e9f796e45d30f837947b8d5b7d2cc17ccb6ef584b35c36b62"
+      "sha256": "f57f7732213a56779c4b0288d152702d4e00d4cd5dcc54d90b2d5e09fd22d751"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridBackHandler.kt",
-      "sha256": "906327528fef19080602263fc6beae400409773f15d648c42bb73b9f42419557"
+      "sha256": "b970edd945a1ccec55ff3755eb42fb3336402c72ec5035ff56f79dd1c6f340d4"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
@@ -65,7 +65,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridOrders.kt",
-      "sha256": "71d41691c63a1576400f8d96ab3e312c90c02ac318c50a7b5fefe58848f17c22"
+      "sha256": "58f34fba7c0f1d73135b36ed6a2ebc5789daaabd729f2aebd355478523f7515e"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",

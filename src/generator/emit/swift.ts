@@ -198,7 +198,25 @@ export function swiftFacadeFile(contract: ContractModel, hash: string, ownTypes:
 
 const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${swiftWire(p.type, types, paramPosition(p))}`).join(', ')
 
-function hostAdapterMember(m: Member, types: Types, helpers: HelperSet, contractRef: string): string[] {
+/** What the lines of Nitro write differently in the class JavaScript consumes. */
+export interface SwiftNitro {
+  promise(type: string): string
+  /** The type of the listener JavaScript hands over for a value. */
+  listener(name: string, type: string): string
+  notify(listener: string, value: string): string
+  /** A Swift closure handed to JavaScript. */
+  native(body: string): string
+}
+
+const NITRO_1: SwiftNitro = {
+  promise: (type) => `any Promise<${type}>`,
+  listener: (_name, type) => `any Callback<(${type}), Void>`,
+  notify: (listener, value) => `${listener}.callAndForget(${value})`,
+  native: (body) => `.native { ${body} }`,
+}
+
+/** One member of the class JavaScript consumes, for whoever provides it now. */
+export function swiftHostMember(m: Member, types: Types, helpers: HelperSet, contractRef: string, nitro: SwiftNitro = NITRO_1): string[] {
   const entry = (call: string) => `ContractCore.${call}(${contractRef}, member: ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     const toWire = swiftConvert(m.type, 'value', 'toWire', helpers, 'callbackParam')
@@ -208,15 +226,15 @@ function hostAdapterMember(m: Member, types: Types, helpers: HelperSet, contract
       `  return ${swiftConvert(m.type, 'value', 'toWire', helpers, 'result')}`,
       '}',
       '',
-      `func ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: any Callback<(${swiftWire(m.type, types, 'callbackParam')}), Void>) throws -> ${SPEC.valueSubscription} {`,
+      `func ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, swiftWire(m.type, types, 'callbackParam'))}) throws -> ${SPEC.valueSubscription} {`,
       `  let subscription = try ContractCore.listenFromJS(consumer.${m.name}) { value in`,
       // A failed conversion (an ArrayBuffer that cannot be allocated) drops that one update; `try?` would also
       // drop an update to nil, so the value is unwrapped with do/catch.
       ...(swiftCanThrow(m.type, types)
-        ? [`    do { let wire = ${toWire}; ${SPEC.listenerParameter}.callAndForget(wire) } catch {}`]
-        : [`    ${SPEC.listenerParameter}.callAndForget(${toWire})`]),
+        ? [`    do { let wire = ${toWire}; ${nitro.notify(SPEC.listenerParameter, 'wire')} } catch {}`]
+        : [`    ${nitro.notify(SPEC.listenerParameter, toWire)}`]),
       '  }',
-      `  return ${SPEC.valueSubscription}(${SPEC.valueSubscriptionRemove}: .native { subscription.remove() })`,
+      `  return ${SPEC.valueSubscription}(${SPEC.valueSubscriptionRemove}: ${nitro.native('subscription.remove()')})`,
       '}',
     ]
   }
@@ -242,7 +260,7 @@ function hostAdapterMember(m: Member, types: Types, helpers: HelperSet, contract
           ? [`  try await consumer.${m.name}(${args})`]
           : [`  let result = try await consumer.${m.name}(${args})`, `  return ${swiftConvert(m.result, 'result', 'toWire', helpers, 'promiseResult')}`]
       return [
-        `func ${m.name}(${wireParams(m.parameters, types)}) throws -> any Promise<${resultType}> {`,
+        `func ${m.name}(${wireParams(m.parameters, types)}) throws -> ${nitro.promise(resultType)} {`,
         ...indent(convertArgs),
         '  let consumer = self.consumer',
         '  return .async { @MainActor in',
@@ -310,7 +328,7 @@ export function swiftAdapterFile(contract: ContractModel, types: Types, header: 
   const F = names.swift
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
   const helpers = new HelperSet('swift', types, F)
-  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(m, types, helpers, `${F}.${c}.self`)])
+  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...swiftHostMember(m, types, helpers, `${F}.${c}.self`)])
   // One argument per member; every block but the last ends with a comma.
   const functionArgs = contract.members.flatMap((m, i) => {
     const block = jsFunction(c, m, types, helpers, shapes.get(m.name))

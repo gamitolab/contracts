@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import { emitSet, goldenBase, SETS, type SetName } from './helpers'
+import type { NitroLine } from '../../src/generator/emit/nitro'
+import { emitSet, goldenBase, rootsUnder, SETS, type SetName } from './helpers'
 
 /** Set UPDATE_GOLDEN=1 to rewrite the golden files from the emitters (then review the diff). */
 const update = process.env.UPDATE_GOLDEN === '1'
@@ -19,10 +20,13 @@ function filesUnder(dir: string): string[] {
   })
 }
 
-for (const set of Object.keys(SETS) as SetName[]) {
-  describe(`golden: ${set}`, () => {
-    const base = goldenBase(set)
-    const files = emitSet(set)
+// Nitro 0.37 has the samples only: what the other sets add is checked against its generator (nitrogen037.test.ts).
+const goldens: { set: SetName; line: NitroLine }[] = [...(Object.keys(SETS) as SetName[]).map((set) => ({ set, line: '1.0' as const })), { set: 'samples', line: '0.37' }]
+
+for (const { set, line } of goldens) {
+  describe(`golden: ${set}, Nitro ${line}`, () => {
+    const base = goldenBase(set, line)
+    const files = emitSet(set, rootsUnder(base), SETS[set], line)
 
     if (update) {
       rmSync(base, { recursive: true, force: true })

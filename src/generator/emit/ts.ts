@@ -4,6 +4,7 @@
  */
 import type { ContractModel, Member } from '../model'
 import { SPEC, TS } from './names'
+import type { NitroEmitters } from './nitro'
 import type { ProvidedShape } from './wire'
 
 export interface TsContext {
@@ -15,6 +16,9 @@ export interface TsContext {
   header: string
   /** The wire shape of each member, by contract. */
   shapes: ReadonlyMap<string, ReadonlyMap<string, ProvidedShape>>
+  nitro: Pick<NitroEmitters, 'provide'>
+  /** What to import from the registry module. */
+  registryImports: readonly string[]
 }
 
 const packed = (shape: ProvidedShape | undefined) => shape !== undefined && (shape.arguments !== undefined || shape.result !== undefined || shape.value !== undefined)
@@ -24,7 +28,7 @@ const packed = (shape: ProvidedShape | undefined) => shape !== undefined && (sha
  * structs, the token's functions type says so, and `provide` packs and unpacks around the stored functions.
  * Returns the functions type and the provider expression passed to the static.
  */
-function packing(c: ContractModel, shapes: ReadonlyMap<string, ProvidedShape>, provider: string): { functions: string; argument: string } {
+export function packing(c: ContractModel, shapes: ReadonlyMap<string, ProvidedShape>, provider: string): { functions: string; argument: string } {
   const spec = `$${c.name}`
   const struct = `${spec}.${SPEC.providerStruct(c.name)}`
   const members = c.members.filter((m) => packed(shapes.get(m.name)))
@@ -71,22 +75,19 @@ function descriptor(member: Member): string {
   return `{ kind: '${kind}', get: '${SPEC.valueGetter(member.name)}', listen: '${SPEC.valueListener(member.name)}' }`
 }
 
-/**
- * The registry class as a value. The spec that declares it is written with decorators, which only nitrogen and
- * TypeScript read: a bundler loads nitrogen's own file, and the spec gives the types.
- */
-export function registryFiles(specImport: string, headerLine: string): { name: string; contents: string }[] {
-  const from = (specifier: string) => `${headerLine}\nexport { ${SPEC.registryClass} } from '${specifier}'\n`
+/** `js/registry.js` and its declarations: how the generated tokens reach the registry. */
+export function registryFiles(module: { js: string[]; types: string[] }, header: string): { name: string; contents: string }[] {
+  const file = (lines: string[]) => [header, ...lines, ''].join('\n')
   return [
-    { name: `${TS.registryFile}.js`, contents: from(`#nitro/${SPEC.registryClass}`) },
-    { name: `${TS.registryFile}.d.ts`, contents: from(specImport) },
+    { name: `${TS.registryFile}.js`, contents: file(module.js) },
+    { name: `${TS.registryFile}.d.ts`, contents: file(module.types) },
   ]
 }
 
 export function tsHalf(contracts: readonly ContractModel[], ctx: TsContext): string {
   const p = SPEC.staticParameters
   const lines = [ctx.header, `import type { ContractToken as $Token } from '${TS.runtimeModule}'`]
-  lines.push(`import { ${SPEC.registryClass} as $registry } from './${TS.registryFile}'`)
+  lines.push(`import { ${ctx.registryImports.join(', ')} } from './${TS.registryFile}'`)
   // Contract sources, one namespace import per file; spec files, one per contract.
   const sources = [...new Set(contracts.map((c) => c.location.file))]
   sources.forEach((file, i) => lines.push(`import type * as $source${i} from '${ctx.importOf(file)}'`))
@@ -105,7 +106,8 @@ export function tsHalf(contracts: readonly ContractModel[], ctx: TsContext): str
   for (const c of contracts) {
     const shape = `$source${sources.indexOf(c.location.file)}.${c.name}`
     const hybrid = `$${c.name}.${SPEC.hostClass(c.name)}`
-    const { functions, argument } = packing(c, ctx.shapes.get(c.name) ?? new Map(), p.provider)
+    const { functions, body } = ctx.nitro.provide(c, ctx.shapes.get(c.name) ?? new Map())
+    const head = `  provide: (${p.hash}, ${p.provider}, ${p.scope}, ${p.enabled}) =>`
     lines.push(
       '',
       `export type ${c.name} = ${shape}`,
@@ -115,19 +117,19 @@ export function tsHalf(contracts: readonly ContractModel[], ctx: TsContext): str
       '  members: {',
       ...c.members.map((m) => `    ${m.name}: ${descriptor(m)},`),
       '  },',
-      // Whether the binary has this contract's statics, so the runtime reports `unknown-contract` itself
-      // instead of reading a TypeError. A registry nitrogen cannot load counts as unknown.
+      // Whether the binary has this contract, so the runtime reports `unknown-contract` itself instead of reading a
+      // TypeError. A registry that cannot be loaded counts as unknown.
       `  ${TS.tokenKnown}: () => {`,
       `    try {`,
-      `      return typeof $registry.${SPEC.consumeStatic(c.name)} === 'function' && typeof $registry.${SPEC.provideStatic(c.name)} === 'function'`,
+      `      return typeof $registry().${SPEC.consumeStatic(c.name)} === 'function' && typeof $registry().${SPEC.provideStatic(c.name)} === 'function'`,
       `    } catch {`,
       `      return false`,
       `    }`,
       `  },`,
-      `  ${TS.tokenConnect}: (drain, surfaceChanged) => $registry.${SPEC.connectStatic}(drain, surfaceChanged),`,
-      `  ${TS.tokenDrain}: () => $registry.${SPEC.drainStatic}(),`,
-      `  consume: (${p.hash}) => $registry.${SPEC.consumeStatic(c.name)}(${p.hash}),`,
-      `  provide: (${p.hash}, ${p.provider}, ${p.scope}, ${p.enabled}) => $registry.${SPEC.provideStatic(c.name)}(${p.hash}, ${argument}, ${p.scope}, ${p.enabled}),`,
+      `  ${TS.tokenConnect}: (drain, surfaceChanged) => $registry().${SPEC.connectStatic}(drain, surfaceChanged),`,
+      `  ${TS.tokenDrain}: () => $registry().${SPEC.drainStatic}(),`,
+      `  consume: (${p.hash}) => $registry().${SPEC.consumeStatic(c.name)}(${p.hash}),`,
+      ...(body.length === 1 ? [`${head} ${body[0]!.replace(/^return /, '')},`] : [`${head} {`, ...body.map((l) => `    ${l}`), '  },']),
       '}',
     )
   }

@@ -14,19 +14,19 @@
   "files": [
     {
       "path": "../js/accents.contract.generated.ts",
-      "sha256": "e58853a8befa334d22874dfa8bc4abdba4cbe99a2a6478ebe0d6670ffe0a76ee"
+      "sha256": "4d62858272df631dc3b46d0576e8cc1491b7462861dc9cf12b92d99b703a4748"
     },
     {
       "path": "../js/registry.d.ts",
-      "sha256": "55b57c01692a2cf9ac958440a0d8f1b53852390f3cbd0bed56be00bbe0acec24"
+      "sha256": "2a18ea14ab48bba7ef1a1c0d7ad01fc71f4c7a831f92928041593ac31743241a"
     },
     {
       "path": "../js/registry.js",
-      "sha256": "08effe0808bc8f241b19b8c52244959759aa8ebc789a275534aec0dce9d2fb42"
+      "sha256": "86d8bb26bd98de09d0cd585b042e3a21cc73590169192bc860e616058dad54ae"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridAccents.kt",
-      "sha256": "ac0edfd8f9e391fa3584eb0f3b8354a089f37b748083fac52ca4f1f798e1e22a"
+      "sha256": "419679f21a5e0f5057795403b459f322cf0ec51f49de6a0a539c8762847451f9"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",

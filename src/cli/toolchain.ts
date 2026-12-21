@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { PACKAGE_NAME } from '../generator/emit/names'
+import type { NitroLine } from '../generator/emit/nitro'
 
 export interface Installed {
   directory: string
@@ -25,3 +27,12 @@ export function locate(name: string, folder: string): Installed | undefined {
   const manifest = JSON.parse(readFileSync(path, 'utf8')) as Installed['manifest'] & { version: string }
   return { directory: dirname(path), version: manifest.version, manifest }
 }
+
+/** The line of Nitro a version of nitrogen belongs to. Undefined for one this library was not tried with. */
+export function lineOf(version: string): NitroLine | undefined {
+  if (/^1\.0\.0-/.test(version)) return '1.0'
+  if (/^0\.37\./.test(version)) return '0.37'
+  return undefined
+}
+
+export const unsupported = (version: string) => `nitrogen ${version} is not supported: this version of ${PACKAGE_NAME} writes modules for Nitro 1.0 and 0.37`

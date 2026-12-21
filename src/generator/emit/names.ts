@@ -197,6 +197,16 @@ export const KOTLIN = {
   runtimePackage: 'com.gamitolab.contracts',
   /** What marks the runtime's functions that only generated code calls. */
   optIn: 'InternalContractsApi',
+  /** Runs when the registry loads, on either line of Nitro. */
+  promiseClasses: [
+    'init {',
+    '  // Nitro looks up the class of a promise callback on the thread that calls the first one. When a runtime ends',
+    '  // with a promise pending, that is a thread of the JavaScript engine, which cannot see the classes of the',
+    '  // app, and the process aborts. These two calls look both classes up here.',
+    '  Promise.resolved(Unit).then {}',
+    '  Promise.rejected<Unit>(IllegalStateException()).catch {}',
+    '}',
+  ],
   /** `object Contracts`: avoids `kotlinx.coroutines.channels.Channel`. */
   entryPoint: 'Contracts',
   /** `Throwable.cause` is taken, so the cause field is `reason` here too. */
@@ -276,7 +286,7 @@ export const FIXED_RUNTIME = {
  * The runtime's other public types. The app sees them next to the generated ones, so a contract or a contract type may
  * not take their names. `test/generator/runtime-names.test.ts` scans the runtime's sources against this list.
  */
-export const NATIVE_RUNTIME_NAMES: readonly string[] = ['ContractIntegration', 'InternalContractsApi', 'JSListener', 'JSRuntime']
+export const NATIVE_RUNTIME_NAMES: readonly string[] = ['ContractIntegration', 'InternalContractsApi', 'JSListener', 'JSRuntime', 'ValueChanges']
 
 export const SWIFT_FIXED = Object.keys(FIXED_RUNTIME.swift)
 export const KOTLIN_FIXED = Object.keys(FIXED_RUNTIME.kotlin)
