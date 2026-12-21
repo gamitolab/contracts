@@ -28,7 +28,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
@@ -50,7 +49,7 @@
     "react-native",
     "Package.swift",
     "NitroContracts.podspec",
-    "react-native.config.cjs",
+    "react-native.config.js",
     "ios/Sources",
     "ios/ReactNative",
     "android/react-native",

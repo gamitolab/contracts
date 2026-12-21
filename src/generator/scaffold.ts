@@ -46,7 +46,7 @@ export function scaffold(ctx: ScaffoldContext): { path: string; contents: string
   if (environment === 'bare') return [...files, swiftPM, { path: 'android/nitro-ui.gradle', contents: nitroUIGradle(ctx) }]
   return [
     ...files,
-    { path: 'react-native.config.cjs', contents: `${SLASH}\nmodule.exports = { dependency: { platforms: { ios: {}, android: {} } } }\n` },
+    { path: 'react-native.config.js', contents: `${SLASH}\nmodule.exports = { dependency: { platforms: { ios: {}, android: {} } } }\n` },
     ...(nitro === '0.37' ? pods(names) : [swiftPM, { path: `${names.core}.podspec`, contents: metadataPodspec(names) }]),
     { path: 'android/build.gradle', contents: buildGradle(names) },
     { path: 'android/CMakeLists.txt', contents: cmake(names) },
@@ -217,6 +217,15 @@ dependencies {
   implementation project(":react-native-nitro-modules")
   // The app calls the runtime's \`Contracts\` with this module's types.
   api project(":gamitolab_contracts")
+}
+
+// Expo Brownfield publishes every module on its own. This lets a native app that depends on its library, and on nothing
+// else, use the contracts.
+def contracts = project.path
+rootProject.subprojects { library ->
+  library.plugins.withId("expo-brownfield-setup") {
+    library.dependencies.add("api", library.dependencies.project(path: contracts))
+  }
 }
 `
 }

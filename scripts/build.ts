@@ -3,6 +3,9 @@
 // for Node and for any resolver, not only for bundlers that guess extensions. dist/cli/bin.js is the
 // `contracts` command and is made executable.
 //
+// Only dist/ is marked as ESM. The package's root is not: Expo and React Native's CLI both read a library's
+// `react-native.config.js`, and only under that name and as CommonJS do both understand it.
+//
 //   bun scripts/build.ts
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -52,6 +55,7 @@ export function build(root = PACKAGE_ROOT): string[] {
     if (!/\.(js|d\.ts)$/.test(file)) continue
     writeFileSync(file, rewriteSpecifiers(readFileSync(file, 'utf8'), file))
   }
+  writeFileSync(join(outDir, 'package.json'), '{ "type": "module" }\n')
   chmodSync(join(outDir, 'cli', 'bin.js'), 0o755)
   return files.map((file) => relative(root, file))
 }
