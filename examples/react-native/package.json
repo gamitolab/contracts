@@ -1,0 +1,35 @@
+{
+  "name": "contracts-example-react-native",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "setup": "cd ../.. && bun scripts/build.ts && npm pack --silent --pack-destination examples && mv examples/gamitolab-contracts-*.tgz examples/contracts.tgz && cd examples/react-native && npm install && npm run contracts && npm install",
+    "contracts": "contracts generate",
+    "start": "react-native start",
+    "android": "react-native run-android",
+    "ios": "react-native spm && react-native run-ios"
+  },
+  "dependencies": {
+    "@gamitolab/contracts": "file:../contracts.tgz",
+    "app-contracts": "file:./contracts",
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/community-cli-plugin": "0.89.1",
+    "@react-native/metro-config": "0.89.1",
+    "@react-native/typescript-config": "0.89.1",
+    "@types/react": "^19.2.0",
+    "typescript": "^6.0.3",
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "engines": {
+    "node": ">= 22.11.0"
+  }
+}

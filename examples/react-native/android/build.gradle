@@ -1,0 +1,33 @@
+buildscript {
+    ext {
+        buildToolsVersion = "37.0.0"
+        minSdkVersion = 24
+        compileSdkVersion = 37
+        targetSdkVersion = 37
+        ndkVersion = "28.2.13676358"
+        kotlinVersion = "2.3.21"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// margelo/nitro#2104: Nitro's own Android module does not compile on React Native 0.89 without these flags.
+// Remove when a Nitro release contains margelo/nitro#2105.
+subprojects { p ->
+  if (p.name == "react-native-nitro-modules") {
+    p.plugins.withId("com.android.library") {
+      p.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+        "-DFOLLY_NO_CONFIG=1", "-DFOLLY_HAVE_CLOCK_GETTIME=1", "-DFOLLY_USE_LIBCPP=1", "-DFOLLY_CFG_NO_COROUTINES=1",
+        "-DFOLLY_MOBILE=1", "-DFOLLY_HAVE_RECVMMSG=1", "-DFOLLY_HAVE_PTHREAD=1", "-DFOLLY_HAVE_XSI_STRERROR_R=1")
+    }
+  }
+}

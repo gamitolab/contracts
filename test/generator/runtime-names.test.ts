@@ -19,7 +19,7 @@ const KOTLIN = /^(?!internal |private )(?:(?:data|sealed|abstract|open|enum|anno
 
 function declaredTypeNames(): string[] {
   const names = new Set<string>()
-  for (const file of FIXED_SOURCES.flatMap(walk).filter((f) => /\.(swift|kt)$/.test(f) && !/\/(test|reactnative)\//.test(f))) {
+  for (const file of FIXED_SOURCES.flatMap(walk).filter((f) => /\.(swift|kt)$/.test(f) && !/\/(test|react-native)\//.test(f))) {
     for (const match of readFileSync(file, 'utf8').matchAll(file.endsWith('.kt') ? KOTLIN : SWIFT)) names.add(match[1]!)
   }
   return [...names].sort()

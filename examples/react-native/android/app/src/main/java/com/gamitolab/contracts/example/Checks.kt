@@ -1,0 +1,131 @@
+package com.gamitolab.contracts.example
+
+import android.util.Log
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import appcontracts.Order
+import appcontracts.Orders
+import appcontracts.Quote
+import appcontracts.Results
+import appcontracts.ResultsProvider
+import appcontracts.Session
+import appcontracts.Shop
+import appcontracts.ShopProvider
+import appcontracts.Summary
+import com.gamitolab.contracts.ContractException
+import com.gamitolab.contracts.ContractFailureReason
+import com.gamitolab.contracts.Contracts
+import com.gamitolab.contracts.ProvidedValue
+import com.gamitolab.contracts.reactnative.contractSurfaceId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** What the app provides to React. */
+class AppShop : ShopProvider {
+  override val session = ProvidedValue(Session(userId = "u-1", signedIn = false))
+  private var events = 0
+
+  override fun translate(key: String) = if (key == "hello") "hola" else key
+
+  override fun quote(order: Order) = Quote(subtotal = order.total, tax = order.total * 0.21)
+
+  override suspend fun getAccessToken(): String {
+    delay(20)
+    return "token-1"
+  }
+
+  override fun trackEvent(name: String) {
+    events += 1
+  }
+
+  override fun eventCount() = events.toDouble()
+
+  override suspend fun failLater(reason: String): String = throw IllegalStateException(reason)
+}
+
+/** Runs every kind of call from the app to React once React is ready, and prints one line per check. */
+class Checks(private val activity: MainActivity) : ResultsProvider {
+  private val shop = AppShop()
+  private val orders = Contracts.consume(Orders)
+  private val waiting = HashMap<String, CompletableDeferred<Unit>>()
+  private var failed = 0
+
+  init {
+    Contracts.provide(Shop, shop)
+    Contracts.provide(Results, this)
+    activity.lifecycleScope.launch {
+      signal("A").await()
+      run()
+      line("DONE failed=$failed")
+    }
+  }
+
+  override fun report(check: String, passed: Boolean, detail: String) {
+    if (!passed) failed += 1
+    line("${if (passed) "PASS" else "FAIL"} $check $detail")
+  }
+
+  private fun signal(screen: String) = waiting.getOrPut(screen) { CompletableDeferred() }
+
+  override fun ready(screen: String) {
+    signal(screen).complete(Unit)
+  }
+
+  private fun line(text: String) = Log.i("contracts", "[contracts] $text").let { }
+
+  private suspend fun check(name: String, body: suspend () -> String?) {
+    val start = System.nanoTime()
+    val problem = try { body() } catch (error: Throwable) { error.toString() }
+    report("app.$name", problem == null, problem ?: "%.1f ms".format((System.nanoTime() - start) / 1e6))
+  }
+
+  private fun <T> expect(value: T, expected: T) = if (value == expected) null else "expected $expected, got $value"
+
+  private suspend fun run() {
+    check("sync") { expect(orders.whoAnswers(), "screen:A") }
+    check("nested-react-calls-the-app") { expect(orders.greet("hello"), "screen:A says hola") }
+    check("promise") { expect(orders.summarize(Order("A-1", 5.0, listOf("a", "b"))), Summary("A-1", 2.0)) }
+    check("void-keeps-order") {
+      repeat(20) { orders.note("$it") }
+      expect(orders.notes(), List(20) { "$it" })
+    }
+    check("failure") {
+      try {
+        "answered ${orders.fail("sold out")}"
+      } catch (error: ContractException) {
+        expect(error.reason, ContractFailureReason.ProviderFailed("sold out"))
+      }
+    }
+    check("value") { expect(orders.cartCount.current, 3.0) }
+    check("host-value-reaches-react") {
+      shop.session.set(Session("u-2", signedIn = true))
+      delay(700)
+      null
+    }
+    check("speed") {
+      val start = System.nanoTime()
+      repeat(1000) { orders.whoAnswers() }
+      report("app.timing", true, "1000 sync calls %.1f ms".format((System.nanoTime() - start) / 1e6))
+      null
+    }
+    check("react-native-blocks-on-main-meanwhile") { expect(orders.hopToMain(), "hopped") }
+
+    val first = activity.supportFragmentManager.fragments.last() as ReactScreen
+    activity.show(ReactScreen.create("B"))
+    signal("B").await()
+    delay(700)
+    check("visible-screen-answers") { expect(orders.whoAnswers(), "screen:B") }
+    check("named-surface") {
+      val id = first.reactView.contractSurfaceId ?: return@check "screen A has no surface id"
+      expect(Contracts.consume(Orders, surface = id).whoAnswers(), "screen:A")
+    }
+    activity.back()
+    delay(700)
+    check("back-to-the-first-screen") { expect(orders.whoAnswers(), "screen:A") }
+    activity.show(Fragment())
+    delay(700)
+    check("module-answers-when-no-screen-is-visible") { expect(orders.whoAnswers(), "module") }
+    activity.back()
+  }
+}

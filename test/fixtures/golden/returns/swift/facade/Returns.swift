@@ -75,7 +75,7 @@ public struct ReturnsConsumer: Sendable {
       js: { try $0.pick(note) })
   }
 
-  public var shelf: ConsumedValue<[String: [Item]]?> {
+  public nonisolated var shelf: ConsumedValue<[String: [Item]]?> {
     ContractCall.value(Returns.self, member: "shelf", target,
       host: { $0.shelf },
       js: { $0.shelf })

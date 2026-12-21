@@ -1,0 +1,18 @@
+{
+  "environment": "react-native",
+  "cxxNamespace": [
+    "appcontracts"
+  ],
+  "apple": {
+    "moduleName": "AppContractsCore"
+  },
+  "android": {
+    "namespace": [
+      "appcontracts"
+    ],
+    "cxxLibName": "AppContractsCore"
+  },
+  "ignorePaths": [
+    "**/node_modules"
+  ]
+}

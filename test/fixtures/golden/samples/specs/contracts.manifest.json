@@ -29,19 +29,27 @@
   "files": [
     {
       "path": "../js/back-handler.contract.generated.ts",
-      "sha256": "fb9e6d209ceb5e3dd2481a796d8896741dc58cc092042c1c6ceaa07d4baac75b"
+      "sha256": "bebf3e4ac3139f03b6524058501aac52a17ed45368015ed901045804dce1381f"
     },
     {
       "path": "../js/loyalty.contract.generated.ts",
-      "sha256": "a23f4e9639d85dd3a91954a2e1182e4671a7ecbbd6f76a154f3e26f5b41f455e"
+      "sha256": "1c857ea6d7d9f0775cc17323dec491daf67290b14074ad33336bf49e20752819"
     },
     {
       "path": "../js/orders.contract.generated.ts",
-      "sha256": "a5847cf8bf5e1b5fdaa3e42401c8a609bcde62b66ae41acf1176647ed8191269"
+      "sha256": "ce3fbbdabdd33b16b387a9fed909b42c2b8730cc59b8e1c05175b8477c90391a"
+    },
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "cd9d5cc1378b4d3a40afd82d0879b6bf32e0731690e4791930cfd69eadb6b1c9"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "fcc24936fd44c11b2172561b52ff9b9cd613bfa7f9c486d253b3d9155663314d"
     },
     {
       "path": "../js/shop.contract.generated.ts",
-      "sha256": "cfd0bcdacb9d9d6ee0c938dc0fd3749eecf9992815cefcb7c22b018cabf45d2a"
+      "sha256": "1372d17d6418df8e9f796e45d30f837947b8d5b7d2cc17ccb6ef584b35c36b62"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridBackHandler.kt",
@@ -109,7 +117,7 @@
     },
     {
       "path": "../swift/facade/Loyalty.swift",
-      "sha256": "328f208c659aa18351d7346823f54f33fd5a2a1297d4d3700a8d7f8a900902d3"
+      "sha256": "fd6d04cee96702871ad31e5f1ea323774fbcfae09e999183e21b86610dfe0edc"
     },
     {
       "path": "../swift/facade/Orders.swift",
@@ -117,7 +125,7 @@
     },
     {
       "path": "../swift/facade/Shop.swift",
-      "sha256": "3e0cdcae3283746567f12ac8a25ee63260536a026f6feea58cb3e142a1d3421e"
+      "sha256": "2fcb7e16b710ac1035a05e7751a10c038c80436a2329344f98a88836cae9c85d"
     },
     {
       "path": "BackHandler.nitro.ts",

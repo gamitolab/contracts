@@ -57,7 +57,6 @@
     "!android/react-native/build",
     "android/src/main",
     "android/src/android",
-    "android/src/reactnative",
     "README.md",
     "LICENSE"
   ],

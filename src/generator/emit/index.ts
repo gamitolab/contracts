@@ -12,7 +12,7 @@ import { scaffold } from '../scaffold'
 import { EMITTER_VERSION, GENERATOR_BIN, moduleNames, SPEC, TS, type ModuleNames, type NitroEnvironment } from './names'
 import { contractSpec, registrySpec } from './spec'
 import { swiftAdapterFile, swiftFacadeFile, swiftRegistryFile, swiftExportsFile } from './swift'
-import { tsHalf } from './ts'
+import { registryFiles, tsHalf } from './ts'
 import { typeIndex } from './types'
 import { moduleShapes } from './wire'
 
@@ -116,6 +116,10 @@ export function emitModule(model: ContractModule, roots: OutputRoots, names: Mod
         shapes,
       }),
     })
+  }
+
+  for (const f of registryFiles(importPath(roots.js, join(roots.specs, SPEC.registryFile)), moduleHeader)) {
+    files.push({ path: join(roots.js, f.name), role: 'build', contents: f.contents })
   }
 
   // Swift and Kotlin.

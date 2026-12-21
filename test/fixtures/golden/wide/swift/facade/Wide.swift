@@ -186,25 +186,25 @@ public struct WideConsumer: Sendable {
       js: { try $0.fire(flag, amount) })
   }
 
-  public var current: ConsumedValue<Item> {
+  public nonisolated var current: ConsumedValue<Item> {
     ContractCall.value(Wide.self, member: "current", target,
       host: { $0.current },
       js: { $0.current })
   }
 
-  public var maybe: ConsumedValue<Amount?> {
+  public nonisolated var maybe: ConsumedValue<Amount?> {
     ContractCall.value(Wide.self, member: "maybe", target,
       host: { $0.maybe },
       js: { $0.maybe })
   }
 
-  public var count: ConsumedValue<Double> {
+  public nonisolated var count: ConsumedValue<Double> {
     ContractCall.value(Wide.self, member: "count", target,
       host: { $0.count },
       js: { $0.count })
   }
 
-  public var attachment: ConsumedValue<Blob?> {
+  public nonisolated var attachment: ConsumedValue<Blob?> {
     ContractCall.value(Wide.self, member: "attachment", target,
       host: { $0.attachment },
       js: { $0.attachment })

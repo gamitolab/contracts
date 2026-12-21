@@ -27,7 +27,7 @@ public struct LoyaltyConsumer: Sendable {
     self.target = target
   }
 
-  public var points: ConsumedValue<Double> {
+  public nonisolated var points: ConsumedValue<Double> {
     ContractCall.value(Loyalty.self, member: "points", target,
       host: { $0.points },
       js: { $0.points })

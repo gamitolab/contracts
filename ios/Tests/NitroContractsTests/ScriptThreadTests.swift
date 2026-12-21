@@ -154,6 +154,90 @@ final class ScriptThreadTests: XCTestCase {
     XCTAssertEqual(env.log, [])
   }
 
+  // MARK: React Native blocks the script thread on main by itself
+
+  /// `RCTUnsafeExecuteOnMainQueueSync`: a native module that needs main, first used inside a React provider.
+  func test_hostSync_answers_whenTheProviderWaitsForMainOutsideTheLibrary() throws {
+    let reactNative = FakeReactNative()
+    JSRuntime.coordinator = reactNative.coordinator
+    defer { JSRuntime.coordinator = nil }
+    try provide("r", onGreet: {
+      let onMain = Box(false)
+      reactNative.executeOnMainSync { onMain.value = Thread.isMainThread }
+      return onMain.value ? "hopped" : "not on main"
+    })
+    XCTAssertEqual(try env.any.greet(name: "x"), "hopped")
+  }
+
+  /// The same while the script thread is still busy with something else, before it takes the host's call.
+  func test_hostSync_answers_whenTheScriptThreadWaitsForMainBeforeItTakesTheCall() throws {
+    let reactNative = FakeReactNative()
+    JSRuntime.coordinator = reactNative.coordinator
+    defer { JSRuntime.coordinator = nil }
+    try provide("r")
+    let started = DispatchSemaphore(value: 0)
+    js.async { started.signal(); Thread.sleep(forTimeInterval: 0.02); reactNative.executeOnMainSync {} }
+    started.wait()
+    XCTAssertEqual(try env.any.greet(name: "x"), "react:r")
+  }
+
+  /// Main waits for the runtime in React Native's own way (a synchronous event), not in this library.
+  func test_scriptSync_answers_whenMainWaitsInsideReactNative() throws {
+    let reactNative = FakeReactNative()
+    JSRuntime.coordinator = reactNative.coordinator
+    defer { JSRuntime.coordinator = nil }
+    env.host("app")
+    let greeter = env.any
+    let answer = Box<String?>(nil)
+    reactNative.parkMain { [js] wake in
+      js!.async {
+        answer.value = try? ContractCore.fromJS(Greeter.self, member: "greet") { try greeter.greet(name: "x") }
+        DispatchQueue.global().async(execute: wake)
+      }
+    }
+    XCTAssertEqual(answer.value, "host:app")
+  }
+
+  /// Every wait goes through the coordinator, calls start on both sides at once, and the script thread also waits for
+  /// main by itself: nobody blocks for good and every call gets its own answer.
+  func test_coordinated_callsFromBothSidesAtOnce_allAnswer() throws {
+    let reactNative = FakeReactNative()
+    JSRuntime.coordinator = reactNative.coordinator
+    JSRuntime.plainWait = 0
+    defer { JSRuntime.coordinator = nil; JSRuntime.plainWait = JSRuntime.defaultPlainWait }
+    env.host("app")
+    env.activity.set("s", active: false)
+    let any = env.any, named = env.named("s")
+    try provide("r", scope: "s", onGreet: {
+      reactNative.executeOnMainSync {}
+      return try ContractCore.fromJS(Greeter.self, member: "greet") { try any.greet(name: "inner") }
+    })
+    for _ in 0..<300 {
+      let done = expectation(description: "script")
+      js.async {
+        reactNative.executeOnMainSync {}
+        let answer = try? ContractCore.fromJS(Greeter.self, member: "greet") { try any.greet(name: "x") }
+        XCTAssertEqual(answer, "host:app")
+        done.fulfill()
+      }
+      XCTAssertEqual(try named.greet(name: "x"), "host:app")
+      wait(for: [done], timeout: 5)
+    }
+  }
+
+  func test_hostSync_stillTimesOut_withACoordinator() throws {
+    let reactNative = FakeReactNative()
+    JSRuntime.coordinator = reactNative.coordinator
+    JSRuntime.hostPatience = 0.05
+    defer { JSRuntime.coordinator = nil; JSRuntime.hostPatience = JSRuntime.defaultHostPatience }
+    try provide("r")
+    let gate = js.block()
+    XCTAssertReason(try env.any.greet(name: "x"), .timedOut)
+    gate.signal()
+    try js.run {}
+    XCTAssertEqual(js.log, [])
+  }
+
   // MARK: The runtime goes away
 
   func test_close_failsTheHostCallThatIsWaiting() throws {
@@ -280,6 +364,54 @@ final class ScriptThreadTests: XCTestCase {
 final class Box<T>: @unchecked Sendable {
   var value: T
   init(_ value: T) { self.value = value }
+}
+
+/// React Native's coordinator of the main thread (`RuntimeExecutorSyncUIThreadUtils.mm`), reduced: a thread that needs
+/// main leaves a task and blocks; main runs it from its queue, or while it is parked in the coordinator.
+final class FakeReactNative: @unchecked Sendable {
+  private let monitor = NSCondition()
+  private var task: (() -> Void)?
+  private var woken = false
+
+  var coordinator: MainCoordinator {
+    MainCoordinator(
+      park: { [self] arm in parkMain(arm) },
+      askMain: { [self] work in DispatchQueue.global().async { self.executeOnMainSync(work) } })
+  }
+
+  /// `RCTUnsafeExecuteOnMainQueueSync`.
+  func executeOnMainSync(_ work: @escaping @Sendable () -> Void) {
+    let done = DispatchSemaphore(value: 0)
+    monitor.lock()
+    task = { work(); done.signal() }
+    monitor.broadcast()
+    monitor.unlock()
+    DispatchQueue.main.async { [self] in take()?() }
+    done.wait()
+  }
+
+  /// `executeSynchronouslyOnSameThread_CAN_DEADLOCK`, with "the runtime is free" as the wake.
+  func parkMain(_ arm: @escaping (_ wake: @escaping @Sendable () -> Void) -> Void) {
+    monitor.withLock { woken = false }
+    let resumed = DispatchSemaphore(value: 0)
+    arm { [self] in
+      precondition(!Thread.isMainThread, "waking main from main would block it for good")
+      monitor.withLock { precondition(!woken, "woken twice"); woken = true; monitor.broadcast() }
+      resumed.wait()
+    }
+    while true {
+      monitor.lock()
+      while !woken && task == nil { monitor.wait() }
+      if woken { monitor.unlock(); break }
+      let next = task
+      task = nil
+      monitor.unlock()
+      next?()
+    }
+    resumed.signal()
+  }
+
+  private func take() -> (() -> Void)? { monitor.withLock { defer { task = nil }; return task } }
 }
 
 /// The thread JavaScript would run on, with its own queue.

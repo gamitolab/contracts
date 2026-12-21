@@ -131,7 +131,7 @@ function consumerMember(contract: string, m: Member): string[] {
       ]
     case 'value':
       return [
-        `public var ${m.name}: ConsumedValue<${swiftFacade(m.type)}> {`,
+        `public nonisolated var ${m.name}: ConsumedValue<${swiftFacade(m.type)}> {`,
         `  ${call('value')}`,
         `    host: { $0.${m.name} },`,
         `    js: { $0.${m.name} })`,

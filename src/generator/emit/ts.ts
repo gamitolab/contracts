@@ -71,10 +71,22 @@ function descriptor(member: Member): string {
   return `{ kind: '${kind}', get: '${SPEC.valueGetter(member.name)}', listen: '${SPEC.valueListener(member.name)}' }`
 }
 
+/**
+ * The registry class as a value. The spec that declares it is written with decorators, which only nitrogen and
+ * TypeScript read: a bundler loads nitrogen's own file, and the spec gives the types.
+ */
+export function registryFiles(specImport: string, headerLine: string): { name: string; contents: string }[] {
+  const from = (specifier: string) => `${headerLine}\nexport { ${SPEC.registryClass} } from '${specifier}'\n`
+  return [
+    { name: `${TS.registryFile}.js`, contents: from(`#nitro/${SPEC.registryClass}`) },
+    { name: `${TS.registryFile}.d.ts`, contents: from(specImport) },
+  ]
+}
+
 export function tsHalf(contracts: readonly ContractModel[], ctx: TsContext): string {
   const p = SPEC.staticParameters
   const lines = [ctx.header, `import type { ContractToken as $Token } from '${TS.runtimeModule}'`]
-  lines.push(`import { ${SPEC.registryClass} as $registry } from '${ctx.specImport(SPEC.registryFile)}'`)
+  lines.push(`import { ${SPEC.registryClass} as $registry } from './${TS.registryFile}'`)
   // Contract sources, one namespace import per file; spec files, one per contract.
   const sources = [...new Set(contracts.map((c) => c.location.file))]
   sources.forEach((file, i) => lines.push(`import type * as $source${i} from '${ctx.importOf(file)}'`))

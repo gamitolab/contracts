@@ -62,18 +62,15 @@ public final class ValueSubscription: Sendable {
 /// A value read from whoever provides it now. `current` and the listeners follow a provider change.
 @MainActor
 public final class ConsumedValue<T: Sendable>: Sendable {
-  let runtime: ContractRuntime
   let key: RelayKey
   let readLine: @MainActor (ContractRuntime.Line) throws -> T
   let subscribeLine: @MainActor (ContractRuntime.Line, @escaping @MainActor (T) -> Void) -> Cancel
 
-  init(
-    runtime: ContractRuntime,
+  nonisolated init(
     key: RelayKey,
     readLine: @escaping @MainActor (ContractRuntime.Line) throws -> T,
     subscribeLine: @escaping @MainActor (ContractRuntime.Line, @escaping @MainActor (T) -> Void) -> Cancel
   ) {
-    self.runtime = runtime
     self.key = key
     self.readLine = readLine
     self.subscribeLine = subscribeLine
@@ -95,7 +92,7 @@ public final class ConsumedValue<T: Sendable>: Sendable {
   }
 
   private func read() throws -> T {
-    switch runtime.resolve(key.contract, key.target) {
+    switch ContractRuntime.shared.resolve(key.contract, key.target) {
     case let .failure(reason): throw ContractError(contract: key.contract, member: key.member, reason: reason)
     case let .success(line): return try readLine(line)
     }
@@ -119,7 +116,7 @@ public final class ConsumedValue<T: Sendable>: Sendable {
     let box = UncheckedBox(listener)
     if Thread.isMainThread {
       let token = MainActor.assumeIsolated { self.register(owner: owner, box.value) }
-      return ValueSubscription(onRemove: { [runtime, key] in runtime.removeListener(token, from: key) })
+      return ValueSubscription(onRemove: { [key] in ContractRuntime.shared.removeListener(token, from: key) })
     }
     let pending = PendingRegistration()
     DispatchQueue.main.async {
@@ -128,9 +125,9 @@ public final class ConsumedValue<T: Sendable>: Sendable {
         pending.token = self.register(owner: owner, box.value)
       }
     }
-    return ValueSubscription(onRemove: { [runtime, key] in
+    return ValueSubscription(onRemove: { [key] in
       pending.cancelled = true
-      if let token = pending.token { runtime.removeListener(token, from: key) }
+      if let token = pending.token { ContractRuntime.shared.removeListener(token, from: key) }
     })
   }
 
@@ -139,6 +136,7 @@ public final class ConsumedValue<T: Sendable>: Sendable {
   }
 
   private func relay() -> Relay {
+    let runtime = ContractRuntime.shared
     return runtime.relay(for: key) {
       Relay(
         key: key, runtime: runtime,

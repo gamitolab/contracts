@@ -128,6 +128,8 @@ export const TS = {
   runtimeModule: PACKAGE_NAME,
   /** Suffix of the generated file next to a contract file's name (`shop.contract.ts` gives `shop.contract.generated.ts`). */
   generatedSuffix: '.generated.ts',
+  /** The module next to the generated files that loads the registry class. */
+  registryFile: 'registry',
   /** The token member that says whether the binary has the contract's two statics. */
   tokenKnown: 'known',
   tokenConnect: 'connect',

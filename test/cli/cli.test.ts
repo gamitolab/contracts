@@ -52,9 +52,9 @@ describe('contracts generate', () => {
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
     expect(r.code).toBe(0)
-    expect(r.stdout).toContain('wrote 41 files')
+    expect(r.stdout).toContain('wrote 43 files')
     expect(filesUnder(join(dir, 'out'))).toContain('contracts.manifest.json')
-    expect(filesUnder(join(dir, 'out')).length).toBe(41)
+    expect(filesUnder(join(dir, 'out')).length).toBe(43)
   })
 
   test('a contract with diagnostics: prints them, exits non-zero and writes nothing', () => {

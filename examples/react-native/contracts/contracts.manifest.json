@@ -1,0 +1,166 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Orders",
+      "source": "../src/orders.contract.ts",
+      "hash": "ebff3ffabd3f63504ceec4262d5b175c406eb629bb71af7c8ab533e1677e81c6"
+    },
+    {
+      "name": "Results",
+      "source": "../src/shop.contract.ts",
+      "hash": "d8ebe931c7c32909726c17ce9af323ec42a1e320b5759bbd6f817fbad210cd2f"
+    },
+    {
+      "name": "Shop",
+      "source": "../src/shop.contract.ts",
+      "hash": "06ee45f76495a3e9af3a0d5d82b8adcd3d130195d883078f94e02f867d51eb5b"
+    }
+  ],
+  "files": [
+    {
+      "path": "android/build.gradle",
+      "sha256": "321fd87a2d4a54a2493e066fb4525fc0196f66ed736644fb9c066236604f1c32"
+    },
+    {
+      "path": "android/CMakeLists.txt",
+      "sha256": "55f549bc652d2d4159abd68f9770560a1796c81a18dc0ee81e70eecffb960635"
+    },
+    {
+      "path": "android/consumer-rules.pro",
+      "sha256": "1b19723f35df5cb02e5270d01f5bda41888e0870dd7ccea937dfdd18c78dc692"
+    },
+    {
+      "path": "android/src/main/AndroidManifest.xml",
+      "sha256": "571f2735faf5e857752ee057ac8ef63425576a721616c60b86ee5d4c0a2d682f"
+    },
+    {
+      "path": "android/src/main/cpp/cpp-adapter.cpp",
+      "sha256": "c7400ad1a20f32eff205a691e4cd07d51eae5870230e68c0d1bea1b41a72c786"
+    },
+    {
+      "path": "android/src/main/java/com/margelo/nitro/appcontracts/AppContractsCorePackage.kt",
+      "sha256": "ed2eb88b88edb4e8e00222881cdf488a912062e4dbb8bb7777918a078529b790"
+    },
+    {
+      "path": "AppContractsCore.podspec",
+      "sha256": "a63e29344ec3f7c0cbab6426ac3429c5e6b83bc9b25faf9657aadbcbdd6be6d6"
+    },
+    {
+      "path": "index.ts",
+      "sha256": "3c339b7d5274353fa29524382e9598b97a994d080323cc0ef9c4e2a15a2eaff9"
+    },
+    {
+      "path": "js/orders.contract.generated.ts",
+      "sha256": "2f317cca4df0723fbd0ee880fff7f207bcb6a57d91a64ca94482c207043b1aa4"
+    },
+    {
+      "path": "js/registry.d.ts",
+      "sha256": "d651755e37b72f93cd26c2236e83b4eab037717906f83510006508b11f85b595"
+    },
+    {
+      "path": "js/registry.js",
+      "sha256": "bf14b8a1b8f3bb9c8b0af3b35d0a42a64252836c9dab042b30df759e70a7b02a"
+    },
+    {
+      "path": "js/shop.contract.generated.ts",
+      "sha256": "cde2e1e6f114674063599682bc299c7d2427efc71986929ffa1a5486c434e1f6"
+    },
+    {
+      "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "c7a480d779003829a4184f782aaa6b8cc104035666f290d27e4c648320d776f8"
+    },
+    {
+      "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridOrders.kt",
+      "sha256": "8b124e39ed3ad889b0a8529aba4bdf38df490f1f08aa0528606f0b2832c79bec"
+    },
+    {
+      "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridResults.kt",
+      "sha256": "16a0ce61156563c49531774603fc715518c5e2ce5be6e6046ef0bb2fc73ef1f2"
+    },
+    {
+      "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",
+      "sha256": "0dc8267a005db14939b5e92d0898e79b5d99c71f4dcada4d99cae2c206b07871"
+    },
+    {
+      "path": "kotlin/facade/appcontracts/Orders.kt",
+      "sha256": "8e37d6d199b8b0f40fe1857599bb0cd07d11526387715e9e82b3393da95ba3d3"
+    },
+    {
+      "path": "kotlin/facade/appcontracts/Results.kt",
+      "sha256": "063097f904c16b9f93f39a0c04d99250f433586d59d08d8de9530742c150375e"
+    },
+    {
+      "path": "kotlin/facade/appcontracts/Shop.kt",
+      "sha256": "4b1b4c6ac33e20003e40e01425773ab4b8fb5f959402df9e52c859877be3139d"
+    },
+    {
+      "path": "nitro.json",
+      "sha256": "dfc5816ea55fb8425b9dc1aa67ae142e9324c4fab6ceddcbe22d575f36ffa980"
+    },
+    {
+      "path": "package.json",
+      "sha256": "ebf51b8045102b880ef2fcddcffb29f62f3e4fc636ec32ba8ba9a9588a3e2842"
+    },
+    {
+      "path": "Package.swift",
+      "sha256": "64edc96408d876772363a9c0e96f493a80959b808af36eacc4c316afa311c799"
+    },
+    {
+      "path": "react-native.config.cjs",
+      "sha256": "c5a26b24dbdda73038e8767dd479b92111a380931074ddc225b639785ca0bcdb"
+    },
+    {
+      "path": "specs/Contracts.nitro.ts",
+      "sha256": "41ee1a7c3877abdeaa4cf6630495a5978e2d9a0c94f569837c92eccf4dccf22f"
+    },
+    {
+      "path": "specs/Orders.nitro.ts",
+      "sha256": "8243e352c2e21f81edcfc5cf14f8c2ef9f81100525c194e65e4ea19eaa715511"
+    },
+    {
+      "path": "specs/Results.nitro.ts",
+      "sha256": "08f2be4ae3e67f3edd0fe697dbe75ea8d4de4af5e5ac7a3848a404485f5a139a"
+    },
+    {
+      "path": "specs/Shop.nitro.ts",
+      "sha256": "c0deded859add88bc21db54b562d5e02d8d0ab87c50b98656b57785a68c0c255"
+    },
+    {
+      "path": "swift/core/HybridContracts.swift",
+      "sha256": "27fe162cf27585683d7c23d5cd0bb9404c2aad329269621b6361d14c7c2e8567"
+    },
+    {
+      "path": "swift/core/HybridOrders.swift",
+      "sha256": "155c3f88a6564a97d7587d1a66dee6cf7224f609b6322901c66522e2f7a2ed0e"
+    },
+    {
+      "path": "swift/core/HybridResults.swift",
+      "sha256": "89640c3595242b6dbce7f0c5cb9bd876453a2538b6b66a6ff053957af331fba8"
+    },
+    {
+      "path": "swift/core/HybridShop.swift",
+      "sha256": "ba86f5afc4374672a8b9b4e4d278089c2a054ecac85624dd64e67bc36ad839dc"
+    },
+    {
+      "path": "swift/facade/Exports.swift",
+      "sha256": "9b2187b3420391fe6a67be97acc6f15836282c91d939c4ce51379125c686c658"
+    },
+    {
+      "path": "swift/facade/Orders.swift",
+      "sha256": "d43f617baedcf1ce48a7aed13d0781fbd519e5e2da22291726b641a69ac4f9c7"
+    },
+    {
+      "path": "swift/facade/Results.swift",
+      "sha256": "2fcd04f0e6fe2f0e18dfe3a5709cdab8088a1b6e36f475d5acb3d7760999cb68"
+    },
+    {
+      "path": "swift/facade/Shop.swift",
+      "sha256": "4354464a7a2bcc95c25f9212ce4bc26ce233c30be0746ec0bd2366dbbe1aba6f"
+    }
+  ]
+}

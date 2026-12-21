@@ -101,7 +101,7 @@ public struct ShopConsumer: Sendable {
       js: { try $0.trackEvent(event) })
   }
 
-  public var session: ConsumedValue<Session> {
+  public nonisolated var session: ConsumedValue<Session> {
     ContractCall.value(Shop.self, member: "session", target,
       host: { $0.session },
       js: { $0.session })

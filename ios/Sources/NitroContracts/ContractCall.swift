@@ -64,33 +64,31 @@ public enum ContractCall {
     try MainActor.assumeIsolated { try dispatch(C.self, member: member, target, host: host, js: js) }
   }
 
-  /// A value member: a handle that reads and listens through the line picked at each use.
-  public static func value<C: Contract, T: Sendable>(
+  /// A value member: a handle that reads and listens through the line picked at each use. Any thread can make one.
+  public nonisolated static func value<C: Contract, T: Sendable>(
     _ contract: C.Type, member: String, _ target: ConsumerTarget,
     host: @escaping @MainActor (C.Provider) -> ProvidedValue<T>,
     js: @escaping @MainActor (C.Functions) -> JSValueSource<T>
   ) -> ConsumedValue<T> {
-    let runtime = ContractRuntime.shared
-    let key = RelayKey(contract: C.name, member: member, target: target)
-    return ConsumedValue(
-      runtime: runtime, key: key,
-      readLine: { [weak runtime] line in
+    ConsumedValue(
+      key: RelayKey(contract: C.name, member: member, target: target),
+      readLine: { line in
         switch line.origin {
         case let .host(provider):
           guard let provider = provider as? C.Provider else { throw mismatchedLine(C.self, member) }
           return host(provider).value
         case let .react(functions, _):
-          guard let functions = functions as? C.Functions, let runtime else { throw mismatchedLine(C.self, member) }
+          guard let functions = functions as? C.Functions else { throw mismatchedLine(C.self, member) }
           let source = js(functions)
           do {
-            runtime.start(source, on: line)
+            ContractRuntime.shared.start(source, on: line)
             return try source.current()
           } catch {
             throw ContractCore.normalize(error, C.self, member: member)
           }
         }
       },
-      subscribeLine: { [weak runtime] line, deliver in
+      subscribeLine: { line, deliver in
         switch line.origin {
         case let .host(provider):
           guard let provider = provider as? C.Provider else { return {} }
@@ -98,9 +96,9 @@ public enum ContractCall {
           let token = value.observe { deliver($0) }
           return { [weak value] in value?.removeObserver(token) }
         case let .react(functions, _):
-          guard let functions = functions as? C.Functions, let runtime else { return {} }
+          guard let functions = functions as? C.Functions else { return {} }
           let source = js(functions)
-          runtime.start(source, on: line)
+          ContractRuntime.shared.start(source, on: line)
           let token = source.observe { deliver($0) }
           return { source.removeObserver(token) }
         }

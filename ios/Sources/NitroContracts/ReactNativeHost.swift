@@ -8,6 +8,15 @@ final class ReactNativeHost: NSObject {
   /// On the JavaScript thread, right after it said hello.
   @objc static func connected() -> NSNumber { NSNumber(value: JSRuntime.current?.generation ?? 0) }
 
+  /// React Native's own way to wait, from its Objective-C++ side.
+  @objc(coordinateWithPark:askMain:)
+  static func coordinate(
+    park: @escaping (_ arm: @escaping (_ wake: @escaping @Sendable () -> Void) -> Void) -> Void,
+    askMain: @escaping (_ work: @escaping @Sendable () -> Void) -> Void
+  ) {
+    JSRuntime.coordinator = MainCoordinator(park: park, askMain: askMain)
+  }
+
   @objc(ended:) static func ended(_ generation: NSNumber) {
     guard let runtime = JSRuntime.current, runtime.generation == generation.uint64Value else { return }
     runtime.end()

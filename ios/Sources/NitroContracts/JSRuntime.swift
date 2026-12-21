@@ -79,6 +79,17 @@ import Foundation
   /// Whether the caller runs on this runtime's thread.
   var isCurrent: Bool { Thread.current === owner }
 
+  // MARK: Other code that blocks on main
+
+  /// Set in a React Native app, whose own code also makes one of the two threads wait for the other.
+  nonisolated(unsafe) static var coordinator: MainCoordinator?
+  /// A wait involves the framework only after this long: most calls are answered in a fraction of it.
+  static let defaultPlainWait: TimeInterval = 0.004
+  nonisolated(unsafe) static var plainWait = defaultPlainWait
+
+  /// Main threads parked in the framework's coordinator; more than one when a call it runs meanwhile waits in turn.
+  private var wakers: [Waker] = []
+
   // MARK: Queues
 
   private final class Call {
@@ -132,8 +143,18 @@ import Foundation
     monitor.lock()
     closed = true
     forScript.removeAll()
-    monitor.broadcast()
+    signal()
     monitor.unlock()
+  }
+
+  private func drainMain() {
+    while let call = take(for: .main) { finish(call) }
+  }
+
+  /// Something a waiting thread looks at has changed. With the monitor held.
+  private func signal() {
+    monitor.broadcast()
+    for waker in wakers { waker.fire() }
   }
 
   private func enqueue(_ call: Call, for side: Side) {
@@ -141,10 +162,10 @@ import Foundation
     if side == .script, closed { return monitor.unlock() }
     if side == .main { forMain.append(call) } else { forScript.append(call) }
     // The other thread may be waiting for this one, and serves its calls then.
-    monitor.broadcast()
+    signal()
     monitor.unlock()
     switch side {
-    case .main: DispatchQueue.main.async { [self] in while let call = take(for: .main) { finish(call) } }
+    case .main: DispatchQueue.main.async { [self] in drainMain() }
     case .script: wake()
     }
   }
@@ -175,7 +196,7 @@ import Foundation
     call.run()
     monitor.lock()
     call.state = .done
-    monitor.broadcast()
+    signal()
     monitor.unlock()
   }
 
@@ -188,6 +209,7 @@ import Foundation
     let mine: Side = side == .main ? .script : .main
     var deadline = Date().addingTimeInterval(patience)
 
+    var asked = false
     monitor.lock()
     while call.state != .done {
       if let next = pop(mine) {
@@ -205,18 +227,44 @@ import Foundation
       }
       if waitsForEnd, call.state == .running {
         monitor.wait()
-      } else if !monitor.wait(until: deadline), call.state != .done, !hasWork(mine) {
-        if waitsForEnd, call.state == .running { continue }
+        continue
+      }
+      guard deadline > Date() else {
         withdraw(call, from: side)
         monitor.unlock()
         throw Interruption.timedOut
+      }
+      guard let coordinator = Self.coordinator, !asked else {
+        monitor.wait(until: deadline)
+        continue
+      }
+      if monitor.wait(until: min(deadline, Date().addingTimeInterval(Self.plainWait))) { continue }
+      switch side {
+      case .script: park(coordinator, until: deadline)
+      case .main:
+        asked = true
+        monitor.unlock()
+        coordinator.askMain { [self] in drainMain() }
+        monitor.lock()
       }
     }
     monitor.unlock()
     return try result!.get()
   }
 
-  private func hasWork(_ side: Side) -> Bool { side == .main ? !forMain.isEmpty : !forScript.isEmpty }
+  /// Main waits for the next `signal` the way the framework does, so what its own code asks of main still runs. With
+  /// the monitor held, before and after.
+  private func park(_ coordinator: MainCoordinator, until deadline: Date) {
+    let waker = Waker()
+    wakers.append(waker)
+    monitor.unlock()
+    let timeout = DispatchWorkItem { waker.fire() }
+    Waker.queue.asyncAfter(deadline: .now() + max(0, deadline.timeIntervalSinceNow), execute: timeout)
+    coordinator.park { waker.arm($0) }
+    timeout.cancel()
+    monitor.lock()
+    wakers.removeAll { $0 === waker }
+  }
 
   private func withdraw(_ call: Call, from side: Side) {
     if side == .main { forMain.removeAll { $0 === call } } else { forScript.removeAll { $0 === call } }
@@ -244,6 +292,48 @@ import Foundation
       mirrorsLock.withLock { mirrors[value.key] = made }
       return made
     }
+  }
+}
+
+/// How the two threads wait for each other in the framework that hosts JavaScript, outside this library. React Native
+/// blocks the JavaScript thread on main to create some native modules and to call their sync methods, and main on the
+/// JavaScript thread for its own sync events. Each side serves the other only inside React Native's own wait.
+struct MainCoordinator {
+  /// Blocks main until `wake` is called, and runs what the framework's own code asks of main meanwhile. `wake` is
+  /// called exactly once, never on main.
+  let park: (_ arm: @escaping (_ wake: @escaping @Sendable () -> Void) -> Void) -> Void
+  /// Runs `work` on main, also when main is parked inside the framework. Returns at once.
+  let askMain: (_ work: @escaping @Sendable () -> Void) -> Void
+}
+
+/// Wakes a parked main thread, once, whichever comes first: the reason to wake or the way to do it. It does so from a
+/// queue of its own, because the framework's `wake` returns only when main runs again.
+private final class Waker: @unchecked Sendable {
+  static let queue = DispatchQueue(label: "contracts.wake", qos: .userInteractive, attributes: .concurrent)
+
+  private let lock = NSLock()
+  private var wake: (@Sendable () -> Void)?
+  private var fired = false
+  private var delivered = false
+
+  func arm(_ wake: @escaping @Sendable () -> Void) {
+    lock.withLock { self.wake = wake }
+    deliver()
+  }
+
+  func fire() {
+    lock.withLock { fired = true }
+    deliver()
+  }
+
+  private func deliver() {
+    let wake: (@Sendable () -> Void)? = lock.withLock {
+      guard fired, !delivered, let wake else { return nil }
+      delivered = true
+      self.wake = nil
+      return wake
+    }
+    if let wake { Self.queue.async(execute: wake) }
   }
 }
 

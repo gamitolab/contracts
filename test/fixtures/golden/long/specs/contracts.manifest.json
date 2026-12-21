@@ -14,7 +14,15 @@
   "files": [
     {
       "path": "../js/long.contract.generated.ts",
-      "sha256": "0a57a1779566dad620283042523381689754bbfca66398545b22d0abe0f4df0c"
+      "sha256": "25aff57aa1afbda196ecb493fba2a70ae3180159cd89c7b7770822db91ab70e1"
+    },
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "54ff4fffbecd92b7405c317d5a3637c0fca9a9734396c89f64d5bae19bdb4f95"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "45a119b510f51a19e3bcb9eb5424838aadcc4b58b2f16f774d85de79ff8ceba4"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
