@@ -11,6 +11,7 @@ import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNam
 import { readContracts } from '../generator/reader'
 import { SWIFT_PACKAGE_FOLDER, swiftPackage } from '../generator/pods'
 import type { NitroLine } from '../generator/emit/nitro'
+import { frameworks, type FrameworksOptions } from './frameworks'
 import { lineOf, locate, unsupported } from './toolchain'
 
 export interface Io {
@@ -20,20 +21,30 @@ export interface Io {
 }
 
 export const DEFAULT_OUT = 'contracts'
+const FRAMEWORKS_OUT = 'build/contracts'
 const DEFAULT_INPUT = 'src/**/*.contract.ts'
 
-export const USAGE = `Usage: ${GENERATOR_BIN} generate [contract files or patterns...] [options]
+export const USAGE = `Usage: ${GENERATOR_BIN} <command> [options], in the app's folder
 
-Reads the contracts, checks them, and writes a module with their TypeScript, Swift and Kotlin into the app. Nothing is
-written when any contract has a problem. Run it in the app's folder, after a contract changes.
+${GENERATOR_BIN} generate [contract files or patterns...]
+  Reads the contracts, checks them, and writes a module with their TypeScript, Swift and Kotlin into the app. Nothing
+  is written when any contract has a problem. Run it after a contract changes.
 
   contracts files    default 'src/**/*.contract.ts'
-
-Options:
   --out <dir>        the folder of the generated module (default ${DEFAULT_OUT})
   --module <name>    the Swift module the app imports (default ${DEFAULT_MODULE}); the other names derive from it
   --env <name>       react-native or nitro-ui; by default, the one package.json depends on
   --check            write nothing; exit 1 when the output on disk is missing, stale or left over
+
+${GENERATOR_BIN} frameworks
+  For a native app that gets the React Native app as a framework: writes the Swift interface of the contracts, as
+  XCFrameworks in a Swift package. Run it after the tool that builds that framework.
+
+  --products <dir>   the build products (by default, where React Native Brownfield or Expo Brownfield leave them)
+  --out <dir>        the folder of the Swift package (default ${FRAMEWORKS_OUT})
+  --configuration <name>   the configuration that was built (default Release)
+  --module <name>    the Swift module the app imports (default ${DEFAULT_MODULE})
+
   --help, -h         print this text
 
 Exit codes: 0 done or up to date, 1 a contract has a problem or the output cannot be written, 2 usage error.
@@ -52,28 +63,41 @@ const ENVIRONMENTS: Record<string, NitroEnvironment> = { 'react-native': 'react-
 
 class UsageError extends Error {}
 
+/** Takes the value of `option` from the arguments left. */
+function valueOf(option: string, rest: string[]): string {
+  const value = rest.shift()
+  if (value === undefined || value.startsWith('-')) throw new UsageError(`${option} needs a value`)
+  return value
+}
+
+function moduleOf(name: string): string {
+  if (isModuleName(name)) return name
+  throw new UsageError(`--module ${name}: use letters and digits, a capital first, at most ${MODULE_NAME_MAX} characters, and not a name of Nitro or of this library`)
+}
+
+function usageFailure(error: unknown, io: Io): number {
+  if (!(error instanceof UsageError)) throw error
+  io.stderr(`${GENERATOR_BIN}: ${error.message}`)
+  io.stderr(`Run ${GENERATOR_BIN} --help for the usage.`)
+  return 2
+}
+
 function parse(args: readonly string[]): Options {
   const options: Options = { inputs: [], out: DEFAULT_OUT, module: DEFAULT_MODULE, env: undefined, check: false, help: false }
   const rest = [...args]
   if (rest[0] === 'generate') rest.shift()
-  else if (!rest.includes('--help') && !rest.includes('-h')) throw new UsageError(rest.length === 0 ? 'no command given' : `unknown command "${rest[0]}"; the command is "generate"`)
-  const valueOf = (option: string) => {
-    const value = rest.shift()
-    if (value === undefined || value.startsWith('-')) throw new UsageError(`${option} needs a value`)
-    return value
-  }
+  else if (!rest.includes('--help') && !rest.includes('-h')) throw new UsageError(rest.length === 0 ? 'no command given' : `unknown command "${rest[0]}"; the commands are "generate" and "frameworks"`)
   while (rest.length > 0) {
     const arg = rest.shift()!
     switch (arg) {
       case '--out':
-        options.out = valueOf(arg)
+        options.out = valueOf(arg, rest)
         break
       case '--module':
-        options.module = valueOf(arg)
-        if (!isModuleName(options.module)) throw new UsageError(`--module ${options.module}: use letters and digits, a capital first, at most ${MODULE_NAME_MAX} characters, and not a name of Nitro or of this library`)
+        options.module = moduleOf(valueOf(arg, rest))
         break
       case '--env': {
-        const name = valueOf(arg)
+        const name = valueOf(arg, rest)
         options.env = ENVIRONMENTS[name]
         if (options.env === undefined) throw new UsageError(`--env ${name}: it is react-native or nitro-ui`)
         break
@@ -222,10 +246,7 @@ export function run(args: readonly string[], io: Io): number {
     if (blocker !== undefined) throw new UsageError(`--out ${options.out} is ${blocker === root ? '' : `inside ${show(io.cwd, blocker)}, which is `}a file; it must be a folder`)
     roots = { js: join(root, 'js'), specs: join(root, 'specs'), swift: join(root, 'swift'), kotlin: join(root, 'kotlin'), manifest: join(root, `${GENERATOR_BIN}.manifest.json`) }
   } catch (error) {
-    if (!(error instanceof UsageError)) throw error
-    io.stderr(`${GENERATOR_BIN}: ${error.message}`)
-    io.stderr(`Run ${GENERATOR_BIN} --help for the usage.`)
-    return 2
+    return usageFailure(error, io)
   }
 
   const { model, diagnostics } = readContracts(inputs)
@@ -293,4 +314,34 @@ export function run(args: readonly string[], io: Io): number {
   }
   io.stdout(`${GENERATOR_BIN}: wrote ${changed.length} files${leftOver.length > 0 ? `, removed ${leftOver.length} files` : ''}`)
   return 0
+}
+
+/** The `frameworks` command; `args` come after its name. */
+export function runFrameworks(args: readonly string[], io: Io): number {
+  const options: FrameworksOptions = { cwd: io.cwd, module: DEFAULT_MODULE, products: undefined, out: FRAMEWORKS_OUT, configuration: 'Release' }
+  try {
+    const rest = [...args]
+    while (rest.length > 0) {
+      const arg = rest.shift()!
+      if (arg === '--help' || arg === '-h') {
+        io.stdout(USAGE)
+        return 0
+      }
+      if (arg === '--products') options.products = valueOf(arg, rest)
+      else if (arg === '--out') options.out = valueOf(arg, rest)
+      else if (arg === '--configuration') options.configuration = valueOf(arg, rest)
+      else if (arg === '--module') options.module = moduleOf(valueOf(arg, rest))
+      else throw new UsageError(arg.startsWith('-') ? `unknown option ${arg}` : `frameworks takes no ${arg}`)
+    }
+  } catch (error) {
+    return usageFailure(error, io)
+  }
+  try {
+    const out = show(io.cwd, frameworks(options))
+    io.stdout(`${GENERATOR_BIN}: wrote ${options.module} and its runtime in ${out}; add that folder to the native app as a local Swift package`)
+    return 0
+  } catch (error) {
+    io.stderr(`${GENERATOR_BIN}: ${error instanceof Error ? error.message : String(error)}`)
+    return 1
+  }
 }

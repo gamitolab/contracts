@@ -432,8 +432,8 @@ describe('@gamitolab/contracts usage', () => {
   })
 
   test('an unknown command and an unknown short option are usage errors that name them', () => {
-    usageError(cli(PKG, 'frobnicate'), 'unknown command "frobnicate"; the command is "generate"')
-    usageError(bin(PKG, 'frobnicate', 'x.contract.ts'), 'unknown command "frobnicate"; the command is "generate"')
+    usageError(cli(PKG, 'frobnicate'), 'unknown command "frobnicate"; the commands are "generate" and "frameworks"')
+    usageError(bin(PKG, 'frobnicate', 'x.contract.ts'), 'unknown command "frobnicate"; the commands are "generate" and "frameworks"')
     usageError(cli(PKG, 'generate', 'x.contract.ts', ...outputs, '-x'), 'unknown option -x')
   })
 
