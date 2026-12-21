@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.core.view.children
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -14,45 +15,60 @@ import com.gamitolab.contracts.R
 import java.lang.ref.WeakReference
 
 /**
- * Follows a React Native root view: the user sees it while it is in a window and the fragment or activity that holds it
- * is started. A dialog above it does not cover it; another activity or a replaced fragment does.
+ * Follows a React Native root view: the user sees it while it is in a window, neither it nor a view around it is
+ * hidden, and the fragment or activity that holds it is started. A dialog above it does not cover it; another activity,
+ * and a fragment that replaces or hides its own, do.
  *
  * The view holds it, so a closed screen can be collected with it.
  */
-internal class SurfaceTracker private constructor(private val id: String, private val root: View) : View.OnAttachStateChangeListener, LifecycleEventObserver {
+internal class SurfaceTracker private constructor(private val id: String, private val root: View) :
+  View.OnAttachStateChangeListener, ViewTreeObserver.OnGlobalLayoutListener, LifecycleEventObserver {
+  private var isAttached = false
   private var owner: LifecycleOwner? = null
+  private var reported: Boolean? = null
 
   init {
     root.setTag(R.id.gamitolab_contracts_surface, id)
     root.addOnAttachStateChangeListener(this)
-    if (root.isAttachedToWindow) onViewAttachedToWindow(root) else ContractIntegration.setSurface(id, isActive = false)
+    if (root.isAttachedToWindow) onViewAttachedToWindow(root) else report()
   }
 
   /** Another one follows this surface now: after a reload, an old root view can leave later than the new one comes. */
   private fun dispose() {
     root.removeOnAttachStateChangeListener(this)
+    letGo()
+  }
+
+  private fun letGo() {
+    isAttached = false
+    root.viewTreeObserver.removeOnGlobalLayoutListener(this)
     owner?.lifecycle?.removeObserver(this)
     owner = null
   }
 
   override fun onViewAttachedToWindow(view: View) {
-    owner = view.findViewTreeLifecycleOwner()
-    // Adding the observer reports the current state at once.
-    owner?.lifecycle?.addObserver(this) ?: ContractIntegration.setSurface(id, isActive = true)
+    isAttached = true
+    root.viewTreeObserver.addOnGlobalLayoutListener(this)
+    owner = root.findViewTreeLifecycleOwner()?.also { it.lifecycle.addObserver(this) }
+    report()
   }
 
   override fun onViewDetachedFromWindow(view: View) {
-    owner?.lifecycle?.removeObserver(this)
-    owner = null
-    ContractIntegration.setSurface(id, isActive = false)
+    letGo()
+    report()
   }
 
-  override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-    when (event) {
-      Lifecycle.Event.ON_START -> ContractIntegration.setSurface(id, isActive = true)
-      Lifecycle.Event.ON_STOP -> ContractIntegration.setSurface(id, isActive = false)
-      else -> Unit
-    }
+  /** Android calls it when a view of the window is shown or hidden, too. */
+  override fun onGlobalLayout() = report()
+
+  override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) = report()
+
+  private fun report() {
+    val isStarted = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
+    val isActive = isAttached && isStarted && root.isShown
+    if (isActive == reported) return
+    reported = isActive
+    ContractIntegration.setSurface(id, isActive)
   }
 
   companion object {
