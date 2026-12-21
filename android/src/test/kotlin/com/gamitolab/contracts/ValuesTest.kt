@@ -37,12 +37,12 @@ class ValuesTest {
     Contracts.provide(Loyalty, HostLoyalty(1.0))
     val js = FakeJsValue(3.0)
     ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(js.source(Loyalty, "points")), "S2", true)
-    h.activity.set("S2", isActive = false, activatedAt = 0)
+    h.activity.set("S2", isActive = false)
     points().addListener { seen += it }
     assertEquals(emptyList<Double>(), seen)
-    h.activity.set("S2", isActive = true, activatedAt = 4)
+    h.activity.set("S2", isActive = true)
     assertEquals(listOf(3.0), seen)
-    h.activity.set("S2", isActive = false, activatedAt = 4)
+    h.activity.set("S2", isActive = false)
     assertEquals(listOf(3.0, 1.0), seen)
   }
 
@@ -73,7 +73,7 @@ class ValuesTest {
 
     val js = FakeJsValue(5.0)
     ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(js.source(Loyalty, "points")), "S1", true)
-    val explicit = object : ContractSurface { override val contractSurfaceId = "S1" }.consume(Loyalty).points
+    val explicit = Contracts.consume(Loyalty, surface = "S1").points
     val third = explicit.addListener { seen += it }
     assertEquals(1, h.runtime.relayCount)
     third.remove()
@@ -176,9 +176,10 @@ class ValuesTest {
 
   @Test fun explicit_value_follows_its_own_id_only() {
     val js = FakeJsValue(7.0)
+    ContractIntegration.setSurface("S1", isActive = false)
     ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(js.source(Loyalty, "points")), "S1", true)
     Contracts.provide(Loyalty, HostLoyalty(1.0))
-    val explicit = object : ContractSurface { override val contractSurfaceId = "S1" }.consume(Loyalty).points
+    val explicit = Contracts.consume(Loyalty, surface = "S1").points
     assertEquals(7.0, explicit.current, 0.0)
     assertEquals(1.0, points().current, 0.0)
   }
@@ -187,7 +188,7 @@ class ValuesTest {
   @Test fun relay_retries_after_a_failed_first_read() {
     var failing = true
     val subscriptions = ArrayList<(Double) -> Unit>()
-    val source = ContractCore.jsValue(Loyalty, "points", read = {
+    val source = ContractCore.jsValue(null, Loyalty, "points", read = {
       if (failing) throw IllegalStateException("not ready") else 4.0
     }, subscribe = { onChange ->
       if (failing) throw IllegalStateException("cannot subscribe")
@@ -199,7 +200,7 @@ class ValuesTest {
     points().addListener { seen += it }
     assertEquals(emptyList<Double>(), seen)
     failing = false
-    h.activity.set("S9", isActive = true, activatedAt = 1) // any change of inputs
+    h.activity.set("S9", isActive = true) // any change of inputs
     assertEquals(listOf(4.0), seen)
     subscriptions.toList().forEach { it(5.0) }
     assertEquals(listOf(4.0, 5.0), seen)

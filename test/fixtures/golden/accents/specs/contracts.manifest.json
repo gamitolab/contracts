@@ -18,11 +18,11 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/contracts/HybridAccents.kt",
-      "sha256": "68ef512c0ee128433ce6e1e70b76d099069ca73041c58568ad50e5c3a3146fb1"
+      "sha256": "b09786e8675cf127f60a2c5680c5efb748612d025132baf0a6640088e54bca42"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
-      "sha256": "9bb8e32fcedd175ddd3975b09bc8e27d97ae38273939438bfda8d6cc4e21c127"
+      "sha256": "667e543113439a86e04d2418c1dc704362efeaec5fde6debc336c1f245d0aaf9"
     },
     {
       "path": "../kotlin/facade/com/gamitolab/contracts/Accents.kt",
@@ -34,7 +34,7 @@
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "09f7412721da92449a5b8a14bb447219582e071e147e8a0c16eb10fb3e384ae5"
+      "sha256": "dbc20984fed216c18acd54b01d5f7407f99b49d70c1be1f20e53f83da2098024"
     },
     {
       "path": "../swift/facade/Accents.swift",

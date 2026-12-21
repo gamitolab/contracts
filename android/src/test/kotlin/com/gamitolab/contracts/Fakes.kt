@@ -25,62 +25,35 @@ internal class FakeMainThread : MainThreadPort {
   }
 }
 
-internal class FakeSurfaceActivity : SurfaceActivityPort {
-  private val states = HashMap<String, SurfaceActivityState>()
-  private val listeners = ArrayList<(String) -> Unit>()
-
-  override fun activity(surfaceId: String): SurfaceActivityState? = states[surfaceId]
-
-  override fun addListener(listener: (surfaceId: String) -> Unit): PortSubscription {
-    listeners += listener
-    return PortSubscription { listeners -= listener }
-  }
-
-  /** Sets a surface's state and notifies, like the base after a lifecycle callback. */
-  fun set(surfaceId: String, isActive: Boolean, activatedAt: Long) {
-    states[surfaceId] = SurfaceActivityState(isActive, activatedAt)
-    listeners.toList().forEach { it(surfaceId) }
-  }
-
-  val listenerCount: Int get() = listeners.size
+/** Reports surfaces as an integration does. The order of the reports is the order of activation. */
+internal class FakeSurfaces {
+  fun set(surfaceId: String, isActive: Boolean) = ContractIntegration.setSurface(surfaceId, isActive)
 }
 
-internal class FakeLifecycle : RuntimeLifecyclePort {
-  override var generation: Long = 1
-  private val listeners = ArrayList<RuntimeLifecycleListener>()
+/** JavaScript runtimes on main, as Nitro UI has them. */
+internal class FakeLifecycle {
+  fun start() = ContractCore.connect({})
 
-  override fun addListener(listener: RuntimeLifecycleListener): PortSubscription {
-    listeners += listener
-    return PortSubscription { listeners -= listener }
-  }
+  fun end() = ContractIntegration.runtimeWillEnd()
 
-  /**
-   * A restart as the base does it: "will destroy" for the old generation, the new runtime is
-   * created (the generation increments), the bundle evaluates (module-level provides run here), then ready.
-   */
   fun restart() {
-    willDestroy()
-    created()
-    ready()
+    end()
+    start()
   }
-
-  fun willDestroy() = listeners.toList().forEach { it.onRuntimeWillDestroy(generation) }
-
-  fun created() {
-    generation += 1
-  }
-
-  fun ready() = listeners.toList().forEach { it.onRuntimeReady(generation) }
 }
 
-/** A bound runtime with fakes, fresh per test. */
+/** A fresh runtime with a JavaScript runtime connected on main. */
 internal class Harness {
   val main = FakeMainThread()
-  val activity = FakeSurfaceActivity()
+  val activity = FakeSurfaces()
   val lifecycle = FakeLifecycle()
-  val runtime: ContractRuntime = run {
-    ContractRuntime.unbindForTests() // a fresh list per test; `bind` itself keeps the lines it has
-    ContractRuntime.bind(RuntimePorts(main, activity, lifecycle))
+  val runtime: ContractRuntime
+
+  init {
+    MainThread.port = main
+    JSRuntime.disconnectForTests()
+    runtime = ContractRuntime.resetForTests()
+    lifecycle.start()
   }
 }
 
@@ -119,7 +92,7 @@ internal class FakeJsValue<T>(initial: T) {
   var subscriptions = 0
 
   fun source(contract: Contract<*, *, *>, member: String): JSValueSource<T> =
-    ContractCore.jsValue(contract, member, read = { reads += 1; value }, subscribe = { onChange ->
+    ContractCore.jsValue(null, contract, member, read = { reads += 1; value }, subscribe = { onChange ->
       subscriptions += 1
       listeners += onChange
       val remove: () -> Unit = { listeners -= onChange }

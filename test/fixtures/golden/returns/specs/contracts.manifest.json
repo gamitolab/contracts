@@ -18,11 +18,11 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
-      "sha256": "6ccb8331befdce1e0c135548e8d9574c3d338b2f66b7613c472862632ffe81ca"
+      "sha256": "aa770ef71b6f5c92ae79e5b51551d6e259f7c5958ce892d4184f3c36a48e955b"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/contracts/HybridReturns.kt",
-      "sha256": "73fd66f37423e1ee65051bec16f17ef72dee7e4ae1e3de4becc7e4c89c69b304"
+      "sha256": "27d18246e75771d2a02d922e5aa204dc25ad5d3a967d3107a71b442e2b1920e4"
     },
     {
       "path": "../kotlin/facade/com/gamitolab/contracts/Returns.kt",
@@ -30,7 +30,7 @@
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "2e9c200feb78faf8ec6b36ea6c0ff6ca259c3bbb5e13314fdee46ca02a44d67e"
+      "sha256": "8afc8d75b7850fef0425db463bdccdaa890be272cc02baa899b60146c2c3c1d9"
     },
     {
       "path": "../swift/core/HybridReturns.swift",

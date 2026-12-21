@@ -9,7 +9,7 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Orders` as JS sees it: every call goes through `OrdersConsumer`, so it reaches whoever provides `Orders` now. */
 class HybridOrders internal constructor(private val consumer: com.gamitolab.contracts.OrdersConsumer) : HybridOrdersSpec() {
   override fun showOrder(id: String): Boolean =
-    consumer.showOrder(id)
+    ContractCore.fromJS(com.gamitolab.contracts.Orders, "showOrder") { consumer.showOrder(id) }
 
   companion object : HybridOrdersSpec.Companion {
     /** `Contracts.consumeOrders`: checks the JS hash, then returns an object that follows the provider. */
@@ -20,9 +20,10 @@ class HybridOrders internal constructor(private val consumer: com.gamitolab.cont
 
     /** `Contracts.provideOrders`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: OrdersProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.OrdersFunctions(
         showOrder = { id ->
-          try { provider.showOrder.callSync(id) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Orders, "showOrder", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Orders, "showOrder") { provider.showOrder.callSync(id) }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(com.gamitolab.contracts.Orders, hash, functions, scope, enabled))

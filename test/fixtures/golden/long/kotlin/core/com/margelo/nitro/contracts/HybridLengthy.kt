@@ -9,10 +9,10 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Lengthy` as JS sees it: every call goes through `LengthyConsumer`, so it reaches whoever provides `Lengthy` now. */
 class HybridLengthy internal constructor(private val consumer: com.gamitolab.contracts.LengthyConsumer) : HybridLengthySpec() {
   override fun options(note: String?, amount: Variant_String_Double?, kind: Kind?): Kind? =
-    consumer.options(note, amount?.let { toFacadeAmountVariant(it) }, kind?.let { toFacadeKind(it) })?.let { toWireKind(it) }
+    ContractCore.fromJS(com.gamitolab.contracts.Lengthy, "options") { consumer.options(note, amount?.let { toFacadeAmountVariant(it) }, kind?.let { toFacadeKind(it) }) }?.let { toWireKind(it) }
 
   override fun everything(item: Item, items: Array<Item>, byName: Map<String, Item>): Item =
-    toWireItem(consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }, byName.mapValues { toFacadeItem(it.value) }))
+    toWireItem(ContractCore.fromJS(com.gamitolab.contracts.Lengthy, "everything") { consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }, byName.mapValues { toFacadeItem(it.value) }) })
 
   companion object : HybridLengthySpec.Companion {
     /** `Contracts.consumeLengthy`: checks the JS hash, then returns an object that follows the provider. */
@@ -23,12 +23,13 @@ class HybridLengthy internal constructor(private val consumer: com.gamitolab.con
 
     /** `Contracts.provideLengthy`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: LengthyProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.LengthyFunctions(
         options = { note, amount, kind ->
-          try { provider.options.callSync(LengthyOptionsArguments(note, amount?.let { toWireAmountVariant(it) }, kind?.let { toWireKind(it) }))?.let { toFacadeKind(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Lengthy, "options", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Lengthy, "options") { provider.options.callSync(LengthyOptionsArguments(note, amount?.let { toWireAmountVariant(it) }, kind?.let { toWireKind(it) }))?.let { toFacadeKind(it) } }
         },
         everything = { item, items, byName ->
-          try { toFacadeItem(provider.everything.callSync(LengthyEverythingArguments(toWireItem(item), items.map { toWireItem(it) }.toTypedArray(), byName.mapValues { toWireItem(it.value) }))) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Lengthy, "everything", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Lengthy, "everything") { toFacadeItem(provider.everything.callSync(LengthyEverythingArguments(toWireItem(item), items.map { toWireItem(it) }.toTypedArray(), byName.mapValues { toWireItem(it.value) }))) }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(com.gamitolab.contracts.Lengthy, hash, functions, scope, enabled))

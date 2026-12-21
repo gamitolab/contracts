@@ -13,29 +13,29 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Wide` as JS sees it: every call goes through `WideConsumer`, so it reaches whoever provides `Wide` now. */
 class HybridWide internal constructor(private val consumer: com.gamitolab.contracts.WideConsumer) : HybridWideSpec() {
   override fun everything(item: Item, items: Array<Item>): Item =
-    toWireItem(consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }))
+    toWireItem(ContractCore.fromJS(com.gamitolab.contracts.Wide, "everything") { consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }) })
 
   override fun byName(items: Map<String, Item>): Map<String, Item> =
-    consumer.byName(items.mapValues { toFacadeItem(it.value) }).mapValues { toWireItem(it.value) }
+    ContractCore.fromJS(com.gamitolab.contracts.Wide, "byName") { consumer.byName(items.mapValues { toFacadeItem(it.value) }) }.mapValues { toWireItem(it.value) }
 
   override fun options(note: String?, amount: Variant_String_Double?): Boolean =
-    consumer.options(note, amount?.let { toFacadeAmountVariant(it) })
+    ContractCore.fromJS(com.gamitolab.contracts.Wide, "options") { consumer.options(note, amount?.let { toFacadeAmountVariant(it) }) }
 
   override fun optionalKindParameter(kind: Kind?) {
-    consumer.optionalKindParameter(kind?.let { toFacadeKind(it) })
+    ContractCore.sendFromJS(com.gamitolab.contracts.Wide, "optionalKindParameter") { consumer.optionalKindParameter(kind?.let { toFacadeKind(it) }) }
   }
 
   override fun optionalResult(): Amount? =
-    consumer.optionalResult()?.let { toWireAmount(it) }
+    ContractCore.fromJS(com.gamitolab.contracts.Wide, "optionalResult") { consumer.optionalResult() }?.let { toWireAmount(it) }
 
   override fun optionalKind(): Kind? =
-    consumer.optionalKind()?.let { toWireKind(it) }
+    ContractCore.fromJS(com.gamitolab.contracts.Wide, "optionalKind") { consumer.optionalKind() }?.let { toWireKind(it) }
 
   override fun bytes(data: ArrayBuffer): ArrayBuffer =
-    ArrayBuffer.copy(java.nio.ByteBuffer.wrap(consumer.bytes(data.toByteArray())))
+    ArrayBuffer.copy(java.nio.ByteBuffer.wrap(ContractCore.fromJS(com.gamitolab.contracts.Wide, "bytes") { consumer.bytes(data.toByteArray()) }))
 
   override fun numbers(a: DoubleArray, b: LongArray, c: Array<ULong>): Map<String, Boolean> =
-    consumer.numbers(a.toList(), b.toList(), c.toList())
+    ContractCore.fromJS(com.gamitolab.contracts.Wide, "numbers") { consumer.numbers(a.toList(), b.toList(), c.toList()) }
 
   override fun later(level: Level): Promise<Variant_String_Double?> {
     val levelArg = toFacadeLevel(level)
@@ -51,38 +51,38 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
   }
 
   override fun fire(flag: Flag, amount: Amount?) {
-    consumer.fire(toFacadeFlag(flag), amount?.let { toFacadeAmount(it) })
+    ContractCore.sendFromJS(com.gamitolab.contracts.Wide, "fire") { consumer.fire(toFacadeFlag(flag), amount?.let { toFacadeAmount(it) }) }
   }
 
   override fun getCurrent(): Item =
-    toWireItem(consumer.current.current)
+    toWireItem(ContractCore.readFromJS(consumer.current))
 
   override fun addOnCurrentChangedListener(listener: Callback<(current: Item) -> Unit>): ValueSubscription {
-    val subscription = consumer.current.addJavaScriptListener { value -> listener.callAndForget(toWireItem(value)) }
+    val subscription = ContractCore.listenFromJS(consumer.current) { value -> listener.callAndForget(toWireItem(value)) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
   override fun getMaybe(): Amount? =
-    consumer.maybe.current?.let { toWireAmount(it) }
+    ContractCore.readFromJS(consumer.maybe)?.let { toWireAmount(it) }
 
   override fun addOnMaybeChangedListener(listener: Callback<(maybe: Variant_String_Double?) -> Unit>): ValueSubscription {
-    val subscription = consumer.maybe.addJavaScriptListener { value -> listener.callAndForget(value?.let { toWireAmountVariant(it) }) }
+    val subscription = ContractCore.listenFromJS(consumer.maybe) { value -> listener.callAndForget(value?.let { toWireAmountVariant(it) }) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
   override fun getCount(): Double =
-    consumer.count.current
+    ContractCore.readFromJS(consumer.count)
 
   override fun addOnCountChangedListener(listener: Callback<(count: Double) -> Unit>): ValueSubscription {
-    val subscription = consumer.count.addJavaScriptListener { value -> listener.callAndForget(value) }
+    val subscription = ContractCore.listenFromJS(consumer.count) { value -> listener.callAndForget(value) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
   override fun getAttachment(): Blob? =
-    consumer.attachment.current?.let { toWireBlob(it) }
+    ContractCore.readFromJS(consumer.attachment)?.let { toWireBlob(it) }
 
   override fun addOnAttachmentChangedListener(listener: Callback<(attachment: Blob?) -> Unit>): ValueSubscription {
-    val subscription = consumer.attachment.addJavaScriptListener { value -> listener.callAndForget(value?.let { toWireBlob(it) }) }
+    val subscription = ContractCore.listenFromJS(consumer.attachment) { value -> listener.callAndForget(value?.let { toWireBlob(it) }) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
@@ -95,30 +95,31 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
 
     /** `Contracts.provideWide`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: WideProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.WideFunctions(
         everything = { item, items ->
-          try { toFacadeItem(provider.everything.callSync(WideEverythingArguments(toWireItem(item), items.map { toWireItem(it) }.toTypedArray()))) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "everything", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "everything") { toFacadeItem(provider.everything.callSync(WideEverythingArguments(toWireItem(item), items.map { toWireItem(it) }.toTypedArray()))) }
         },
         byName = { items ->
-          try { provider.byName.callSync(items.mapValues { toWireItem(it.value) }).mapValues { toFacadeItem(it.value) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "byName", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "byName") { provider.byName.callSync(items.mapValues { toWireItem(it.value) }).mapValues { toFacadeItem(it.value) } }
         },
         options = { note, amount ->
-          try { provider.options.callSync(WideOptionsArguments(note, amount?.let { toWireAmountVariant(it) })) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "options", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "options") { provider.options.callSync(WideOptionsArguments(note, amount?.let { toWireAmountVariant(it) })) }
         },
         optionalKindParameter = { kind ->
-          try { provider.optionalKindParameter.callSync(kind?.let { toWireKind(it) }) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "optionalKindParameter", error) }
+          ContractCore.sendToJS(js, com.gamitolab.contracts.Wide, "optionalKindParameter") { provider.optionalKindParameter.callSync(kind?.let { toWireKind(it) }) }
         },
         optionalResult = {
-          try { provider.optionalResult.callSync()?.let { toFacadeAmountVariant(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "optionalResult", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "optionalResult") { provider.optionalResult.callSync()?.let { toFacadeAmountVariant(it) } }
         },
         optionalKind = {
-          try { provider.optionalKind.callSync()?.let { toFacadeKind(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "optionalKind", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "optionalKind") { provider.optionalKind.callSync()?.let { toFacadeKind(it) } }
         },
         bytes = { data ->
-          try { provider.bytes.callSync(ArrayBuffer.copy(java.nio.ByteBuffer.wrap(data))).toByteArray() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "bytes", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "bytes") { provider.bytes.callSync(ArrayBuffer.copy(java.nio.ByteBuffer.wrap(data))).toByteArray() }
         },
         numbers = { a, b, c ->
-          try { provider.numbers.callSync(WideNumbersArguments(a.toDoubleArray(), b.toLongArray(), c.toTypedArray())) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "numbers", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Wide, "numbers") { provider.numbers.callSync(WideNumbersArguments(a.toDoubleArray(), b.toLongArray(), c.toTypedArray())) }
         },
         later = { level ->
           try { provider.later.callAsync(toWireLevel(level)).await().await()?.let { toFacadeAmountVariant(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "later", error) }
@@ -130,14 +131,13 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
           try { provider.nothing.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "nothing", error) }
         },
         fire = { flag, amount ->
-          try { provider.fire.callSync(WideFireArguments(toWireFlag(flag), amount?.let { toWireAmount(it) })) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "fire", error) }
+          ContractCore.sendToJS(js, com.gamitolab.contracts.Wide, "fire") { provider.fire.callSync(WideFireArguments(toWireFlag(flag), amount?.let { toWireAmount(it) })) }
         },
         current = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Wide,
           "current",
-          read = {
-            try { toFacadeItem(provider.getCurrent.callSync()) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "current", error) }
-          },
+          read = { toFacadeItem(provider.getCurrent.callSync()) },
           subscribe = { onChange ->
             val listener: Callback<(current: Item) -> Unit> = Callback.native { value: Item -> onChange(toFacadeItem(value)) }
             val subscription = provider.addOnCurrentChangedListener.callSync(listener)
@@ -146,11 +146,10 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
           },
         ),
         maybe = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Wide,
           "maybe",
-          read = {
-            try { provider.getMaybe.callSync().value?.let { toFacadeAmount(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "maybe", error) }
-          },
+          read = { provider.getMaybe.callSync().value?.let { toFacadeAmount(it) } },
           subscribe = { onChange ->
             val listener: Callback<(maybe: WideMaybeValue) -> Unit> = Callback.native { value: WideMaybeValue -> onChange(value.value?.let { toFacadeAmount(it) }) }
             val subscription = provider.addOnMaybeChangedListener.callSync(listener)
@@ -159,11 +158,10 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
           },
         ),
         count = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Wide,
           "count",
-          read = {
-            try { provider.getCount.callSync() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "count", error) }
-          },
+          read = { provider.getCount.callSync() },
           subscribe = { onChange ->
             val listener: Callback<(count: Double) -> Unit> = Callback.native { value: Double -> onChange(value) }
             val subscription = provider.addOnCountChangedListener.callSync(listener)
@@ -172,11 +170,10 @@ class HybridWide internal constructor(private val consumer: com.gamitolab.contra
           },
         ),
         attachment = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Wide,
           "attachment",
-          read = {
-            try { provider.getAttachment.callSync()?.let { toFacadeBlob(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Wide, "attachment", error) }
-          },
+          read = { provider.getAttachment.callSync()?.let { toFacadeBlob(it) } },
           subscribe = { onChange ->
             val listener: Callback<(attachment: Blob?) -> Unit> = Callback.native { value: Blob? -> onChange(value?.let { toFacadeBlob(it) }) }
             val subscription = provider.addOnAttachmentChangedListener.callSync(listener)

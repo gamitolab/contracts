@@ -1,48 +1,177 @@
 package com.gamitolab.contracts
 
-/** What the generated core adapters call (`FIXED_RUNTIME` in `src/generator/emit/names.ts`). JavaScript calls these on the main thread. */
+/** What the generated Nitro adapters call. JavaScript reaches these from its own thread, which may be main. */
 internal object ContractCore {
-  /** JavaScript consumes [contract] with the bundle's hash. A mismatch throws `ContractMismatch` with both hashes. */
-  fun checkConsume(contract: Contract<*, *, *>, bundleHash: String) {
-    ContractRuntime.require(contract.name, null)
-    if (bundleHash != contract.hash) {
-      throw ContractException(contract.name, null, ContractFailureReason.ContractMismatch(bundleHash, contract.hash))
-    }
+  // JavaScript's thread.
+
+  /**
+   * JavaScript says hello, before its first consume or provide. [wake] makes it call [drain] later, on its own thread;
+   * JavaScript that runs on main is never woken. [surfaceChanged] tells it which surfaces are active.
+   */
+  fun connect(wake: () -> Unit, surfaceChanged: ((String, Boolean) -> Unit)? = null) {
+    JSRuntime.connect(wake, surfaceChanged)
+  }
+
+  /** JavaScript runs what main asked of it. */
+  fun drain() {
+    JSRuntime.current?.takeIf { it.isCurrent }?.drain()
+  }
+
+  /** The thread the caller's JavaScript runs on, for the calls a provider will get. Null on main. */
+  fun scriptThread(): JSRuntime? = if (MainThread.isCurrent()) null else JSRuntime.current?.takeIf { it.isCurrent }
+
+  private fun requireScript(contract: String, member: String?): JSRuntime =
+    scriptThread() ?: throw ContractException(contract, member, ContractFailureReason.WrongThread)
+
+  private inline fun <R> interruptible(contract: String, member: String?, body: () -> R): R = try {
+    body()
+  } catch (interruption: JSRuntime.Interruption) {
+    throw ContractException(contract, member, interruption.reason)
+  }
+
+  /** Where the failure of a call that nobody waits for goes: the system error stream, which Android logs. */
+  @Volatile var report: (ContractException) -> Unit = { System.err.println("[${it.contract}] a call without an answer failed: ${it.message}") }
+
+  // JavaScript to native.
+
+  /** A JavaScript call that waits for its answer: [body] runs on main. On main already, directly. */
+  fun <R> fromJS(contract: Contract<*, *, *>, member: String?, body: () -> R): R {
+    if (MainThread.isCurrent()) return body()
+    return interruptible(contract.name, member) { requireScript(contract.name, member).onMain(body) }
   }
 
   /**
-   * JavaScript provides [contract]: adds a React line for [scope] (null: module level) in the current runtime
-   * generation. A hash mismatch stores a refused line, so later consumers fail with `ContractMismatch`, and throws.
+   * A JavaScript call without an answer. On main it runs at once and its failure throws; from JavaScript's own thread
+   * it is posted to main in order, and a failure is reported, since nobody waits for it.
    */
-  fun <F> provideFromJS(contract: Contract<*, *, F>, bundleHash: String, functions: F, scope: String?, enabled: Boolean): Provision {
-    val runtime = ContractRuntime.require(contract.name, null)
-    runtime.checkMain(contract.name, null)
-    if (bundleHash != contract.hash) {
-      val refusal = ContractFailureReason.ContractMismatch(bundleHash, contract.hash)
-      runtime.addRefused(contract.name, functions, scope, refusal)
-      throw ContractException(contract.name, null, refusal)
-    }
-    val line = runtime.addReact(contract.name, functions, scope, enabled)
-    return Provision(runtime, contract.name, line.id)
+  fun sendFromJS(contract: Contract<*, *, *>, member: String, body: () -> Unit) {
+    if (MainThread.isCurrent()) return body()
+    requireScript(contract.name, member).postToMain { reporting(contract, member, body) }
   }
 
+  /** A value read by JavaScript: directly on main, from the runtime's mirror on JavaScript's own thread. */
+  fun <T> readFromJS(value: ConsumedValue<T>): T = if (MainThread.isCurrent()) value.current else mirror(value).read()
+
+  /**
+   * A value listener of JavaScript, dropped when the runtime goes away. From JavaScript's own thread it hears every
+   * change after this returns; JavaScript reads the value after it registers, so no change is lost in between.
+   */
+  fun <T> listenFromJS(value: ConsumedValue<T>, listener: (T) -> Unit): JSListener {
+    if (MainThread.isCurrent()) return JSListener(value.addJavaScriptListener(listener)::remove)
+    val mirror = mirror(value)
+    val token = mirror.add(listener)
+    return JSListener { mirror.remove(token) }
+  }
+
+  private fun <T> mirror(value: ConsumedValue<T>): ValueMirror<T> {
+    val (contract, member) = value.key
+    return interruptible(contract, member) { requireScript(contract, member).mirror(value) }
+  }
+
+  // Native to JavaScript.
+
+  /** A call into a JavaScript function that waits for its answer. [body] runs on JavaScript's thread: this one, or [js]. */
+  fun <R> callJS(js: JSRuntime?, contract: Contract<*, *, *>, member: String, body: () -> R): R = try {
+    if (js == null || js.isCurrent) body() else interruptible(contract.name, member) { js.onScript(body) }
+  } catch (error: Throwable) {
+    throw providerFailed(contract, member, error)
+  }
+
+  /**
+   * A call into a JavaScript function without an answer: at once when JavaScript runs on this thread, otherwise posted
+   * to its thread in order.
+   */
+  fun sendToJS(js: JSRuntime?, contract: Contract<*, *, *>, member: String, body: () -> Unit) {
+    if (js == null || js.isCurrent) return callJS(null, contract, member, body)
+    js.postToScript { reporting(contract, member, body) }
+  }
+
+  private fun reporting(contract: Contract<*, *, *>, member: String, body: () -> Unit) {
+    try {
+      body()
+    } catch (error: Throwable) {
+      report(providerFailed(contract, member, error))
+    }
+  }
+
+  // Consume and provide.
+
+  /** JavaScript consumes [contract] with the bundle's hash. A mismatch throws `ContractMismatch` with both hashes. */
+  fun checkConsume(contract: Contract<*, *, *>, bundleHash: String) {
+    if (bundleHash != contract.hash) throw mismatch(contract, bundleHash)
+  }
+
+  private fun mismatch(contract: Contract<*, *, *>, bundleHash: String) =
+    ContractException(contract.name, null, ContractFailureReason.ContractMismatch(bundleHash, contract.hash))
+
+  /**
+   * JavaScript provides [contract]: adds a React line for [scope] (null: module level) in the runtime that provides it.
+   * A hash mismatch stores a refused line, so later consumers fail with `ContractMismatch`, and throws. From
+   * JavaScript's own thread the line is added on a later main turn, before anything JavaScript asks of main afterwards.
+   */
+  fun <F> provideFromJS(contract: Contract<*, *, F>, bundleHash: String, functions: F, scope: String?, enabled: Boolean): Provision {
+    val refusal = if (bundleHash == contract.hash) null else ContractFailureReason.ContractMismatch(bundleHash, contract.hash)
+    val js = if (MainThread.isCurrent()) null else requireScript(contract.name, null)
+    val provision = Provision(contract.name)
+    val add = {
+      val runtime = ContractRuntime.shared
+      val generation = js?.generation ?: runtime.generation
+      val line = if (refusal != null) runtime.addRefused(contract.name, functions, scope, refusal, generation) else runtime.addReact(contract.name, functions, scope, enabled, generation)
+      provision.attach(runtime, line.id)
+    }
+    if (js == null) add() else js.postToMain(add)
+    if (refusal != null) throw mismatch(contract, bundleHash)
+    return provision
+  }
+
+  /** JavaScript turns its provider on or off, from its thread. */
+  fun setEnabled(provision: Provision, enabled: Boolean) = onRegistration(provision, "setEnabled") { provision.setEnabled(enabled) }
+
+  /** JavaScript withdraws its provider, from its thread. */
+  fun withdraw(provision: Provision) = onRegistration(provision, "withdraw") { provision.withdraw() }
+
+  /** In order with the call that provided it. A handle of a runtime that went away has no line left: nothing happens. */
+  private fun onRegistration(provision: Provision, member: String, body: () -> Unit) {
+    if (MainThread.isCurrent()) body() else requireScript(provision.contract, member).postToMain(body)
+  }
+
+  /**
+   * A value member provided from JavaScript: [read] is the getter, [subscribe] registers the one listener and returns
+   * its remover; both run on JavaScript's thread. With a thread of its own ([js]), JavaScript starts the value here,
+   * while it provides, so the host reads a cached value and never waits for it.
+   */
+  fun <T> jsValue(js: JSRuntime?, contract: Contract<*, *, *>, member: String, read: () -> T, subscribe: ((T) -> Unit) -> () -> Unit): JSValueSource<T> {
+    val source = JSValueSource(
+      js,
+      contract.name,
+      member,
+      read = { callJS(js, contract, member, read) },
+      subscribe = { onChange -> callJS(js, contract, member) { subscribe(onChange) } },
+    )
+    // A provider whose first value cannot be read yet starts at the host's first read, as on main.
+    if (js != null) runCatching { source.current() }
+    return source
+  }
+
+  // Failures.
+
   /** The typed failure for an error a JavaScript provider raised (the payload when the marker is present). */
-  fun providerFailed(contract: Contract<*, *, *>, member: String, error: Throwable): Throwable {
+  fun providerFailed(contract: Contract<*, *, *>, member: String, error: Throwable): ContractException {
     if (error is ContractException) return error
     return Wire.fromJavaScript(contract.name, member, error.message ?: error.toString())
   }
 
   /**
-   * The typed failure for an error a host provider raised: `ProviderFailed` with its own message, never read
-   * for the marker, which only errors that crossed from JavaScript carry. A `ContractException` (for example from a
-   * call the provider made to another contract) passes through unchanged.
+   * The typed failure for an error a host provider raised: `ProviderFailed` with its own message, never read for the
+   * marker, which only errors that crossed from JavaScript carry. A `ContractException` passes through unchanged.
    */
   fun hostProviderFailed(contract: Contract<*, *, *>, member: String, error: Throwable): Throwable {
     if (error is ContractException) return error
     return ContractException(contract.name, member, ContractFailureReason.ProviderFailed(error.message ?: error.toString()))
   }
+}
 
-  /** Wraps a JavaScript value member's getter and listener registration. */
-  fun <T> jsValue(contract: Contract<*, *, *>, member: String, read: () -> T, subscribe: ((T) -> Unit) -> () -> Unit): JSValueSource<T> =
-    JSValueSource(contract.name, member, read, subscribe)
+/** A value listener JavaScript registered, removed from JavaScript's thread. */
+internal class JSListener(private val onRemove: () -> Unit) {
+  fun remove() = onRemove()
 }

@@ -28,7 +28,7 @@ import { NITROGEN, NITRO_CORE } from '../support/upstream'
 import { PKG, SETS, type SetName } from './helpers'
 
 const TSC = join(PKG, 'node_modules', '.bin', 'tsc')
-const DIST_TYPES = join(PKG, 'dist', 'main.d.ts')
+const DIST_TYPES = join(PKG, 'dist', 'index.d.ts')
 const scratches: string[] = []
 
 afterAll(() => {
@@ -49,7 +49,7 @@ interface Run {
 }
 
 function prepare(set: string, sources: readonly string[]): Run {
-  const scratch = mkdtempSync(join(tmpdir(), `@gamitolab/contracts-${set}-`))
+  const scratch = mkdtempSync(join(tmpdir(), `contracts-${set}-`))
   scratches.push(scratch)
   const contractsDir = join(scratch, 'contracts')
   mkdirSync(contractsDir)
@@ -211,7 +211,7 @@ provide(Loyalty, { points: 5, redeem: async () => {} })
 provide(Loyalty, { points: 5 })
 consume(Shop).session.addListener((s) => { const id: string = s.userId; void id }).remove()
 const failure = new ContractError({ reason: 'no-provider', contract: 'Shop' })
-const reason: 'no-provider' | 'not-provided-here' | 'contract-mismatch' | 'runtime-gone' | 'wrong-thread' | 'provider-failed' | 'unknown-contract' = failure.reason
+const reason: 'no-provider' | 'not-provided-here' | 'contract-mismatch' | 'runtime-gone' | 'wrong-thread' | 'timed-out' | 'provider-failed' | 'unknown-contract' = failure.reason
 void reason
 provision.withdraw()
 `

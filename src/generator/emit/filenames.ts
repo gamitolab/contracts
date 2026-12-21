@@ -383,10 +383,12 @@ export function predictFileNames(contracts: readonly ContractModel[], types: Typ
   }
   // The module-wide classes and the value subscription.
   for (const name of [SPEC.registryClass, SPEC.registrationClass]) root.add(hybridFile(name))
-  // `ValueSubscription` and its `remove` callback reach nitrogen only through a value listener (observed).
+  // The two functions JavaScript hands to `connect`.
+  typeFiles({ k: 'cb', ret: VOID, params: [] }, root)
+  typeFiles({ k: 'cb', ret: VOID, params: [{ name: 'id', t: { k: 'prim', p: 'string' } }, { name: 'isActive', t: { k: 'prim', p: 'boolean' } }] }, root)
+  // `ValueSubscription` reaches nitrogen only through a value listener (observed).
   if (contracts.some((c) => c.members.some((m) => m.kind === 'value'))) {
     root.add(typeFile(SPEC.valueSubscription))
-    typeFiles({ k: 'cb', ret: VOID, params: [] }, root)
   }
   typeFiles({ k: 'opt', t: { k: 'prim', p: 'string' } }, root)
   return [...root.files.values()]

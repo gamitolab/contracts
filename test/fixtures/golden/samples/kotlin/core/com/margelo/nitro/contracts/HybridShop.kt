@@ -12,7 +12,7 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Shop` as JS sees it: every call goes through `ShopConsumer`, so it reaches whoever provides `Shop` now. */
 class HybridShop internal constructor(private val consumer: com.gamitolab.contracts.ShopConsumer) : HybridShopSpec() {
   override fun translate(key: String): String =
-    consumer.translate(key)
+    ContractCore.fromJS(com.gamitolab.contracts.Shop, "translate") { consumer.translate(key) }
 
   override fun getAccessToken(): Promise<String> {
     return Promise.async { consumer.getAccessToken() }
@@ -24,14 +24,14 @@ class HybridShop internal constructor(private val consumer: com.gamitolab.contra
   }
 
   override fun trackEvent(event: AnalyticsEvent) {
-    consumer.trackEvent(toFacadeAnalyticsEvent(event))
+    ContractCore.sendFromJS(com.gamitolab.contracts.Shop, "trackEvent") { consumer.trackEvent(toFacadeAnalyticsEvent(event)) }
   }
 
   override fun getSession(): Session =
-    toWireSession(consumer.session.current)
+    toWireSession(ContractCore.readFromJS(consumer.session))
 
   override fun addOnSessionChangedListener(listener: Callback<(session: Session) -> Unit>): ValueSubscription {
-    val subscription = consumer.session.addJavaScriptListener { value -> listener.callAndForget(toWireSession(value)) }
+    val subscription = ContractCore.listenFromJS(consumer.session) { value -> listener.callAndForget(toWireSession(value)) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
@@ -44,9 +44,10 @@ class HybridShop internal constructor(private val consumer: com.gamitolab.contra
 
     /** `Contracts.provideShop`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: ShopProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.ShopFunctions(
         translate = { key ->
-          try { provider.translate.callSync(key) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "translate", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Shop, "translate") { provider.translate.callSync(key) }
         },
         getAccessToken = {
           try { provider.getAccessToken.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "getAccessToken", error) }
@@ -55,14 +56,13 @@ class HybridShop internal constructor(private val consumer: com.gamitolab.contra
           try { toFacadeOutcome(provider.openCheckout.callAsync(toWireOrder(order)).await().await()) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "openCheckout", error) }
         },
         trackEvent = { event ->
-          try { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "trackEvent", error) }
+          ContractCore.sendToJS(js, com.gamitolab.contracts.Shop, "trackEvent") { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }
         },
         session = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Shop,
           "session",
-          read = {
-            try { toFacadeSession(provider.getSession.callSync()) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "session", error) }
-          },
+          read = { toFacadeSession(provider.getSession.callSync()) },
           subscribe = { onChange ->
             val listener: Callback<(session: Session) -> Unit> = Callback.native { value: Session -> onChange(toFacadeSession(value)) }
             val subscription = provider.addOnSessionChangedListener.callSync(listener)

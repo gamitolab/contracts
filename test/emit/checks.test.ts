@@ -81,7 +81,7 @@ describe('a JS consumer value listener is registered as a JS listener', () => {
 
   test('Kotlin: addOn<X>ChangedListener calls addJavaScriptListener, never the public addListener', () => {
     const adapter = core('kotlin-core', '/HybridShop.kt')
-    expect(adapter).toContain('consumer.session.addJavaScriptListener { value ->')
+    expect(adapter).toContain('ContractCore.listenFromJS(consumer.session) { value ->')
     expect(adapter).not.toContain('.addListener {')
   })
 })
@@ -135,9 +135,9 @@ describe('a host void call to a React provider is sent through ContractCore', ()
     expect(body).not.toContain('callAndForget')
   })
 
-  test('Kotlin: the stored trackEvent calls JavaScript with callSync and wraps a failure as provider-failed', () => {
+  test('Kotlin: sendToJS decides whether JavaScript runs here or on its own thread', () => {
     const body = member(adapter('kotlin-core', '/HybridShop.kt'), 'trackEvent = { event ->')
-    expect(body).toContain('try { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Shop, "trackEvent", error) }')
+    expect(body).toContain('ContractCore.sendToJS(js, com.gamitolab.contracts.Shop, "trackEvent") { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }')
     expect(body).not.toContain('callAndForget')
   })
 

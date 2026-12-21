@@ -9,7 +9,7 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Extra` as JS sees it: every call goes through `ExtraConsumer`, so it reaches whoever provides `Extra` now. */
 class HybridExtra internal constructor(private val consumer: com.gamitolab.contracts.ExtraConsumer) : HybridExtraSpec() {
   override fun price(): Money =
-    toWireMoney(consumer.price())
+    toWireMoney(ContractCore.fromJS(com.gamitolab.contracts.Extra, "price") { consumer.price() })
 
   companion object : HybridExtraSpec.Companion {
     /** `Contracts.consumeExtra`: checks the JS hash, then returns an object that follows the provider. */
@@ -20,9 +20,10 @@ class HybridExtra internal constructor(private val consumer: com.gamitolab.contr
 
     /** `Contracts.provideExtra`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: ExtraProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.ExtraFunctions(
         price = {
-          try { toFacadeMoney(provider.price.callSync()) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Extra, "price", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Extra, "price") { toFacadeMoney(provider.price.callSync()) }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(com.gamitolab.contracts.Extra, hash, functions, scope, enabled))

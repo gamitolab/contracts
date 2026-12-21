@@ -15,7 +15,7 @@
  *   ValueSubscription    Values.kt     remove()
  *   ContractException    Errors.kt     contract, member, reason
  *   ContractFailureReason Errors.kt    NoProvider, NotProvidedHere(id), ContractMismatch(bundleHash, binaryHash),
- *                                      RuntimeGone, WrongThread, ProviderFailed(message)
+ *                                      RuntimeGone, WrongThread, TimedOut, ProviderFailed(message)
  *
  * Library-internal names the emitted code calls (`FIXED_RUNTIME` in `src/generator/emit/names.ts`): ContractCall, ContractCore,
  * JSValueSource. They are `internal`: the generated facade and adapters compile into the same module.
@@ -33,6 +33,7 @@ internal object ReasonNames {
   const val CONTRACT_MISMATCH = "contract-mismatch"
   const val RUNTIME_GONE = "runtime-gone"
   const val WRONG_THREAD = "wrong-thread"
+  const val TIMED_OUT = "timed-out"
   const val PROVIDER_FAILED = "provider-failed"
 }
 

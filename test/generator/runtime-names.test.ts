@@ -12,8 +12,6 @@ import { read } from './helpers'
 const PKG = join(import.meta.dir, '..', '..')
 const FIXED_SOURCES = [
   join(PKG, 'ios', 'Sources', 'NitroContracts'),
-  join(PKG, 'ios', 'Core'),
-  join(PKG, 'ios', 'Base'),
   join(PKG, 'android', 'src', 'main', 'kotlin'),
   join(PKG, 'android', 'nitro', 'kotlin'),
 ]
@@ -35,7 +33,7 @@ function declaredTypeNames(): string[] {
 
 describe('names the fixed native runtime declares are reserved', () => {
   test('the scan finds the runtime (sanity)', () => {
-    expect(declaredTypeNames()).toEqual(expect.arrayContaining(['ContractSurface', 'ContractRuntime', 'Wire', 'Relay', 'Line', 'RuntimePorts']))
+    expect(declaredTypeNames()).toEqual(expect.arrayContaining(['ContractIntegration', 'ContractRuntime', 'JSRuntime', 'Wire', 'Relay', 'Line', 'MainThreadPort']))
   })
 
   test('every top-level type of the fixed Swift and Kotlin runtime is a reserved name', () => {
@@ -43,7 +41,7 @@ describe('names the fixed native runtime declares are reserved', () => {
     expect(missing).toEqual([])
   })
 
-  for (const name of ['ContractSurface', 'ContractRuntime', 'Wire', 'Relay']) {
+  for (const name of ['ContractIntegration', 'ContractRuntime', 'Wire', 'Relay']) {
     test(`a contract named ${name} is refused`, () => {
       const { diagnostics } = read(`export interface ${name} extends Contract { a(): void }\n`)
       expect(diagnostics.map((d) => d.code)).toContain('GENERATED_NAME_CONFLICT')

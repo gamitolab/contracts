@@ -12,24 +12,24 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Returns` as JS sees it: every call goes through `ReturnsConsumer`, so it reaches whoever provides `Returns` now. */
 class HybridReturns internal constructor(private val consumer: com.gamitolab.contracts.ReturnsConsumer) : HybridReturnsSpec() {
   override fun deep(): Map<String, Array<Item>>? =
-    consumer.deep()?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }
+    ContractCore.fromJS(com.gamitolab.contracts.Returns, "deep") { consumer.deep() }?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }
 
   override fun later(): Promise<Map<String, Array<Item>>?> {
     return Promise.async { consumer.later()?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } } }
   }
 
   override fun lonely(byKind: Map<String, Array<Kind>>?) {
-    consumer.lonely(byKind?.let { it.mapValues { it.value.map { toFacadeKind(it) } } })
+    ContractCore.sendFromJS(com.gamitolab.contracts.Returns, "lonely") { consumer.lonely(byKind?.let { it.mapValues { it.value.map { toFacadeKind(it) } } }) }
   }
 
   override fun pick(note: String): Amount? =
-    consumer.pick(note)?.let { toWireAmount(it) }
+    ContractCore.fromJS(com.gamitolab.contracts.Returns, "pick") { consumer.pick(note) }?.let { toWireAmount(it) }
 
   override fun getShelf(): Map<String, Array<Item>>? =
-    consumer.shelf.current?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }
+    ContractCore.readFromJS(consumer.shelf)?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }
 
   override fun addOnShelfChangedListener(listener: Callback<(shelf: Map<String, Array<Item>>?) -> Unit>): ValueSubscription {
-    val subscription = consumer.shelf.addJavaScriptListener { value -> listener.callAndForget(value?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }) }
+    val subscription = ContractCore.listenFromJS(consumer.shelf) { value -> listener.callAndForget(value?.let { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
@@ -38,7 +38,7 @@ class HybridReturns internal constructor(private val consumer: com.gamitolab.con
   }
 
   override fun grid(rows: Array<Array<Item>>, kinds: Array<Array<Kind>>): Array<Array<Item>> =
-    consumer.grid(rows.map { it.map { toFacadeItem(it) } }, kinds.map { it.map { toFacadeKind(it) } }).map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray()
+    ContractCore.fromJS(com.gamitolab.contracts.Returns, "grid") { consumer.grid(rows.map { it.map { toFacadeItem(it) } }, kinds.map { it.map { toFacadeKind(it) } }) }.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray()
 
   override fun sparse(): Promise<Array<Array<Item>>?> {
     return Promise.async { consumer.sparse()?.let { it.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray() } }
@@ -53,25 +53,25 @@ class HybridReturns internal constructor(private val consumer: com.gamitolab.con
 
     /** `Contracts.provideReturns`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: ReturnsProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.ReturnsFunctions(
         deep = {
-          try { provider.deep.callSync()?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "deep", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Returns, "deep") { provider.deep.callSync()?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } }
         },
         later = {
           try { provider.later.callAsync().await().await().value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "later", error) }
         },
         lonely = { byKind ->
-          try { provider.lonely.callSync(byKind?.let { it.mapValues { it.value.map { toWireKind(it) }.toTypedArray() } }) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "lonely", error) }
+          ContractCore.sendToJS(js, com.gamitolab.contracts.Returns, "lonely") { provider.lonely.callSync(byKind?.let { it.mapValues { it.value.map { toWireKind(it) }.toTypedArray() } }) }
         },
         pick = { note ->
-          try { provider.pick.callSync(note)?.let { toFacadeAmountVariant(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "pick", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Returns, "pick") { provider.pick.callSync(note)?.let { toFacadeAmountVariant(it) } }
         },
         shelf = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Returns,
           "shelf",
-          read = {
-            try { provider.getShelf.callSync().value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "shelf", error) }
-          },
+          read = { provider.getShelf.callSync().value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } },
           subscribe = { onChange ->
             val listener: Callback<(shelf: ReturnsShelfValue) -> Unit> = Callback.native { value: ReturnsShelfValue -> onChange(value.value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } }) }
             val subscription = provider.addOnShelfChangedListener.callSync(listener)
@@ -83,7 +83,7 @@ class HybridReturns internal constructor(private val consumer: com.gamitolab.con
           try { provider.nested.callAsync().await().await().value.mapValues { it.value.map { it.mapValues { it.value.map { toFacadeItem(it) } } } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "nested", error) }
         },
         grid = { rows, kinds ->
-          try { provider.grid.callSync(ReturnsGridArguments(rows.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray(), kinds.map { it.map { toWireKind(it) }.toTypedArray() }.toTypedArray())).map { it.map { toFacadeItem(it) } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "grid", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Returns, "grid") { provider.grid.callSync(ReturnsGridArguments(rows.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray(), kinds.map { it.map { toWireKind(it) }.toTypedArray() }.toTypedArray())).map { it.map { toFacadeItem(it) } } }
         },
         sparse = {
           try { provider.sparse.callAsync().await().await()?.let { it.map { it.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Returns, "sparse", error) }

@@ -9,7 +9,7 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `BackHandler` as JS sees it: every call goes through `BackHandlerConsumer`, so it reaches whoever provides `BackHandler` now. */
 class HybridBackHandler internal constructor(private val consumer: com.gamitolab.contracts.BackHandlerConsumer) : HybridBackHandlerSpec() {
   override fun handleBack(): Boolean =
-    consumer.handleBack()
+    ContractCore.fromJS(com.gamitolab.contracts.BackHandler, "handleBack") { consumer.handleBack() }
 
   companion object : HybridBackHandlerSpec.Companion {
     /** `Contracts.consumeBackHandler`: checks the JS hash, then returns an object that follows the provider. */
@@ -20,9 +20,10 @@ class HybridBackHandler internal constructor(private val consumer: com.gamitolab
 
     /** `Contracts.provideBackHandler`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: BackHandlerProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.BackHandlerFunctions(
         handleBack = {
-          try { provider.handleBack.callSync() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.BackHandler, "handleBack", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.BackHandler, "handleBack") { provider.handleBack.callSync() }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(com.gamitolab.contracts.BackHandler, hash, functions, scope, enabled))

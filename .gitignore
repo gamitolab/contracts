@@ -17,13 +17,3 @@ local.properties
 /.codegraph/
 /.atl/
 
-# An app's contract code, written into its copy of this package by `contracts generate` and by nitrogen.
-# The package ships only the placeholder and the README of `generated/`.
-/generated/*
-!/generated/README.md
-!/generated/specs/
-/generated/specs/*
-!/generated/specs/Contracts.nitro.ts
-/nitrogen/generated/
-# The repository's NOTICE, copied in by scripts/build.ts for the tarball.
-/NOTICE

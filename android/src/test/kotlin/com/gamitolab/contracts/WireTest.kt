@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** The marked-JSON convention in both directions. */
 class WireTest {
-  private val marked = Regex("nitro\\-ui\\-contract\\-failure(\\{[^{}]*\\})")
+  private val marked = Regex("contracts-failure(\\{[^{}]*\\})")
 
   /** Exactly what the JS runtime's `providerFailure` produces (src/runtime/errors.ts): braces escaped as {. */
   private val fromB3 =

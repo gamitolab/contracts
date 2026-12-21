@@ -11,7 +11,7 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Accents` as JS sees it: every call goes through `AccentsConsumer`, so it reaches whoever provides `Accents` now. */
 class HybridAccents internal constructor(private val consumer: com.gamitolab.contracts.AccentsConsumer) : HybridAccentsSpec() {
   override fun pick(mode: Mode): Mode =
-    toWireMode(consumer.pick(toFacadeMode(mode)))
+    toWireMode(ContractCore.fromJS(com.gamitolab.contracts.Accents, "pick") { consumer.pick(toFacadeMode(mode)) })
 
   override fun later(mode: Mode): Promise<Mode> {
     val modeArg = toFacadeMode(mode)
@@ -27,9 +27,10 @@ class HybridAccents internal constructor(private val consumer: com.gamitolab.con
 
     /** `Contracts.provideAccents`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: AccentsProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.AccentsFunctions(
         pick = { mode ->
-          try { toFacadeMode(provider.pick.callSync(toWireMode(mode))) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Accents, "pick", error) }
+          ContractCore.callJS(js, com.gamitolab.contracts.Accents, "pick") { toFacadeMode(provider.pick.callSync(toWireMode(mode))) }
         },
         later = { mode ->
           try { toFacadeMode(provider.later.callAsync(toWireMode(mode)).await().await()) } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Accents, "later", error) }

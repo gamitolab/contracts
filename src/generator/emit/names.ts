@@ -256,7 +256,7 @@ export const NATIVE_RUNTIME_NAMES: readonly string[] = [
   // Swift
   'Cancel', 'StartedSource', 'UncheckedBox', 'PendingRegistration',
   // Kotlin
-  'MainThreadPort', 'Line', 'LineProvider', 'ValueAccess', 'FlatJson', 'ReasonNames', 'WireNames',
+  'MainThread', 'MainThreadPort', 'Line', 'LineProvider', 'ValueAccess', 'FlatJson', 'ReasonNames', 'WireNames',
   // Kotlin, Android library only (android/nitro/kotlin)
   'AndroidMainThread',
 ]

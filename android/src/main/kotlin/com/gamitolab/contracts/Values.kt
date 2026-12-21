@@ -13,11 +13,10 @@ class ProvidedValue<T>(initial: T) {
   private var nextToken = 0L
 
   /**
-   * Changes the value and notifies every listener once. Main thread only (`WrongThread` otherwise), before the
-   * runtime is bound as well: it asks the main-thread check and binds nothing.
+   * Changes the value and notifies every listener once. Main thread only (`WrongThread` otherwise).
    */
   fun set(value: T) {
-    if (ContractRuntime.mainThreadNow() == false) {
+    if (!MainThread.isCurrent()) {
       throw ContractException("", null, ContractFailureReason.WrongThread, "ProvidedValue.set was called off the main thread.")
     }
     val changed = !valuesEqual(this.value, value)
@@ -39,19 +38,14 @@ class ProvidedValue<T>(initial: T) {
  * A value read from whoever provides it now. It follows the provider: after a provider change, [current] reads the
  * new one and listeners are notified once with its value.
  */
-class ConsumedValue<T> internal constructor(private val key: RelayKey, private val access: ValueAccess<T>) {
+class ConsumedValue<T> internal constructor(internal val key: RelayKey, private val access: ValueAccess<T>) {
   /** The provider's value now. Main thread only. Throws [ContractException] when nobody provides it. */
   val current: T
-    get() {
-      val runtime = ContractRuntime.require(key.contract, key.member)
-      runtime.checkMain(key.contract, key.member)
-      return runtime.readValue(key, access)
-    }
+    get() = ContractRuntime.onMain(key.contract, key.member).readValue(key, access)
 
   /**
    * Calls [listener] on the main thread each time the value changes, and once when the provider changes. From
-   * another thread the registration takes effect on the main thread (as the first entry into the library, it binds
-   * there).
+   * another thread the registration takes effect on the main thread.
    */
   fun addListener(listener: (T) -> Unit): ValueSubscription = add(listener, javaScript = false)
 
@@ -59,44 +53,38 @@ class ConsumedValue<T> internal constructor(private val key: RelayKey, private v
   internal fun addJavaScriptListener(listener: (T) -> Unit): ValueSubscription = add(listener, javaScript = true)
 
   /**
-   * Off the main thread the registration hops to it; a `remove` before it ran cancels it. A registration that fails
-   * there (the binding refused, say) has no caller to reach and is dropped; the next entry binds.
+   * Tells [follower] what [current] gives now each time it may have changed, a lost provider included, until the
+   * JavaScript runtime goes away. For the mirror of a runtime with its own thread.
+   */
+  internal fun follow(follower: (Result<T>) -> Unit) = ContractRuntime.shared.followRelay(key, access, follower)
+
+  /**
+   * Off the main thread the registration hops to it; a `remove` before it ran cancels it.
    */
   private fun add(listener: (T) -> Unit, javaScript: Boolean): ValueSubscription {
-    if (ContractRuntime.mainThreadNow() != false) {
-      val runtime = ContractRuntime.require(key.contract, key.member)
+    fun register(): () -> Unit {
+      val runtime = ContractRuntime.shared
       val token = runtime.addRelayListener(key, access, listener, javaScript)
-      return ValueSubscription(key) { runtime.removeRelayListener(key, token) }
+      return { runtime.removeRelayListener(key, token) }
     }
+    if (MainThread.isCurrent()) return ValueSubscription(register())
     var cancelled = false
-    var registered: Pair<ContractRuntime, Long>? = null
-    ContractRuntime.postToMain(key.contract, key.member) {
-      if (!cancelled) {
-        try {
-          val runtime = ContractRuntime.require(key.contract, key.member)
-          registered = runtime to runtime.addRelayListener(key, access, listener, javaScript)
-        } catch (_: Throwable) {
-          // Nobody waits for the registration made off the main thread.
-        }
-      }
-    }
-    return ValueSubscription(key) {
+    var registered: (() -> Unit)? = null
+    MainThread.post { if (!cancelled) registered = register() }
+    return ValueSubscription {
       cancelled = true
-      registered?.let { (runtime, token) -> runtime.removeRelayListener(key, token) }
+      registered?.invoke()
     }
   }
 }
 
 /** Returned by `addListener`; [remove] stops the notifications. */
-class ValueSubscription internal constructor(private val key: RelayKey, private val onRemove: () -> Unit) {
+class ValueSubscription internal constructor(private val onRemove: () -> Unit) {
   private var removed = false
 
   /** Stops the notifications. Calling it again does nothing. From another thread, it takes effect on the main one. */
   fun remove() {
-    if (ContractRuntime.mainThreadNow() == false) {
-      ContractRuntime.postToMain(key.contract, key.member) { remove() }
-      return
-    }
+    if (!MainThread.isCurrent()) return MainThread.post { remove() }
     if (removed) return
     removed = true
     onRemove()
@@ -109,6 +97,7 @@ class ValueSubscription internal constructor(private val key: RelayKey, private 
  * the value, keeps the last value it received, and releases it when the provider's line is removed.
  */
 internal class JSValueSource<T>(
+  private val js: JSRuntime?,
   val contract: String,
   val member: String,
   private val read: () -> T,
@@ -147,7 +136,7 @@ internal class JSValueSource<T>(
   private fun attach() {
     if (closed) throw ContractException(contract, member, ContractFailureReason.RuntimeGone)
     if (attached) return
-    upstream = subscribe { receive(it) } // listen first, then read: no change between the two is lost
+    upstream = subscribe { value -> if (MainThread.isCurrent()) receive(value) else (js?.let { it::postToMain } ?: MainThread::post)({ receive(value) }) } // listen first, then read: no change between the two is lost
     attached = true
     if (!hasLast) {
       try {

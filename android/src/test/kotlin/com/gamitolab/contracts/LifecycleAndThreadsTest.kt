@@ -36,11 +36,11 @@ class LifecycleAndThreadsTest {
     assertEquals(3, h.runtime.linesOf("Orders").size)
     assertEquals(1, h.runtime.linesOf("BackHandler").size)
 
-    h.lifecycle.willDestroy()
+    h.lifecycle.end()
 
     assertEquals(1, h.runtime.linesOf("Orders").size)
     assertEquals(0, h.runtime.linesOf("BackHandler").size)
-    h.activity.set("S1", isActive = true, activatedAt = 3)
+    h.activity.set("S1", isActive = true)
     Contracts.consume(Orders).showOrder("A-1")
     assertEquals(1, host.calls)
     assertEquals(emptyList<String>(), log)
@@ -49,24 +49,22 @@ class LifecycleAndThreadsTest {
   @Test fun test_willDestroy_laterCalls_failRuntimeGone() {
     reactOrders(null, "module")
     reactOrders("S1", "s1")
-    h.lifecycle.willDestroy()
+    h.lifecycle.end()
     assertEquals(ContractFailureReason.RuntimeGone, expectFailure { Contracts.consume(Orders).showOrder("A-1") }.reason)
-    val explicit = object : ContractSurface { override val contractSurfaceId = "S1" }.consume(Orders)
+    val explicit = Contracts.consume(Orders, surface = "S1")
     assertEquals(ContractFailureReason.RuntimeGone, expectFailure { explicit.showOrder("A-1") }.reason)
     assertEquals(emptyList<String>(), log)
-    h.lifecycle.created()
-    h.lifecycle.ready()
+    h.lifecycle.start()
     assertEquals(ContractFailureReason.NoProvider, expectFailure { Contracts.consume(Orders).showOrder("A-1") }.reason)
   }
 
   /** The new bundle evaluates before "ready": its module-level provide must land and answer, as on iOS. */
   @Test fun module_provide_during_evaluation_after_restart_answers() {
     reactOrders(null, "old")
-    h.lifecycle.willDestroy()
-    h.lifecycle.created()
+    h.lifecycle.end()
+    h.lifecycle.start()
     reactOrders(null, "new")
     Contracts.consume(Orders).showOrder("A-1")
-    h.lifecycle.ready()
     Contracts.consume(Orders).showOrder("A-2")
     assertEquals(listOf("new", "new"), log)
   }
@@ -75,9 +73,8 @@ class LifecycleAndThreadsTest {
     val host = HostOrders()
     Contracts.provide(Orders, host)
     reactOrders("S1", "old")
-    h.activity.set("S1", isActive = true, activatedAt = 3)
+    h.activity.set("S1", isActive = true)
     h.lifecycle.restart()
-    assertEquals(2L, h.lifecycle.generation)
     Contracts.consume(Orders).showOrder("A-1")
     assertEquals(1, host.calls)
     reactOrders("S1", "new")
@@ -92,7 +89,7 @@ class LifecycleAndThreadsTest {
     val seen = ArrayList<Double>()
     Contracts.consume(Loyalty).points.addListener { seen += it }
     assertEquals(1, js.listeners.size)
-    h.lifecycle.willDestroy()
+    h.lifecycle.end()
     assertEquals(1, js.listeners.size) // its remove was not called
     js.change(2.0)
     assertEquals(emptyList<Double>(), seen)
@@ -143,7 +140,7 @@ class LifecycleAndThreadsTest {
     val call = launch { Contracts.consume(Loyalty).redeem("R") }
     h.main.drain()
     assertNull(call.result)
-    h.lifecycle.willDestroy()
+    h.lifecycle.end()
     h.main.drain()
     val error = call.failure as ContractException
     assertEquals(ContractFailureReason.RuntimeGone, error.reason)
@@ -154,17 +151,6 @@ class LifecycleAndThreadsTest {
     assertEquals(ContractFailureReason.RuntimeGone, (call.failure as ContractException).reason)
   }
 
-  @Test fun test_staleGenerationLine_failsRuntimeGone_withoutCalling() {
-    ContractCore.provideFromJS(Shop, Shop.hash, shopFunctions(), null, true)
-    h.lifecycle.generation = 2 // a new runtime, without "will destroy" (the second guard, `ContractRuntime.checkGeneration`)
-    val shop = Contracts.consume(Shop)
-    assertEquals(ContractFailureReason.RuntimeGone, expectFailure { shop.translate("k") }.reason)
-    assertEquals(ContractFailureReason.RuntimeGone, expectFailure { shop.trackEvent(AnalyticsEvent("e", 1.0)) }.reason)
-    val promise = launch { shop.getAccessToken() }
-    assertEquals(ContractFailureReason.RuntimeGone, (promise.failure as ContractException).reason)
-    assertEquals(emptyList<String>(), log)
-  }
-
   @Test fun test_willDestroy_dropsJSListenersInRelays() {
     val host = HostLoyalty(1.0)
     Contracts.provide(Loyalty, host)
@@ -173,7 +159,7 @@ class LifecycleAndThreadsTest {
     Contracts.consume(Loyalty).points.addListener { native += it }
     Contracts.consume(Loyalty).points.addJavaScriptListener { javaScript += it }
     assertEquals(2, h.runtime.relayListenerCount(javaScript = null))
-    h.lifecycle.willDestroy()
+    h.lifecycle.end()
     assertEquals(0, h.runtime.relayListenerCount(javaScript = true))
     assertEquals(1, h.runtime.relayListenerCount(javaScript = false))
     host.points.set(2.0)
@@ -298,7 +284,7 @@ class LifecycleAndThreadsTest {
 
   @Test fun test_hash_refusedLine_rule1_givesContractMismatch() {
     expectFailure { ContractCore.provideFromJS(Orders, "0bad", ordersFunctions { true }, "S1", true) }
-    val explicit = object : ContractSurface { override val contractSurfaceId = "S1" }.consume(Orders)
+    val explicit = Contracts.consume(Orders, surface = "S1")
     assertEquals(ContractFailureReason.ContractMismatch(bundleHash = "0bad", binaryHash = Orders.hash), expectFailure { explicit.showOrder("A-1") }.reason)
   }
 

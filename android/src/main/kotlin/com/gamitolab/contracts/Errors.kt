@@ -17,6 +17,9 @@ sealed class ContractFailureReason {
   /** A call that must run on the main thread was made from another thread. Nothing ran. */
   data object WrongThread : ContractFailureReason()
 
+  /** The other side did not answer a synchronous call in time. Only when JavaScript has its own thread. */
+  data object TimedOut : ContractFailureReason()
+
   /** The provider threw, or its Promise rejected. */
   data class ProviderFailed(val message: String) : ContractFailureReason()
 }
@@ -88,6 +91,7 @@ internal object Wire {
         else ContractFailureReason.ProviderFailed(message)
       ReasonNames.RUNTIME_GONE -> ContractFailureReason.RuntimeGone
       ReasonNames.WRONG_THREAD -> ContractFailureReason.WrongThread
+      ReasonNames.TIMED_OUT -> ContractFailureReason.TimedOut
       else -> ContractFailureReason.ProviderFailed(message)
     }
     // Contract and member from the payload when present (a null member stays null); otherwise the caller's.
@@ -101,6 +105,7 @@ internal object Wire {
     is ContractFailureReason.ContractMismatch -> ReasonNames.CONTRACT_MISMATCH
     ContractFailureReason.RuntimeGone -> ReasonNames.RUNTIME_GONE
     ContractFailureReason.WrongThread -> ReasonNames.WRONG_THREAD
+    ContractFailureReason.TimedOut -> ReasonNames.TIMED_OUT
     is ContractFailureReason.ProviderFailed -> ReasonNames.PROVIDER_FAILED
   }
 
@@ -117,6 +122,7 @@ internal object Wire {
         "Contract $contract does not match: bundle ${reason.bundleHash}, binary ${reason.binaryHash}. Rebuild the one that is out of date."
       ContractFailureReason.RuntimeGone -> "The runtime that served $where is gone."
       ContractFailureReason.WrongThread -> "$where was called synchronously off the main thread."
+      ContractFailureReason.TimedOut -> "$where was not answered in time by the other thread."
       is ContractFailureReason.ProviderFailed -> reason.message
     }
   }

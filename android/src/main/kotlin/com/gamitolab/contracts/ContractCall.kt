@@ -21,8 +21,7 @@ import kotlin.coroutines.suspendCoroutine
 internal object ContractCall {
   /** A sync member. Main thread only; off it, `WrongThread` and nothing runs. */
   fun <P, C, F, R> sync(contract: Contract<P, C, F>, member: String, target: ConsumerTarget, host: (P) -> R, js: (F) -> R): R {
-    val runtime = ContractRuntime.require(contract.name, member)
-    runtime.checkMain(contract.name, member)
+    val runtime = ContractRuntime.onMain(contract.name, member)
     val line = runtime.resolve(contract.name, member, target)
     return when (val provider = line.provider) {
       is LineProvider.Host -> try {
@@ -30,10 +29,7 @@ internal object ContractCall {
       } catch (error: Exception) {
         throw ContractCore.hostProviderFailed(contract, member, error)
       }
-      is LineProvider.React -> {
-        runtime.checkGeneration(line, member)
-        js(provider.functions as F)
-      }
+      is LineProvider.React -> js(provider.functions as F)
     }
   }
 
@@ -41,7 +37,7 @@ internal object ContractCall {
    * A Promise member as a `suspend` call, with `kotlin.coroutines` only. Any thread: resolution and the
    * provider run on the main thread, whatever dispatcher the caller has (React's calls arrive through nitro-core's
    * `Promise.async`, on a worker); the caller resumes on its own dispatcher. Off the main thread the call is posted
-   * to it, also as the first entry into the library, which then binds there; it never waits for the main thread.
+   * to it, and never waits for it.
    * A failure resumes the caller with the exception, never a synchronous throw.
    */
   suspend fun <P, C, F, R> promise(
@@ -52,10 +48,8 @@ internal object ContractCall {
     js: suspend (F) -> R,
   ): R = suspendCoroutine { caller ->
     val start = start@{
-      lateinit var main: MainThreadPort
       val call: suspend () -> R = try {
-        val runtime = ContractRuntime.require(contract.name, member)
-        main = runtime.ports.mainThread
+        val runtime = ContractRuntime.onMain(contract.name, member)
         val line = runtime.resolve(contract.name, member, target)
         when (val provider = line.provider) {
           is LineProvider.Host -> ({
@@ -66,7 +60,6 @@ internal object ContractCall {
             }
           })
           is LineProvider.React -> {
-            runtime.checkGeneration(line, member)
             // JavaScript settles the Promise inside one of its own calls. The caller resumes on a later main-thread
             // turn, never inside that call: code after the `await` (a runtime restart, for one) must not run inside
             // the runtime's dispatcher entry, where the Android runtime aborts on deactivation.
@@ -80,30 +73,20 @@ internal object ContractCall {
         return@start
       }
       // The provider's own context: the caller's, with the main thread as dispatcher.
-      call.startCoroutine(Continuation(caller.context + OnMainThread(main)) { result ->
+      call.startCoroutine(Continuation(caller.context + OnMainThread) { result ->
         result.fold({ caller.resume(it) }, { caller.resumeWithException(it) })
       })
     }
-    // Off the main thread the call is posted to it, bound or not: unbound, it binds there as any first entry does.
-    if (ContractRuntime.mainThreadNow() != false) {
-      start()
-    } else {
-      try {
-        ContractRuntime.postToMain(contract.name, member, start)
-      } catch (error: Throwable) {
-        caller.resumeWithException(error)
-      }
-    }
+    if (MainThread.isCurrent()) start() else MainThread.post(start)
   }
 
   /** Resumes every continuation on the main thread: at once when already there, otherwise posted in order. */
-  private class OnMainThread(private val main: MainThreadPort) :
-    AbstractCoroutineContextElement(ContinuationInterceptor), ContinuationInterceptor {
+  private object OnMainThread : AbstractCoroutineContextElement(ContinuationInterceptor), ContinuationInterceptor {
     override fun <T> interceptContinuation(continuation: Continuation<T>): Continuation<T> = object : Continuation<T> {
       override val context: CoroutineContext = continuation.context
 
       override fun resumeWith(result: Result<T>) {
-        if (main.isMainThread()) continuation.resumeWith(result) else main.post { continuation.resumeWith(result) }
+        if (MainThread.isCurrent()) continuation.resumeWith(result) else MainThread.post { continuation.resumeWith(result) }
       }
     }
   }
@@ -115,16 +98,15 @@ internal object ContractCall {
    */
   private suspend fun <R> (suspend () -> R).resumeOnNextTurn(runtime: ContractRuntime, contract: String, member: String): R =
     suspendCoroutine { outer ->
-      val main = runtime.ports.mainThread
       val answered = AtomicBoolean(false)
       fun answer(result: Result<R>) {
-        if (answered.compareAndSet(false, true)) main.post { outer.resumeWith(result) }
+        if (answered.compareAndSet(false, true)) MainThread.post { outer.resumeWith(result) }
       }
       val tracked = runtime.trackReactCall {
         answer(Result.failure(ContractException(contract, member, ContractFailureReason.RuntimeGone)))
       }
       startCoroutine(Continuation(outer.context) { result ->
-        if (main.isMainThread()) runtime.untrackReactCall(tracked) else main.post { runtime.untrackReactCall(tracked) }
+        if (MainThread.isCurrent()) runtime.untrackReactCall(tracked) else MainThread.post { runtime.untrackReactCall(tracked) }
         answer(result)
       })
     }
@@ -132,15 +114,14 @@ internal object ContractCall {
   /**
    * A member that returns nothing. On the main thread it runs before it returns, a React provider included,
    * in order with the caller's other calls, and its failures throw like a sync member's. From another thread it
-   * returns at once and runs on a later main-thread turn, in the order it was posted (as the first entry into the
-   * library, it binds there); a failure there has no caller to reach and is dropped.
+   * returns at once and runs on a later main-thread turn, in the order it was posted; a failure there has no caller to reach and is dropped.
    */
   fun <P, C, F> void(contract: Contract<P, C, F>, member: String, target: ConsumerTarget, host: (P) -> Unit, js: (F) -> Unit) {
-    if (ContractRuntime.mainThreadNow() != false) {
+    if (MainThread.isCurrent()) {
       sync(contract, member, target, host, js)
       return
     }
-    ContractRuntime.postToMain(contract.name, member) {
+    MainThread.post {
       try {
         sync(contract, member, target, host, js)
       } catch (_: Throwable) {

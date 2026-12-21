@@ -385,7 +385,7 @@ export function swiftRegistryFile(contracts: readonly ContractModel[], header: s
     '',
     '/// One static per contract; each delegates to the contract\'s adapter.',
     `final class ${SPEC.implementation(SPEC.registryClass)}: ${SPEC.implementation(SPEC.registryClass)}Spec {`,
-    `  static func ${SPEC.connectStatic}(drain: any Callback<Void, Void>, surfaceChanged: any Callback<(String, Bool), Void>) throws {`,
+    `  static func ${SPEC.connectStatic}(drain: any Callback<(), Void>, surfaceChanged: any Callback<(String, Bool), Void>) throws {`,
     '    ContractCore.connect(wake: { drain.callAndForget() }, surfaceChanged: { id, isActive in surfaceChanged.callAndForget(id, isActive) })',
     '  }',
     '',

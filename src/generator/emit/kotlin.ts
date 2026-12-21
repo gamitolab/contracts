@@ -119,14 +119,15 @@ export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes
 
 const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types, paramPosition(p))}`).join(', ')
 
-function hostAdapterMember(m: Member, types: Types, helpers: HelperSet): string[] {
+function hostAdapterMember(contract: string, m: Member, types: Types, helpers: HelperSet): string[] {
+  const entry = (call: string) => `ContractCore.${call}(${KOTLIN.facadePackage}.${contract}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     return [
       `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types, 'result')} =`,
-      `  ${kotlinConvert(m.type, `consumer.${m.name}.current`, 'toWire', helpers, 'result')}`,
+      `  ${kotlinConvert(m.type, `ContractCore.readFromJS(consumer.${m.name})`, 'toWire', helpers, 'result')}`,
       '',
       `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: Callback<(${m.name}: ${kotlinWire(m.type, types, 'callbackParam')}) -> Unit>): ${SPEC.valueSubscription} {`,
-      `  val subscription = consumer.${m.name}.${KOTLIN.jsListener} { value -> ${SPEC.listenerParameter}.callAndForget(${kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam')}) }`,
+      `  val subscription = ContractCore.listenFromJS(consumer.${m.name}) { value -> ${SPEC.listenerParameter}.callAndForget(${kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam')}) }`,
       `  return ${SPEC.valueSubscription}(Callback.native<() -> Unit> { subscription.remove() })`,
       '}',
     ]
@@ -136,7 +137,7 @@ function hostAdapterMember(m: Member, types: Types, helpers: HelperSet): string[
     case 'syncCall':
       return [
         `override fun ${m.name}(${wireParams(m.parameters, types)}): ${kotlinWire(m.result, types, 'result')} =`,
-        `  ${kotlinConvert(m.result, `consumer.${m.name}(${args})`, 'toWire', helpers, 'result')}`,
+        `  ${kotlinConvert(m.result, `${entry('fromJS')} { consumer.${m.name}(${args}) }`, 'toWire', helpers, 'result')}`,
       ]
     case 'promiseCall': {
       const resultType = m.result.kind === 'void' ? 'Unit' : kotlinWire(m.result, types, 'promiseResult')
@@ -149,14 +150,14 @@ function hostAdapterMember(m: Member, types: Types, helpers: HelperSet): string[
       return [`override fun ${m.name}(${wireParams(m.parameters, types)}): Promise<${resultType}> {`, ...indent(prepared), `  return Promise.async { ${body} }`, '}']
     }
     case 'voidCall':
-      return [`override fun ${m.name}(${wireParams(m.parameters, types)}) {`, `  consumer.${m.name}(${args})`, '}']
+      return [`override fun ${m.name}(${wireParams(m.parameters, types)}) {`, `  ${entry('sendFromJS')} { consumer.${m.name}(${args}) }`, '}']
   }
 }
 
 /** One lambda of `<C>Functions` over a stored JS function of the provider struct, packing the generated structs. */
 function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSet, shape: ProvidedShape = {}): string[] {
   const facadeToken = `${KOTLIN.facadePackage}.${contract}`
-  const failed = `throw ContractCore.providerFailed(${facadeToken}, ${JSON.stringify(m.name)}, error)`
+  const enter = (call: string) => `ContractCore.${call}(js, ${facadeToken}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     // With a value struct the getter returns it and the listener receives it: unpack `.value` (a field).
     const wire = shape.value ? shape.value.name : kotlinWire(m.type, types, 'callbackParam')
@@ -167,11 +168,10 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
     const update = shape.value ? kotlinConvert(m.type, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field') : kotlinConvert(m.type, 'value', 'toFacade', helpers, 'callbackParam')
     return [
       `${m.name} = ContractCore.jsValue(`,
+      '  js,',
       `  ${facadeToken},`,
       `  ${JSON.stringify(m.name)},`,
-      '  read = {',
-      `    try { ${read} } catch (error: Throwable) { ${failed} }`,
-      '  },',
+      `  read = { ${read} },`,
       '  subscribe = { onChange ->',
       `    val ${SPEC.listenerParameter}: ${listenerType} = Callback.native { value: ${wire} -> onChange(${update}) }`,
       `    val subscription = provider.${SPEC.valueListener(m.name)}.callSync(${SPEC.listenerParameter})`,
@@ -190,16 +190,14 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   const result = (t: TypeRef, call: string) => (shape.result ? kotlinConvert(t, `${call}.${SPEC.resultField}`, 'toFacade', helpers, 'field') : kotlinConvert(t, call, 'toFacade', helpers, 'callbackResult'))
   switch (m.kind) {
     case 'syncCall':
-      return [`${m.name} = ${head}`, `  try { ${result(m.result, `provider.${m.name}.callSync(${wireArgs})`)} } catch (error: Throwable) { ${failed} }`, '}']
+      return [`${m.name} = ${head}`, `  ${enter('callJS')} { ${result(m.result, `provider.${m.name}.callSync(${wireArgs})`)} }`, '}']
     case 'promiseCall': {
       const call = `provider.${m.name}.callAsync(${wireArgs}).await().await()`
       const body = m.result.kind === 'void' ? call : result(m.result, call)
-      return [`${m.name} = ${head}`, `  try { ${body} } catch (error: Throwable) { ${failed} }`, '}']
+      return [`${m.name} = ${head}`, `  try { ${body} } catch (error: Throwable) { throw ContractCore.providerFailed(${facadeToken}, ${JSON.stringify(m.name)}, error) }`, '}']
     }
     case 'voidCall':
-      // Called synchronously, like a sync member: the provider runs before the host's call returns, in
-      // order with the host's other calls, and its failure reaches the host as `ProviderFailed`.
-      return [`${m.name} = ${head}`, `  try { provider.${m.name}.callSync(${wireArgs}) } catch (error: Throwable) { ${failed} }`, '}']
+      return [`${m.name} = ${head}`, `  ${enter('sendToJS')} { provider.${m.name}.callSync(${wireArgs}) }`, '}']
   }
 }
 
@@ -207,7 +205,7 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
   const c = contract.name
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
   const helpers = new HelperSet('kotlin', types)
-  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(m, types, helpers)])
+  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...hostAdapterMember(c, m, types, helpers)])
   const functionArgs = contract.members.flatMap((m, i) => {
     const block = jsFunction(c, m, types, helpers, shapes.get(m.name))
     if (i < contract.members.length - 1) block[block.length - 1] += ','
@@ -230,6 +228,7 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
     '',
     `    /** \`${SPEC.registryClass}.${SPEC.provideStatic(c)}\`: wraps the stored JS functions and adds a line to the list. */`,
     `    fun provide(${p.hash}: String, ${p.provider}: ${SPEC.providerStruct(c)}, ${p.scope}: String?, ${p.enabled}: Boolean): ${SPEC.implementation(SPEC.registrationClass)} {`,
+    '      val js = ContractCore.scriptThread()',
     `      val functions = ${F}.${KOTLIN.functions(c)}(`,
     ...indent(functionArgs, '        '),
     '      )',
@@ -261,13 +260,16 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     header,
     `package ${KOTLIN.corePackage}`,
     '',
+    'import com.margelo.nitro.core.Callback',
+    'import com.margelo.nitro.core.callAndForget',
+    `import ${KOTLIN.facadePackage}.ContractCore`,
     `import ${KOTLIN.facadePackage}.Provision`,
     '',
     '/** The handle JS keeps for a provider it registered. */',
     `class ${registration} internal constructor(private val provision: Provision) : ${registration}Spec() {`,
-    `  override fun ${SPEC.registrationMethods.setEnabled}(enabled: Boolean) = provision.setEnabled(enabled)`,
+    `  override fun ${SPEC.registrationMethods.setEnabled}(enabled: Boolean) = ContractCore.setEnabled(provision, enabled)`,
     '',
-    `  override fun ${SPEC.registrationMethods.withdraw}() = provision.withdraw()`,
+    `  override fun ${SPEC.registrationMethods.withdraw}() = ContractCore.withdraw(provision)`,
     '',
     `  companion object : ${registration}Spec.Companion`,
     '}',
@@ -275,10 +277,14 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     '/** One static per contract; each delegates to the contract\'s adapter. */',
     `class ${SPEC.implementation(SPEC.registryClass)} : ${SPEC.implementation(SPEC.registryClass)}Spec() {`,
     `  companion object : ${SPEC.implementation(SPEC.registryClass)}Spec.Companion {`,
+    `    override fun ${SPEC.connectStatic}(drain: Callback<() -> Unit>, surfaceChanged: Callback<(id: String, isActive: Boolean) -> Unit>) =`,
+    '      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) })',
+    '',
+    `    override fun ${SPEC.drainStatic}() = ContractCore.drain()`,
   ]
-  contracts.forEach((c, i) => {
+  contracts.forEach((c) => {
     const hybrid = SPEC.implementation(SPEC.hostClass(c.name))
-    if (i > 0) lines.push('')
+    lines.push('')
     lines.push(
       `    override fun ${SPEC.consumeStatic(c.name)}(${p.hash}: String): ${hybrid}Spec = ${hybrid}.consume(${p.hash})`,
       '',

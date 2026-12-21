@@ -12,10 +12,10 @@ import com.gamitolab.contracts.ConsumerTarget
 /** `Loyalty` as JS sees it: every call goes through `LoyaltyConsumer`, so it reaches whoever provides `Loyalty` now. */
 class HybridLoyalty internal constructor(private val consumer: com.gamitolab.contracts.LoyaltyConsumer) : HybridLoyaltySpec() {
   override fun getPoints(): Double =
-    consumer.points.current
+    ContractCore.readFromJS(consumer.points)
 
   override fun addOnPointsChangedListener(listener: Callback<(points: Double) -> Unit>): ValueSubscription {
-    val subscription = consumer.points.addJavaScriptListener { value -> listener.callAndForget(value) }
+    val subscription = ContractCore.listenFromJS(consumer.points) { value -> listener.callAndForget(value) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
@@ -32,13 +32,13 @@ class HybridLoyalty internal constructor(private val consumer: com.gamitolab.con
 
     /** `Contracts.provideLoyalty`: wraps the stored JS functions and adds a line to the list. */
     fun provide(hash: String, provider: LoyaltyProvider, scope: String?, enabled: Boolean): HybridRegistration {
+      val js = ContractCore.scriptThread()
       val functions = com.gamitolab.contracts.LoyaltyFunctions(
         points = ContractCore.jsValue(
+          js,
           com.gamitolab.contracts.Loyalty,
           "points",
-          read = {
-            try { provider.getPoints.callSync() } catch (error: Throwable) { throw ContractCore.providerFailed(com.gamitolab.contracts.Loyalty, "points", error) }
-          },
+          read = { provider.getPoints.callSync() },
           subscribe = { onChange ->
             val listener: Callback<(points: Double) -> Unit> = Callback.native { value: Double -> onChange(value) }
             val subscription = provider.addOnPointsChangedListener.callSync(listener)
