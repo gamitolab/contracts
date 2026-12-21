@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow
+[Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+The first version.
+
+- Contracts as TypeScript interfaces, with four kinds of member: an answer in the same call, a `Promise`, no answer,
+  and a `Value` that changes. All of them work from native code to React and from React to native code.
+- `contracts generate`: typed Swift, Kotlin and TypeScript in a module of the app, for Nitro 1.0 and Nitro 0.37.
+- `contracts frameworks`: the Swift interface a native app needs when it gets React Native as a binary.
+- Nitro UI, React Native, Expo Brownfield and React Native Brownfield, on iOS and Android.

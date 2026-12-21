@@ -1,0 +1,51 @@
+# Contributing
+
+## Layout
+
+| Folder | |
+| --- | --- |
+| `src/` | The React side (`runtime/`), the generator (`generator/`) and the `contracts` command (`cli/`). |
+| `ios/Sources/`, `android/src/main/` | The Swift and Kotlin runtimes. They know neither Nitro nor any framework. |
+| `ios/ReactNative/`, `android/react-native/`, `react-native/` | The React Native module that follows root views and reloads. |
+| `examples/` | One app per environment, all with the same checks. |
+| `test/` | JavaScript tests, and the golden files of the generator. |
+
+A call crosses three layers: the generated code for the app (`swift/facade`, `kotlin/facade`), the runtime, and the
+generated adapters that join it to Nitro (`swift/core`, `kotlin/core`). Only the adapters know Nitro. What differs
+between its two lines is in `src/generator/emit/nitro1.ts` and `nitro037.ts`.
+
+## Tests
+
+```sh
+bun install
+bun run typecheck
+bun run test          # JavaScript: the React side, the generator, and nitrogen on what it generates
+bun run test:swift    # the Swift runtime, on macOS
+bun run test:kotlin   # the Kotlin runtime, on the JVM (JDK 17 or later)
+```
+
+The Swift and Kotlin suites cover the same behaviour, with JavaScript on the main thread and on a thread of its own.
+In a test name, `ruleN` is the rule that picks who answers: 1, the surface that was named; 2, the visible surface that
+became active last; 3, a provider outside any surface; 4, nobody.
+
+The golden files are what the generator writes for `test/generator/samples`. After a change that is meant to alter
+them, run `UPDATE_GOLDEN=1 bun test test/emit` and read the diff.
+
+## Examples
+
+Each example is an app of its own. `npm run setup` in its folder (`bun run setup` for Nitro UI) builds the library,
+installs it as a user would, and generates the contracts. Then build it with its framework's tool.
+
+The app runs its checks when it starts and prints one line for each, then `DONE failed=0`:
+
+```sh
+xcrun simctl spawn booted log stream --predicate 'eventMessage CONTAINS "[contracts]"'
+adb logcat | grep '\[contracts\]'
+```
+
+`checks.ts`, `Checks.swift` and `Checks.kt` are the same file in every example, and a test keeps them so. A change of
+the runtime is done when all of them pass.
+
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org), one change each, with its tests and its docs.

@@ -12,7 +12,7 @@ function files(dir: string): string[] {
   })
 }
 
-const sources = [...files(join(root, 'src')), ...files(join(root, 'test')), join(root, 'package.json'), join(root, 'README.md'), join(root, 'tsconfig.json')]
+const sources = [...['src', 'test', 'docs'].flatMap((folder) => files(join(root, folder))), ...['package.json', 'tsconfig.json', 'README.md', 'CONTRIBUTING.md', 'CHANGELOG.md'].map((name) => join(root, name))]
 
 // Built from parts so that this file does not match itself.
 const oldNames = [['react', 'nitro'].join('-'), ['React', 'Nitro'].join(''), ['r', 'nb'].join('')]

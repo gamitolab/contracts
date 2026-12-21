@@ -1,6 +1,6 @@
 /**
- * The numbered rules of the contract language that refuse input: the one table the diagnostics and the README
- * read. A number is stable once published. `text` is one line that says what the generator refuses under the rule,
+ * The numbered rules of the contract language that refuse input: the one table the diagnostics and the guide
+ * (`docs/contract-language.md`) read. A number is stable once published. `text` is one line that says what the generator refuses under the rule,
  * written so that it reads alone, without a final full stop; what to write instead is in each diagnostic's message.
  */
 export const CONTRACT_RULES = [

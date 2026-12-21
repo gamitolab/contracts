@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { ContractModel, Member, NamedType, Parameter, PromiseResult, TypeRef } from './model'
 
 /**
- * What the canonical form keeps (README, "Canonical form"). One constant: change it here and every hash follows.
+ * What the canonical form keeps (`docs/contract-language.md`, "Canonical form"). One constant: change it here and every hash follows.
  * - `version` is written into the form, so a change to the rule changes every hash.
  * - `memberOrder: 'declaration'` keeps members in source order; `'name'` sorts them.
  * - `parameterNames: true` keeps parameter names; `false` drops them.
