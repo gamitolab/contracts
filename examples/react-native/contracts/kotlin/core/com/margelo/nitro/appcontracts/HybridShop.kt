@@ -35,6 +35,10 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
     return Promise.async { consumer.failLater(reason) }
   }
 
+  override fun slow(): Promise<String> {
+    return Promise.async { consumer.slow() }
+  }
+
   override fun getSession(): Session =
     toWireSession(ContractCore.readFromJS(consumer.session))
 
@@ -71,6 +75,9 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
         },
         failLater = { reason ->
           try { provider.failLater.callAsync(reason).await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "failLater", error) }
+        },
+        slow = {
+          try { provider.slow.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "slow", error) }
         },
         session = ContractCore.jsValue(
           js,

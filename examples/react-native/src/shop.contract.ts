@@ -13,6 +13,8 @@ export interface Shop extends Contract {
   /** How many events the app has seen: shows that `trackEvent` keeps its order with later calls. */
   eventCount(): number
   failLater(reason: string): Promise<string>
+  /** Takes a second: the runtime that asked has ended by the time the app answers. */
+  slow(): Promise<string>
   session: Value<Session>
 }
 

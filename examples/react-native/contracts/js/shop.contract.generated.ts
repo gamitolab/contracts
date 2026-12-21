@@ -36,7 +36,7 @@ export const Results: $Token<$source0.Results, $Results.Results, Omit<$Results.R
 export type Shop = $source0.Shop
 export const Shop: $Token<$source0.Shop, $Shop.Shop, $Shop.ShopProvider> = {
   name: 'Shop',
-  hash: '06ee45f76495a3e9af3a0d5d82b8adcd3d130195d883078f94e02f867d51eb5b',
+  hash: 'cf37ce7daee4f3fb6279a64bdc56310a43fb7a48a8db7094e4c736e36436e056',
   members: {
     translate: { kind: 'sync' },
     quote: { kind: 'sync' },
@@ -44,6 +44,7 @@ export const Shop: $Token<$source0.Shop, $Shop.Shop, $Shop.ShopProvider> = {
     trackEvent: { kind: 'void' },
     eventCount: { kind: 'sync' },
     failLater: { kind: 'promise' },
+    slow: { kind: 'promise' },
     session: { kind: 'value', get: 'getSession', listen: 'addOnSessionChangedListener' },
   },
   known: () => {

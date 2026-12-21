@@ -15,5 +15,11 @@ export interface Orders extends Contract {
   fail(reason: string): string
   /** Makes React Native itself block the JavaScript thread on the main thread, while the app waits for this answer. */
   hopToMain(): string
+  /** How often the screen has rendered. */
+  renders(): number
+  /** Never answers: the app waits for it when React Native reloads. */
+  never(): Promise<string>
+  /** Asks the app for `slow` and does not wait. */
+  askSlow(): void
   cartCount: Value<number>
 }

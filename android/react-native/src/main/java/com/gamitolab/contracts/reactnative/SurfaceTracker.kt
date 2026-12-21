@@ -11,10 +11,13 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import com.gamitolab.contracts.ContractIntegration
 import com.gamitolab.contracts.R
+import java.lang.ref.WeakReference
 
 /**
  * Follows a React Native root view: the user sees it while it is in a window and the fragment or activity that holds it
  * is started. A dialog above it does not cover it; another activity or a replaced fragment does.
+ *
+ * The view holds it, so a closed screen can be collected with it.
  */
 internal class SurfaceTracker private constructor(private val id: String, private val root: View) : View.OnAttachStateChangeListener, LifecycleEventObserver {
   private var owner: LifecycleOwner? = null
@@ -23,6 +26,13 @@ internal class SurfaceTracker private constructor(private val id: String, privat
     root.setTag(R.id.gamitolab_contracts_surface, id)
     root.addOnAttachStateChangeListener(this)
     if (root.isAttachedToWindow) onViewAttachedToWindow(root) else ContractIntegration.setSurface(id, isActive = false)
+  }
+
+  /** Another one follows this surface now: after a reload, an old root view can leave later than the new one comes. */
+  private fun dispose() {
+    root.removeOnAttachStateChangeListener(this)
+    owner?.lifecycle?.removeObserver(this)
+    owner = null
   }
 
   override fun onViewAttachedToWindow(view: View) {
@@ -50,14 +60,24 @@ internal class SurfaceTracker private constructor(private val id: String, privat
     private const val DELAY_MS = 100L
     private val main = Handler(Looper.getMainLooper())
 
+    /** The tracker of each surface. Main thread. */
+    private val current = HashMap<String, WeakReference<SurfaceTracker>>()
+
     /** Follows the root view [find] gives, on main. React Native may still be creating it. */
     fun track(id: String, find: () -> View?) {
       main.post { attempt(id, find, ATTEMPTS) }
     }
 
+    private fun follow(id: String, root: View) {
+      val gone = current.filterValues { it.get() == null }.keys
+      gone.forEach { current.remove(it); ContractIntegration.removeSurface(it) }
+      current[id]?.get()?.dispose()
+      current[id] = WeakReference(SurfaceTracker(id, root))
+    }
+
     private fun attempt(id: String, find: () -> View?, left: Int) {
       val root = runCatching(find).getOrNull()
-      if (root != null) SurfaceTracker(id, root)
+      if (root != null) follow(id, root)
       else if (left > 0) main.postDelayed({ attempt(id, find, left - 1) }, DELAY_MS)
     }
   }

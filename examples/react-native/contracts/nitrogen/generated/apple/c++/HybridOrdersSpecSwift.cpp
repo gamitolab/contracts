@@ -87,6 +87,31 @@ namespace margelo::nitro::appcontracts {
     return std::move(__result.value());
   }
 
+  double HybridOrdersSpecSwift::renders() {
+    auto __result = _swiftPart.renders();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  Promise<swift::String> HybridOrdersSpecSwift::never() {
+    auto __result = withCxxResult<Promise<swift::String>>([&](void* __outResult) {
+      return _swiftPart.never(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  void HybridOrdersSpecSwift::askSlow() {
+    auto __result = _swiftPart.askSlow();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   double HybridOrdersSpecSwift::getCartCount() {
     auto __result = _swiftPart.getCartCount();
     if (__result.hasError()) [[unlikely]] {
@@ -116,6 +141,9 @@ namespace margelo::nitro::appcontracts {
       clazz.registerHybridMethod("greet", &HybridOrdersSpecSwift::greet);
       clazz.registerHybridMethod("fail", &HybridOrdersSpecSwift::fail);
       clazz.registerHybridMethod("hopToMain", &HybridOrdersSpecSwift::hopToMain);
+      clazz.registerHybridMethod("renders", &HybridOrdersSpecSwift::renders);
+      clazz.registerHybridMethod("never", &HybridOrdersSpecSwift::never);
+      clazz.registerHybridMethod("askSlow", &HybridOrdersSpecSwift::askSlow);
       clazz.registerHybridMethod("getCartCount", &HybridOrdersSpecSwift::getCartCount);
       clazz.registerHybridMethod("addOnCartCountChangedListener", &HybridOrdersSpecSwift::addOnCartCountChangedListener);
     });

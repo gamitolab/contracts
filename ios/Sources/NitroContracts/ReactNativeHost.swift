@@ -30,7 +30,11 @@ final class ReactNativeHost: NSObject {
 
   @MainActor
   private static func attach(_ id: String, _ rootView: @escaping () -> UIView?, attempts: Int) {
-    if let view = rootView() { return view.addSubview(SurfaceProbe(id: id)) }
+    if let view = rootView() {
+      // A reload follows the same root view again.
+      for probe in view.subviews where probe is SurfaceProbe { probe.removeFromSuperview() }
+      return view.addSubview(SurfaceProbe(id: id))
+    }
     guard attempts > 0 else { return }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { attach(id, rootView, attempts: attempts - 1) }
   }
@@ -40,6 +44,9 @@ final class ReactNativeHost: NSObject {
 /// the user starts and stops seeing the screen: a covered or popped screen leaves its window, a sheet above it does not
 /// make it leave.
 private final class SurfaceProbe: UIView {
+  /// The probe that speaks for each surface. After a reload an old one can go away later than the new one comes.
+  private static var current: [String: ObjectIdentifier] = [:]
+
   let surfaceId: String
 
   init(id: String) {
@@ -48,6 +55,7 @@ private final class SurfaceProbe: UIView {
     isHidden = true
     isUserInteractionEnabled = false
     isAccessibilityElement = false
+    Self.current[id] = ObjectIdentifier(self)
   }
 
   @available(*, unavailable)
@@ -55,12 +63,19 @@ private final class SurfaceProbe: UIView {
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
+    guard Self.current[surfaceId] == ObjectIdentifier(self) else { return }
     ContractIntegration.setSurface(surfaceId, isActive: window != nil)
   }
 
   deinit {
-    let id = surfaceId
-    DispatchQueue.main.async { MainActor.assumeIsolated { ContractIntegration.removeSurface(id) } }
+    let id = surfaceId, me = ObjectIdentifier(self)
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated {
+        guard Self.current[id] == me else { return }
+        Self.current[id] = nil
+        ContractIntegration.removeSurface(id)
+      }
+    }
   }
 }
 

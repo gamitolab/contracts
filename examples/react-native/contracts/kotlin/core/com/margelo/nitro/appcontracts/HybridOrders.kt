@@ -38,6 +38,17 @@ class HybridOrders internal constructor(private val consumer: appcontracts.Order
   override fun hopToMain(): String =
     ContractCore.fromJS(appcontracts.Orders, "hopToMain") { consumer.hopToMain() }
 
+  override fun renders(): Double =
+    ContractCore.fromJS(appcontracts.Orders, "renders") { consumer.renders() }
+
+  override fun never(): Promise<String> {
+    return Promise.async { consumer.never() }
+  }
+
+  override fun askSlow() {
+    ContractCore.sendFromJS(appcontracts.Orders, "askSlow") { consumer.askSlow() }
+  }
+
   override fun getCartCount(): Double =
     ContractCore.readFromJS(consumer.cartCount)
 
@@ -77,6 +88,15 @@ class HybridOrders internal constructor(private val consumer: appcontracts.Order
         },
         hopToMain = {
           ContractCore.callJS(js, appcontracts.Orders, "hopToMain") { provider.hopToMain.callSync() }
+        },
+        renders = {
+          ContractCore.callJS(js, appcontracts.Orders, "renders") { provider.renders.callSync() }
+        },
+        never = {
+          try { provider.never.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Orders, "never", error) }
+        },
+        askSlow = {
+          ContractCore.sendToJS(js, appcontracts.Orders, "askSlow") { provider.askSlow.callSync() }
         },
         cartCount = ContractCore.jsValue(
           js,

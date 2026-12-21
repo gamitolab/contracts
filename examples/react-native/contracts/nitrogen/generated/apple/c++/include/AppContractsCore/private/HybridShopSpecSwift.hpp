@@ -63,6 +63,7 @@ namespace margelo::nitro::appcontracts {
     void trackEvent(const swift::String& name);
     double eventCount();
     Promise<swift::String> failLater(const swift::String& reason);
+    Promise<swift::String> slow();
     ::AppContractsCore::Session getSession();
     ::AppContractsCore::ValueSubscription addOnSessionChangedListener(const Callback<void(const ::AppContractsCore::Session&)>& listener);
 

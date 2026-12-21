@@ -81,6 +81,9 @@ namespace margelo::nitro::appcontracts {
     jni::local_ref<jni::JString> greet(const jni::local_ref<jni::JString>& key);
     jni::local_ref<jni::JString> fail(const jni::local_ref<jni::JString>& reason);
     jni::local_ref<jni::JString> hopToMain();
+    jdouble renders();
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> never();
+    void askSlow();
     jdouble getCartCount();
     jni::local_ref<JValueSubscription> addOnCartCountChangedListener(const jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_double::JavaPart>>& listener);
 

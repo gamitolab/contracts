@@ -10,7 +10,7 @@ export type { Order } from '../../src/shop.contract'
 export type Orders = $source0.Orders
 export const Orders: $Token<$source0.Orders, $Orders.Orders, $Orders.OrdersProvider> = {
   name: 'Orders',
-  hash: 'ebff3ffabd3f63504ceec4262d5b175c406eb629bb71af7c8ab533e1677e81c6',
+  hash: 'f76cb9ad299d237d491f2aea3d9f298fb54ca37d89bee992f877d183d7491e47',
   members: {
     whoAnswers: { kind: 'sync' },
     summarize: { kind: 'promise' },
@@ -19,6 +19,9 @@ export const Orders: $Token<$source0.Orders, $Orders.Orders, $Orders.OrdersProvi
     greet: { kind: 'sync' },
     fail: { kind: 'sync' },
     hopToMain: { kind: 'sync' },
+    renders: { kind: 'sync' },
+    never: { kind: 'promise' },
+    askSlow: { kind: 'void' },
     cartCount: { kind: 'value', get: 'getCartCount', listen: 'addOnCartCountChangedListener' },
   },
   known: () => {

@@ -338,6 +338,32 @@ namespace margelo::nitro::appcontracts::swift_bridge {
     });
   }
 
+  Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) noexcept {
+    try {
+      return Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>::withValue(callback.callSync());
+    } catch (...) {
+      return Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Promise<Promise<swift::String>> callAsync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) {
+    return callback.callAsync();
+  }
+
+  void callAndForget_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) {
+    callback.callAndForget();
+  }
+
+  Callback_Promise_swift__String_ create_Callback_Promise_swift__String_(std::function<Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>()> closure) {
+    return Callback_Promise_swift__String_::make([closure = std::move(closure)]() -> Promise<swift::String> {
+      auto __result = closure();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      return std::move(__result.value());
+    });
+  }
+
   Result<void, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_void_double(const Callback_void_double& callback, double param0) noexcept {
     try {
       callback.callSync(param0);
@@ -473,32 +499,6 @@ namespace margelo::nitro::appcontracts::swift_bridge {
           return closure(param0, __outResult);
         });
       });
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-      return std::move(__result.value());
-    });
-  }
-
-  Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) noexcept {
-    try {
-      return Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>::withValue(callback.callSync());
-    } catch (...) {
-      return Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>::withError(std::current_exception());
-    }
-  }
-
-  Promise<Promise<swift::String>> callAsync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) {
-    return callback.callAsync();
-  }
-
-  void callAndForget_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) {
-    callback.callAndForget();
-  }
-
-  Callback_Promise_swift__String_ create_Callback_Promise_swift__String_(std::function<Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>()> closure) {
-    return Callback_Promise_swift__String_::make([closure = std::move(closure)]() -> Promise<swift::String> {
-      auto __result = closure();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

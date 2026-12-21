@@ -26,6 +26,8 @@
 #include <AppContractsCore/private/JCallback_double.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <AppContractsCore/private/JCallback_Promise_std__string_.hpp>
+#include <AppContractsCore/private/JCallback_void.hpp>
 #include <AppContractsCore/private/JCallback_ValueSubscription_Callback_void_double____cartCount_____.hpp>
 #include <AppContractsCore/private/JValueSubscription.hpp>
 #include <AppContractsCore/private/JCallback_void_double.hpp>
@@ -38,10 +40,10 @@ namespace margelo::nitro::appcontracts {
   struct JOrdersProvider final : public jni::JavaClass<JOrdersProvider> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/appcontracts/OrdersProvider;";
 
-    static jni::local_ref<JOrdersProvider> create(jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> whoAnswers, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_Summary__Order::JavaPart>> summarize, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_std__string::JavaPart>> note, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__vector_std__string_::JavaPart>> notes, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>> greet, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>> fail, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> hopToMain, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>> getCartCount, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_double____cartCount_____::JavaPart>> addOnCartCountChangedListener) {
+    static jni::local_ref<JOrdersProvider> create(jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> whoAnswers, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_Summary__Order::JavaPart>> summarize, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_std__string::JavaPart>> note, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__vector_std__string_::JavaPart>> notes, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>> greet, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>> fail, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> hopToMain, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>> renders, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_std__string_::JavaPart>> never, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void::JavaPart>> askSlow, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>> getCartCount, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_double____cartCount_____::JavaPart>> addOnCartCountChangedListener) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JOrdersProvider(jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_Summary__Order::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__vector_std__string_::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_double____cartCount_____::JavaPart>>)>("fromCpp");
-      return create(clazz, whoAnswers, summarize, note, notes, greet, fail, hopToMain, getCartCount, addOnCartCountChangedListener);
+      static const auto create = clazz->getStaticMethod<JOrdersProvider(jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_Summary__Order::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__vector_std__string_::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_std__string_::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_void::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>>, jni::alias_ref<JCallback<margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_double____cartCount_____::JavaPart>>)>("fromCpp");
+      return create(clazz, whoAnswers, summarize, note, notes, greet, fail, hopToMain, renders, never, askSlow, getCartCount, addOnCartCountChangedListener);
     }
 
     jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> getWhoAnswers() const {
@@ -76,6 +78,21 @@ namespace margelo::nitro::appcontracts {
 
     jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>> getHopToMain() const {
       static const auto field = javaClassStatic()->getField<JCallback<margelo::nitro::appcontracts::JCallback_std__string::JavaPart>>("hopToMain");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>> getRenders() const {
+      static const auto field = javaClassStatic()->getField<JCallback<margelo::nitro::appcontracts::JCallback_double::JavaPart>>("renders");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_Promise_std__string_::JavaPart>> getNever() const {
+      static const auto field = javaClassStatic()->getField<JCallback<margelo::nitro::appcontracts::JCallback_Promise_std__string_::JavaPart>>("never");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_void::JavaPart>> getAskSlow() const {
+      static const auto field = javaClassStatic()->getField<JCallback<margelo::nitro::appcontracts::JCallback_void::JavaPart>>("askSlow");
       return getFieldValue(field);
     }
 

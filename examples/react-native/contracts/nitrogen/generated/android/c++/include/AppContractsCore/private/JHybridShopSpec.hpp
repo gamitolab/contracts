@@ -79,6 +79,7 @@ namespace margelo::nitro::appcontracts {
     void trackEvent(const jni::local_ref<jni::JString>& name);
     jdouble eventCount();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> failLater(const jni::local_ref<jni::JString>& reason);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> slow();
     jni::local_ref<JSession> getSession();
     jni::local_ref<JValueSubscription> addOnSessionChangedListener(const jni::local_ref<JCallback<margelo::nitro::appcontracts::JCallback_void_Session::JavaPart>>& listener);
 

@@ -33,6 +33,7 @@ namespace margelo::nitro::appcontracts {
       clazz.registerHybridMethod("trackEvent", &JHybridShopSpec::trackEvent);
       clazz.registerHybridMethod("eventCount", &JHybridShopSpec::eventCount);
       clazz.registerHybridMethod("failLater", &JHybridShopSpec::failLater);
+      clazz.registerHybridMethod("slow", &JHybridShopSpec::slow);
       clazz.registerHybridMethod("getSession", &JHybridShopSpec::getSession);
       clazz.registerHybridMethod("addOnSessionChangedListener", &JHybridShopSpec::addOnSessionChangedListener);
     });
@@ -103,6 +104,11 @@ namespace margelo::nitro::appcontracts {
   jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> JHybridShopSpec::failLater(const jni::local_ref<jni::JString>& reason) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>>(jni::alias_ref<jni::JString> /* reason */)>("failLater");
     auto __result = __method(_javaPart, CxxPart::getClass(), reason);
+    return __result;
+  }
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> JHybridShopSpec::slow() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>>()>("slow");
+    auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
   jni::local_ref<JSession> JHybridShopSpec::getSession() {

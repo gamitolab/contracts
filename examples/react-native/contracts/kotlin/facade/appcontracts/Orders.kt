@@ -14,7 +14,7 @@ import com.gamitolab.contracts.ProvidedValue
 /** The `Orders` contract. Pass `Orders` to `Contracts.provide` and `Contracts.consume`. */
 object Orders : Contract<OrdersProvider, OrdersConsumer, OrdersFunctions>() {
   override val name: String = "Orders"
-  override val hash: String = "ebff3ffabd3f63504ceec4262d5b175c406eb629bb71af7c8ab533e1677e81c6"
+  override val hash: String = "f76cb9ad299d237d491f2aea3d9f298fb54ca37d89bee992f877d183d7491e47"
   override fun consumer(target: ConsumerTarget): OrdersConsumer = OrdersConsumer(target)
 }
 
@@ -32,6 +32,9 @@ interface OrdersProvider {
   fun greet(key: String): String
   fun fail(reason: String): String
   fun hopToMain(): String
+  fun renders(): Double
+  suspend fun never(): String
+  fun askSlow()
   val cartCount: ProvidedValue<Double>
 }
 
@@ -58,6 +61,15 @@ class OrdersConsumer internal constructor(private val target: ConsumerTarget) {
   fun hopToMain(): String =
     ContractCall.sync(Orders, "hopToMain", target, { it.hopToMain() }, { it.hopToMain() })
 
+  fun renders(): Double =
+    ContractCall.sync(Orders, "renders", target, { it.renders() }, { it.renders() })
+
+  suspend fun never(): String =
+    ContractCall.promise(Orders, "never", target, { it.never() }, { it.never() })
+
+  fun askSlow(): Unit =
+    ContractCall.void(Orders, "askSlow", target, { it.askSlow() }, { it.askSlow() })
+
   val cartCount: ConsumedValue<Double>
     get() = ContractCall.value(Orders, "cartCount", target, { it.cartCount }, { it.cartCount })
 }
@@ -71,5 +83,8 @@ class OrdersFunctions internal constructor(
   internal val greet: (String) -> String,
   internal val fail: (String) -> String,
   internal val hopToMain: () -> String,
+  internal val renders: () -> Double,
+  internal val never: suspend () -> String,
+  internal val askSlow: () -> Unit,
   internal val cartCount: JSValueSource<Double>,
 )

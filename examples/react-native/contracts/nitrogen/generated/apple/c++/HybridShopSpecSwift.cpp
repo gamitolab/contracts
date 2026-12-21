@@ -75,6 +75,16 @@ namespace margelo::nitro::appcontracts {
     return std::move(__result.value());
   }
 
+  Promise<swift::String> HybridShopSpecSwift::slow() {
+    auto __result = withCxxResult<Promise<swift::String>>([&](void* __outResult) {
+      return _swiftPart.slow(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   ::AppContractsCore::Session HybridShopSpecSwift::getSession() {
     auto __result = receiveSwiftResult<::AppContractsCore::Session>([&](const void* __onResult) {
       return _swiftPart.getSession(__onResult);
@@ -105,6 +115,7 @@ namespace margelo::nitro::appcontracts {
       clazz.registerHybridMethod("trackEvent", &HybridShopSpecSwift::trackEvent);
       clazz.registerHybridMethod("eventCount", &HybridShopSpecSwift::eventCount);
       clazz.registerHybridMethod("failLater", &HybridShopSpecSwift::failLater);
+      clazz.registerHybridMethod("slow", &HybridShopSpecSwift::slow);
       clazz.registerHybridMethod("getSession", &HybridShopSpecSwift::getSession);
       clazz.registerHybridMethod("addOnSessionChangedListener", &HybridShopSpecSwift::addOnSessionChangedListener);
     });

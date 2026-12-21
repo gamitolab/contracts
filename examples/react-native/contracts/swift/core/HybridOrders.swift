@@ -56,6 +56,25 @@ final class HybridOrders: HybridOrdersSpec {
     return result
   }
 
+  func renders() throws -> Double {
+    let consumer = self.consumer
+    let result = try ContractCore.fromJS(AppContracts.Orders.self, member: "renders") { try consumer.renders() }
+    return result
+  }
+
+  func never() throws -> any Promise<String> {
+    let consumer = self.consumer
+    return .async { @MainActor in
+      let result = try await consumer.never()
+      return result
+    }
+  }
+
+  func askSlow() throws {
+    let consumer = self.consumer
+    try ContractCore.sendFromJS(AppContracts.Orders.self, member: "askSlow") { try consumer.askSlow() }
+  }
+
   func getCartCount() throws -> Double {
     let value = try ContractCore.readFromJS(consumer.cartCount)
     return value
@@ -98,6 +117,15 @@ final class HybridOrders: HybridOrdersSpec {
       },
       hopToMain: {
         try ContractCore.callJS(js, AppContracts.Orders.self, member: "hopToMain") { try provider.hopToMain.callSync() }
+      },
+      renders: {
+        try ContractCore.callJS(js, AppContracts.Orders.self, member: "renders") { try provider.renders.callSync() }
+      },
+      never: {
+        do { return try await provider.never.callAsync().await().await() } catch { throw ContractCore.providerFailed(AppContracts.Orders.self, member: "never", error) }
+      },
+      askSlow: {
+        try ContractCore.sendToJS(js, AppContracts.Orders.self, member: "askSlow") { try provider.askSlow.callSync() }
       },
       cartCount: ContractCore.jsValue(js, AppContracts.Orders.self, member: "cartCount",
         read: { try provider.getCartCount.callSync() },

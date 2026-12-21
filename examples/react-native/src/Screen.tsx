@@ -13,7 +13,7 @@ export function Screen({ label, runChecks = false }: { label: string; runChecks?
   const renders = useRef(0)
   renders.current += 1
 
-  useProvide(Orders, { ...useMemo(() => ordersFor(`screen:${label}`), [label]), cartCount: count })
+  useProvide(Orders, { ...useMemo(() => ordersFor(`screen:${label}`), [label]), renders: () => renders.current, cartCount: count })
 
   useEffect(() => {
     if (!runChecks) return void results.ready(label)

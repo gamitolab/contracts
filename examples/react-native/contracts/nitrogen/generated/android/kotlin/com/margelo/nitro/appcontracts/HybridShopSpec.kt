@@ -58,6 +58,10 @@ abstract class HybridShopSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun slow(): Promise<String>
+
+  @DoNotStrip
+  @Keep
   abstract fun getSession(): Session
 
   @DoNotStrip

@@ -17,7 +17,9 @@ import com.gamitolab.contracts.ContractFailureReason
 import com.gamitolab.contracts.Contracts
 import com.gamitolab.contracts.ProvidedValue
 import com.gamitolab.contracts.reactnative.contractSurfaceId
+import com.facebook.react.ReactApplication
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -25,6 +27,8 @@ import kotlinx.coroutines.launch
 class AppShop : ShopProvider {
   override val session = ProvidedValue(Session(userId = "u-1", signedIn = false))
   private var events = 0
+  var slowAnswers = 0
+    private set
 
   override fun translate(key: String) = if (key == "hello") "hola" else key
 
@@ -42,6 +46,12 @@ class AppShop : ShopProvider {
   override fun eventCount() = events.toDouble()
 
   override suspend fun failLater(reason: String): String = throw IllegalStateException(reason)
+
+  override suspend fun slow(): String {
+    delay(1000)
+    slowAnswers += 1
+    return "late"
+  }
 }
 
 /** Runs every kind of call from the app to React once React is ready, and prints one line per check. */
@@ -120,12 +130,42 @@ class Checks(private val activity: MainActivity) : ResultsProvider {
       val id = first.reactView.contractSurfaceId ?: return@check "screen A has no surface id"
       expect(Contracts.consume(Orders, surface = id).whoAnswers(), "screen:A")
     }
+    val covered = Contracts.consume(Orders, surface = first.reactView.contractSurfaceId ?: "none")
+    val before = covered.renders()
+    check("covered-screen-does-not-render") {
+      for (name in listOf("u-3", "u-4", "u-5")) {
+        shop.session.set(Session(name, signedIn = true))
+        delay(100)
+      }
+      expect(covered.renders(), before)
+    }
     activity.back()
     delay(700)
+    check("shown-again-it-renders-once") { expect(covered.renders(), before + 1) }
     check("back-to-the-first-screen") { expect(orders.whoAnswers(), "screen:A") }
     activity.show(Fragment())
     delay(700)
     check("module-answers-when-no-screen-is-visible") { expect(orders.whoAnswers(), "module") }
     activity.back()
+    delay(700)
+
+    shop.session.set(Session("u-1", signedIn = false))
+    val pending = activity.lifecycleScope.async { runCatching { orders.never() } }
+    orders.askSlow()
+    delay(200)
+    waiting.remove("A")
+    check("reload-fails-the-call-in-flight") {
+      (activity.application as ReactApplication).reactHost!!.reload("contracts example")
+      val failure = pending.await().exceptionOrNull() as? ContractException ?: return@check "it answered"
+      expect(failure.reason, ContractFailureReason.RuntimeGone)
+    }
+    signal("A").await()
+    delay(700)
+    check("after-a-reload-react-answers-again") { expect(orders.whoAnswers(), "screen:A") }
+    check("after-a-reload-values-flow") { expect(orders.cartCount.current, 3.0) }
+    delay(1000)
+    check("a-late-answer-to-the-runtime-that-ended-is-dropped") {
+      expect(shop.slowAnswers, 1) ?: expect(orders.whoAnswers(), "screen:A")
+    }
   }
 }

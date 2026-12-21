@@ -38,6 +38,9 @@ data class ShopProvider(
   val failLater: Callback<(reason: String) -> Promise<String>>,
   @DoNotStrip
   @Keep
+  val slow: Callback<() -> Promise<String>>,
+  @DoNotStrip
+  @Keep
   val getSession: Callback<() -> Session>,
   @DoNotStrip
   @Keep
@@ -52,6 +55,7 @@ data class ShopProvider(
       && this.trackEvent == other.trackEvent
       && this.eventCount == other.eventCount
       && this.failLater == other.failLater
+      && this.slow == other.slow
       && this.getSession == other.getSession
       && this.addOnSessionChangedListener == other.addOnSessionChangedListener
   }
@@ -63,6 +67,7 @@ data class ShopProvider(
     result = 31 * result + this.trackEvent.hashCode()
     result = 31 * result + this.eventCount.hashCode()
     result = 31 * result + this.failLater.hashCode()
+    result = 31 * result + this.slow.hashCode()
     result = 31 * result + this.getSession.hashCode()
     result = 31 * result + this.addOnSessionChangedListener.hashCode()
     return result
@@ -76,8 +81,8 @@ data class ShopProvider(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(translate: Callback<(key: String) -> String>, quote: Callback<(order: Order) -> Quote>, getAccessToken: Callback<() -> Promise<String>>, trackEvent: Callback<(name: String) -> Unit>, eventCount: Callback<() -> Double>, failLater: Callback<(reason: String) -> Promise<String>>, getSession: Callback<() -> Session>, addOnSessionChangedListener: Callback<(listener: Callback<(session: Session) -> Unit>) -> ValueSubscription>): ShopProvider {
-      return ShopProvider(translate, quote, getAccessToken, trackEvent, eventCount, failLater, getSession, addOnSessionChangedListener)
+    private fun fromCpp(translate: Callback<(key: String) -> String>, quote: Callback<(order: Order) -> Quote>, getAccessToken: Callback<() -> Promise<String>>, trackEvent: Callback<(name: String) -> Unit>, eventCount: Callback<() -> Double>, failLater: Callback<(reason: String) -> Promise<String>>, slow: Callback<() -> Promise<String>>, getSession: Callback<() -> Session>, addOnSessionChangedListener: Callback<(listener: Callback<(session: Session) -> Unit>) -> ValueSubscription>): ShopProvider {
+      return ShopProvider(translate, quote, getAccessToken, trackEvent, eventCount, failLater, slow, getSession, addOnSessionChangedListener)
     }
   }
 }

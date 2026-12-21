@@ -35,6 +35,9 @@ namespace margelo::nitro::appcontracts {
       clazz.registerHybridMethod("greet", &JHybridOrdersSpec::greet);
       clazz.registerHybridMethod("fail", &JHybridOrdersSpec::fail);
       clazz.registerHybridMethod("hopToMain", &JHybridOrdersSpec::hopToMain);
+      clazz.registerHybridMethod("renders", &JHybridOrdersSpec::renders);
+      clazz.registerHybridMethod("never", &JHybridOrdersSpec::never);
+      clazz.registerHybridMethod("askSlow", &JHybridOrdersSpec::askSlow);
       clazz.registerHybridMethod("getCartCount", &JHybridOrdersSpec::getCartCount);
       clazz.registerHybridMethod("addOnCartCountChangedListener", &JHybridOrdersSpec::addOnCartCountChangedListener);
     });
@@ -111,6 +114,20 @@ namespace margelo::nitro::appcontracts {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("hopToMain");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
+  }
+  jdouble JHybridOrdersSpec::renders() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jdouble()>("renders");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> JHybridOrdersSpec::never() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>>()>("never");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridOrdersSpec::askSlow() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("askSlow");
+    __method(_javaPart, CxxPart::getClass());
   }
   jdouble JHybridOrdersSpec::getCartCount() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jdouble()>("getCartCount");

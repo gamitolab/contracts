@@ -21,9 +21,10 @@ namespace margelo::nitro {
     auto __trackEvent = JSIConverter<Callback<void(const swift::String&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "trackEvent")));
     auto __eventCount = JSIConverter<Callback<double()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "eventCount")));
     auto __failLater = JSIConverter<Callback<Promise<swift::String>(const swift::String&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "failLater")));
+    auto __slow = JSIConverter<Callback<Promise<swift::String>()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "slow")));
     auto __getSession = JSIConverter<Callback<::AppContractsCore::Session()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getSession")));
     auto __addOnSessionChangedListener = JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(const ::AppContractsCore::Session&)>&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnSessionChangedListener")));
-    return ::AppContractsCore::ShopProvider::init_cxx(std::addressof(__translate), std::addressof(__quote), std::addressof(__getAccessToken), std::addressof(__trackEvent), std::addressof(__eventCount), std::addressof(__failLater), std::addressof(__getSession), std::addressof(__addOnSessionChangedListener));
+    return ::AppContractsCore::ShopProvider::init_cxx(std::addressof(__translate), std::addressof(__quote), std::addressof(__getAccessToken), std::addressof(__trackEvent), std::addressof(__eventCount), std::addressof(__failLater), std::addressof(__slow), std::addressof(__getSession), std::addressof(__addOnSessionChangedListener));
   }
 
   jsi::Value JSIConverter<::AppContractsCore::ShopProvider>::toJSI(jsi::Runtime& runtime, const ::AppContractsCore::ShopProvider& value) {
@@ -46,6 +47,9 @@ namespace margelo::nitro {
     object.setProperty(runtime, PropNameIDCache::get(runtime, "failLater"), JSIConverter<Callback<Promise<swift::String>(const swift::String&)>>::toJSI(runtime, makeCxxValue<Callback<Promise<swift::String>(const swift::String&)>>([&](void* __outResult) {
       value.getFailLater_cxx(__outResult);
     })));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "slow"), JSIConverter<Callback<Promise<swift::String>()>>::toJSI(runtime, makeCxxValue<Callback<Promise<swift::String>()>>([&](void* __outResult) {
+      value.getSlow_cxx(__outResult);
+    })));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "getSession"), JSIConverter<Callback<::AppContractsCore::Session()>>::toJSI(runtime, makeCxxValue<Callback<::AppContractsCore::Session()>>([&](void* __outResult) {
       value.getGetSession_cxx(__outResult);
     })));
@@ -59,7 +63,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "translate"))) && JSIConverter<Callback<::AppContractsCore::Quote(const ::AppContractsCore::Order&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "quote"))) && JSIConverter<Callback<Promise<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getAccessToken"))) && JSIConverter<Callback<void(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "trackEvent"))) && JSIConverter<Callback<double()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "eventCount"))) && JSIConverter<Callback<Promise<swift::String>(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "failLater"))) && JSIConverter<Callback<::AppContractsCore::Session()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getSession"))) && JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(const ::AppContractsCore::Session&)>&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnSessionChangedListener")));
+    return JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "translate"))) && JSIConverter<Callback<::AppContractsCore::Quote(const ::AppContractsCore::Order&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "quote"))) && JSIConverter<Callback<Promise<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getAccessToken"))) && JSIConverter<Callback<void(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "trackEvent"))) && JSIConverter<Callback<double()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "eventCount"))) && JSIConverter<Callback<Promise<swift::String>(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "failLater"))) && JSIConverter<Callback<Promise<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "slow"))) && JSIConverter<Callback<::AppContractsCore::Session()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getSession"))) && JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(const ::AppContractsCore::Session&)>&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnSessionChangedListener")));
   }
 
 } // namespace margelo::nitro

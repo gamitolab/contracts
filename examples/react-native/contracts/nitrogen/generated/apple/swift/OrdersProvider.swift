@@ -18,10 +18,13 @@ public struct OrdersProvider: Sendable {
   public let greet: any Callback<(/* key */ String), String>
   public let fail: any Callback<(/* reason */ String), String>
   public let hopToMain: any Callback<(), String>
+  public let renders: any Callback<(), Double>
+  public let never: any Callback<(), any Promise<String>>
+  public let askSlow: any Callback<(), Void>
   public let getCartCount: any Callback<(), Double>
   public let addOnCartCountChangedListener: any Callback<(/* listener */ any Callback<(/* cartCount */ Double), Void>), ValueSubscription>
 
-  public init(whoAnswers: any Callback<(), String>, summarize: any Callback<(/* order */ Order), any Promise<Summary>>, note: any Callback<(/* text */ String), Void>, notes: any Callback<(), [String]>, greet: any Callback<(/* key */ String), String>, fail: any Callback<(/* reason */ String), String>, hopToMain: any Callback<(), String>, getCartCount: any Callback<(), Double>, addOnCartCountChangedListener: any Callback<(/* listener */ any Callback<(/* cartCount */ Double), Void>), ValueSubscription>) {
+  public init(whoAnswers: any Callback<(), String>, summarize: any Callback<(/* order */ Order), any Promise<Summary>>, note: any Callback<(/* text */ String), Void>, notes: any Callback<(), [String]>, greet: any Callback<(/* key */ String), String>, fail: any Callback<(/* reason */ String), String>, hopToMain: any Callback<(), String>, renders: any Callback<(), Double>, never: any Callback<(), any Promise<String>>, askSlow: any Callback<(), Void>, getCartCount: any Callback<(), Double>, addOnCartCountChangedListener: any Callback<(/* listener */ any Callback<(/* cartCount */ Double), Void>), ValueSubscription>) {
     self.whoAnswers = whoAnswers
     self.summarize = summarize
     self.note = note
@@ -29,13 +32,16 @@ public struct OrdersProvider: Sendable {
     self.greet = greet
     self.fail = fail
     self.hopToMain = hopToMain
+    self.renders = renders
+    self.never = never
+    self.askSlow = askSlow
     self.getCartCount = getCartCount
     self.addOnCartCountChangedListener = addOnCartCountChangedListener
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ whoAnswers: UnsafeRawPointer, _ summarize: UnsafeRawPointer, _ note: UnsafeRawPointer, _ notes: UnsafeRawPointer, _ greet: UnsafeRawPointer, _ fail: UnsafeRawPointer, _ hopToMain: UnsafeRawPointer, _ getCartCount: UnsafeRawPointer, _ addOnCartCountChangedListener: UnsafeRawPointer) -> Self {
-    return Self(whoAnswers: whoAnswers.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String.self), summarize: summarize.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise___AppContractsCore__Summary____AppContractsCore__Order.self), note: note.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_void_swift__String.self), notes: notes.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__Array_swift__String_.self), greet: greet.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), fail: fail.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), hopToMain: hopToMain.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String.self), getCartCount: getCartCount.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self), addOnCartCountChangedListener: addOnCartCountChangedListener.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__ValueSubscription_Callback_void_double__.self))
+  public static func init_cxx(_ whoAnswers: UnsafeRawPointer, _ summarize: UnsafeRawPointer, _ note: UnsafeRawPointer, _ notes: UnsafeRawPointer, _ greet: UnsafeRawPointer, _ fail: UnsafeRawPointer, _ hopToMain: UnsafeRawPointer, _ renders: UnsafeRawPointer, _ never: UnsafeRawPointer, _ askSlow: UnsafeRawPointer, _ getCartCount: UnsafeRawPointer, _ addOnCartCountChangedListener: UnsafeRawPointer) -> Self {
+    return Self(whoAnswers: whoAnswers.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String.self), summarize: summarize.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise___AppContractsCore__Summary____AppContractsCore__Order.self), note: note.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_void_swift__String.self), notes: notes.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__Array_swift__String_.self), greet: greet.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), fail: fail.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), hopToMain: hopToMain.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String.self), renders: renders.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self), never: never.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self), askSlow: askSlow.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_void.self), getCartCount: getCartCount.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self), addOnCartCountChangedListener: addOnCartCountChangedListener.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__ValueSubscription_Callback_void_double__.self))
   }
 
   @_spi(NitroCxx)
@@ -71,6 +77,21 @@ public struct OrdersProvider: Sendable {
   @_spi(NitroCxx)
   public borrowing func getHopToMain_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
     __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String.self, repeating: self.hopToMain.toCpp(), count: 1)
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getRenders_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
+    __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self, repeating: self.renders.toCpp(), count: 1)
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getNever_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
+    __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self, repeating: self.never.toCpp(), count: 1)
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getAskSlow_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
+    __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_void.self, repeating: self.askSlow.toCpp(), count: 1)
   }
 
   @_spi(NitroCxx)

@@ -52,6 +52,14 @@ final class HybridShop: HybridShopSpec {
     }
   }
 
+  func slow() throws -> any Promise<String> {
+    let consumer = self.consumer
+    return .async { @MainActor in
+      let result = try await consumer.slow()
+      return result
+    }
+  }
+
   func getSession() throws -> Session {
     let value = try ContractCore.readFromJS(consumer.session)
     return toWireSession(value)
@@ -91,6 +99,9 @@ final class HybridShop: HybridShopSpec {
       },
       failLater: { reason in
         do { return try await provider.failLater.callAsync(reason).await().await() } catch { throw ContractCore.providerFailed(AppContracts.Shop.self, member: "failLater", error) }
+      },
+      slow: {
+        do { return try await provider.slow.callAsync().await().await() } catch { throw ContractCore.providerFailed(AppContracts.Shop.self, member: "slow", error) }
       },
       session: ContractCore.jsValue(js, AppContracts.Shop.self, member: "session",
         read: { toFacadeSession(try provider.getSession.callSync()) },

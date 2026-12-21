@@ -4,6 +4,7 @@
 package com.margelo.nitro.appcontracts
 
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
 import com.gamitolab.contracts.ContractCore
 import com.gamitolab.contracts.InternalContractsApi
@@ -21,6 +22,14 @@ class HybridRegistration internal constructor(private val provision: Provision) 
 /** One static per contract; each delegates to the contract's adapter. */
 class HybridContracts : HybridContractsSpec() {
   companion object : HybridContractsSpec.Companion {
+    init {
+      // Nitro looks up the class of a promise callback on the thread that calls the first one. When a runtime ends
+      // with a promise pending, that is a thread of the JavaScript engine, which cannot see the classes of the
+      // app, and the process aborts. These two calls look both classes up here.
+      Promise.resolved(Unit).then {}
+      Promise.rejected<Unit>(IllegalStateException()).catch {}
+    }
+
     override fun connect(drain: Callback<() -> Unit>, surfaceChanged: Callback<(id: String, isActive: Boolean) -> Unit>) =
       ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) })
 

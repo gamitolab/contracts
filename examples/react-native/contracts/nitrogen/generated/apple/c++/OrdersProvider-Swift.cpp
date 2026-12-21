@@ -22,9 +22,12 @@ namespace margelo::nitro {
     auto __greet = JSIConverter<Callback<swift::String(const swift::String&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "greet")));
     auto __fail = JSIConverter<Callback<swift::String(const swift::String&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "fail")));
     auto __hopToMain = JSIConverter<Callback<swift::String()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "hopToMain")));
+    auto __renders = JSIConverter<Callback<double()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "renders")));
+    auto __never = JSIConverter<Callback<Promise<swift::String>()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "never")));
+    auto __askSlow = JSIConverter<Callback<void()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "askSlow")));
     auto __getCartCount = JSIConverter<Callback<double()>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getCartCount")));
     auto __addOnCartCountChangedListener = JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(double)>&)>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnCartCountChangedListener")));
-    return ::AppContractsCore::OrdersProvider::init_cxx(std::addressof(__whoAnswers), std::addressof(__summarize), std::addressof(__note), std::addressof(__notes), std::addressof(__greet), std::addressof(__fail), std::addressof(__hopToMain), std::addressof(__getCartCount), std::addressof(__addOnCartCountChangedListener));
+    return ::AppContractsCore::OrdersProvider::init_cxx(std::addressof(__whoAnswers), std::addressof(__summarize), std::addressof(__note), std::addressof(__notes), std::addressof(__greet), std::addressof(__fail), std::addressof(__hopToMain), std::addressof(__renders), std::addressof(__never), std::addressof(__askSlow), std::addressof(__getCartCount), std::addressof(__addOnCartCountChangedListener));
   }
 
   jsi::Value JSIConverter<::AppContractsCore::OrdersProvider>::toJSI(jsi::Runtime& runtime, const ::AppContractsCore::OrdersProvider& value) {
@@ -50,6 +53,15 @@ namespace margelo::nitro {
     object.setProperty(runtime, PropNameIDCache::get(runtime, "hopToMain"), JSIConverter<Callback<swift::String()>>::toJSI(runtime, makeCxxValue<Callback<swift::String()>>([&](void* __outResult) {
       value.getHopToMain_cxx(__outResult);
     })));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "renders"), JSIConverter<Callback<double()>>::toJSI(runtime, makeCxxValue<Callback<double()>>([&](void* __outResult) {
+      value.getRenders_cxx(__outResult);
+    })));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "never"), JSIConverter<Callback<Promise<swift::String>()>>::toJSI(runtime, makeCxxValue<Callback<Promise<swift::String>()>>([&](void* __outResult) {
+      value.getNever_cxx(__outResult);
+    })));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "askSlow"), JSIConverter<Callback<void()>>::toJSI(runtime, makeCxxValue<Callback<void()>>([&](void* __outResult) {
+      value.getAskSlow_cxx(__outResult);
+    })));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "getCartCount"), JSIConverter<Callback<double()>>::toJSI(runtime, makeCxxValue<Callback<double()>>([&](void* __outResult) {
       value.getGetCartCount_cxx(__outResult);
     })));
@@ -63,7 +75,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<Callback<swift::String()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "whoAnswers"))) && JSIConverter<Callback<Promise<::AppContractsCore::Summary>(const ::AppContractsCore::Order&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "summarize"))) && JSIConverter<Callback<void(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "note"))) && JSIConverter<Callback<swift::Array<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "notes"))) && JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "greet"))) && JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "fail"))) && JSIConverter<Callback<swift::String()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "hopToMain"))) && JSIConverter<Callback<double()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getCartCount"))) && JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(double)>&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnCartCountChangedListener")));
+    return JSIConverter<Callback<swift::String()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "whoAnswers"))) && JSIConverter<Callback<Promise<::AppContractsCore::Summary>(const ::AppContractsCore::Order&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "summarize"))) && JSIConverter<Callback<void(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "note"))) && JSIConverter<Callback<swift::Array<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "notes"))) && JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "greet"))) && JSIConverter<Callback<swift::String(const swift::String&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "fail"))) && JSIConverter<Callback<swift::String()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "hopToMain"))) && JSIConverter<Callback<double()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "renders"))) && JSIConverter<Callback<Promise<swift::String>()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "never"))) && JSIConverter<Callback<void()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "askSlow"))) && JSIConverter<Callback<double()>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "getCartCount"))) && JSIConverter<Callback<::AppContractsCore::ValueSubscription(const Callback<void(double)>&)>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "addOnCartCountChangedListener")));
   }
 
 } // namespace margelo::nitro

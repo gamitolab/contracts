@@ -7,7 +7,7 @@ public enum Orders: Contract {
   public typealias Consumer = OrdersConsumer
   public typealias Functions = OrdersFunctions
   public static let name = "Orders"
-  public static let hash = "ebff3ffabd3f63504ceec4262d5b175c406eb629bb71af7c8ab533e1677e81c6"
+  public static let hash = "f76cb9ad299d237d491f2aea3d9f298fb54ca37d89bee992f877d183d7491e47"
   public static func consumer(_ target: ConsumerTarget) -> OrdersConsumer { OrdersConsumer(target) }
 }
 
@@ -31,6 +31,9 @@ public protocol OrdersProvider: AnyObject {
   func greet(key: String) -> String
   func fail(reason: String) -> String
   func hopToMain() -> String
+  func renders() -> Double
+  func never() async throws -> String
+  func askSlow()
   var cartCount: ProvidedValue<Double> { get }
 }
 
@@ -85,6 +88,24 @@ public struct OrdersConsumer: Sendable {
       js: { try $0.hopToMain() })
   }
 
+  public func renders() throws -> Double {
+    try ContractCall.sync(Orders.self, member: "renders", target,
+      host: { $0.renders() },
+      js: { try $0.renders() })
+  }
+
+  public func never() async throws -> String {
+    try await ContractCall.promise(Orders.self, member: "never", target,
+      host: { try await $0.never() },
+      js: { try await $0.never() })
+  }
+
+  public func askSlow() throws {
+    try ContractCall.void(Orders.self, member: "askSlow", target,
+      host: { $0.askSlow() },
+      js: { try $0.askSlow() })
+  }
+
   public nonisolated var cartCount: ConsumedValue<Double> {
     ContractCall.value(Orders.self, member: "cartCount", target,
       host: { $0.cartCount },
@@ -101,9 +122,12 @@ public struct OrdersFunctions: Sendable {
   package let greet: @MainActor (String) throws -> String
   package let fail: @MainActor (String) throws -> String
   package let hopToMain: @MainActor () throws -> String
+  package let renders: @MainActor () throws -> Double
+  package let never: @Sendable () async throws -> String
+  package let askSlow: @Sendable () throws -> Void
   package let cartCount: JSValueSource<Double>
 
-  package init(whoAnswers: @escaping @MainActor () throws -> String, summarize: @escaping @Sendable (Order) async throws -> Summary, note: @escaping @Sendable (String) throws -> Void, notes: @escaping @MainActor () throws -> [String], greet: @escaping @MainActor (String) throws -> String, fail: @escaping @MainActor (String) throws -> String, hopToMain: @escaping @MainActor () throws -> String, cartCount: JSValueSource<Double>) {
+  package init(whoAnswers: @escaping @MainActor () throws -> String, summarize: @escaping @Sendable (Order) async throws -> Summary, note: @escaping @Sendable (String) throws -> Void, notes: @escaping @MainActor () throws -> [String], greet: @escaping @MainActor (String) throws -> String, fail: @escaping @MainActor (String) throws -> String, hopToMain: @escaping @MainActor () throws -> String, renders: @escaping @MainActor () throws -> Double, never: @escaping @Sendable () async throws -> String, askSlow: @escaping @Sendable () throws -> Void, cartCount: JSValueSource<Double>) {
     self.whoAnswers = whoAnswers
     self.summarize = summarize
     self.note = note
@@ -111,6 +135,9 @@ public struct OrdersFunctions: Sendable {
     self.greet = greet
     self.fail = fail
     self.hopToMain = hopToMain
+    self.renders = renders
+    self.never = never
+    self.askSlow = askSlow
     self.cartCount = cartCount
   }
 }

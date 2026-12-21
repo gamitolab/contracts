@@ -30,6 +30,7 @@ export declare class Shop extends HybridObject {
   trackEvent(name: string): void
   eventCount(): number
   failLater(reason: string): Promise<string>
+  slow(): Promise<string>
   getSession(): Session
   addOnSessionChangedListener(listener: (session: Session) => void): ValueSubscription
 }
@@ -42,6 +43,7 @@ export type ShopProvider = {
   trackEvent: (name: string) => void
   eventCount: () => number
   failLater: (reason: string) => Promise<string>
+  slow: () => Promise<string>
   getSession: () => Session
   addOnSessionChangedListener: (listener: (session: Session) => void) => ValueSubscription
 }

@@ -192,6 +192,16 @@ public final class HybridShopSpec_cxx {
     }
   }
 
+  public final func slow(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.slow()
+      __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Promise_swift__String.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func getSession(__onResult: UnsafeRawPointer) -> bridge.Result_void {
     do {
       let value = try __implementation.getSession()

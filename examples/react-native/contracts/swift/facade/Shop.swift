@@ -7,7 +7,7 @@ public enum Shop: Contract {
   public typealias Consumer = ShopConsumer
   public typealias Functions = ShopFunctions
   public static let name = "Shop"
-  public static let hash = "06ee45f76495a3e9af3a0d5d82b8adcd3d130195d883078f94e02f867d51eb5b"
+  public static let hash = "cf37ce7daee4f3fb6279a64bdc56310a43fb7a48a8db7094e4c736e36436e056"
   public static func consumer(_ target: ConsumerTarget) -> ShopConsumer { ShopConsumer(target) }
 }
 
@@ -52,6 +52,7 @@ public protocol ShopProvider: AnyObject {
   func trackEvent(name: String)
   func eventCount() -> Double
   func failLater(reason: String) async throws -> String
+  func slow() async throws -> String
   var session: ProvidedValue<Session> { get }
 }
 
@@ -100,6 +101,12 @@ public struct ShopConsumer: Sendable {
       js: { try await $0.failLater(reason) })
   }
 
+  public func slow() async throws -> String {
+    try await ContractCall.promise(Shop.self, member: "slow", target,
+      host: { try await $0.slow() },
+      js: { try await $0.slow() })
+  }
+
   public nonisolated var session: ConsumedValue<Session> {
     ContractCall.value(Shop.self, member: "session", target,
       host: { $0.session },
@@ -115,15 +122,17 @@ public struct ShopFunctions: Sendable {
   package let trackEvent: @Sendable (String) throws -> Void
   package let eventCount: @MainActor () throws -> Double
   package let failLater: @Sendable (String) async throws -> String
+  package let slow: @Sendable () async throws -> String
   package let session: JSValueSource<Session>
 
-  package init(translate: @escaping @MainActor (String) throws -> String, quote: @escaping @MainActor (Order) throws -> Quote, getAccessToken: @escaping @Sendable () async throws -> String, trackEvent: @escaping @Sendable (String) throws -> Void, eventCount: @escaping @MainActor () throws -> Double, failLater: @escaping @Sendable (String) async throws -> String, session: JSValueSource<Session>) {
+  package init(translate: @escaping @MainActor (String) throws -> String, quote: @escaping @MainActor (Order) throws -> Quote, getAccessToken: @escaping @Sendable () async throws -> String, trackEvent: @escaping @Sendable (String) throws -> Void, eventCount: @escaping @MainActor () throws -> Double, failLater: @escaping @Sendable (String) async throws -> String, slow: @escaping @Sendable () async throws -> String, session: JSValueSource<Session>) {
     self.translate = translate
     self.quote = quote
     self.getAccessToken = getAccessToken
     self.trackEvent = trackEvent
     self.eventCount = eventCount
     self.failLater = failLater
+    self.slow = slow
     self.session = session
   }
 }

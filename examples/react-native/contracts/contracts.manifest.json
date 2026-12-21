@@ -8,7 +8,7 @@
     {
       "name": "Orders",
       "source": "../src/orders.contract.ts",
-      "hash": "ebff3ffabd3f63504ceec4262d5b175c406eb629bb71af7c8ab533e1677e81c6"
+      "hash": "f76cb9ad299d237d491f2aea3d9f298fb54ca37d89bee992f877d183d7491e47"
     },
     {
       "name": "Results",
@@ -18,7 +18,7 @@
     {
       "name": "Shop",
       "source": "../src/shop.contract.ts",
-      "hash": "06ee45f76495a3e9af3a0d5d82b8adcd3d130195d883078f94e02f867d51eb5b"
+      "hash": "cf37ce7daee4f3fb6279a64bdc56310a43fb7a48a8db7094e4c736e36436e056"
     }
   ],
   "files": [
@@ -56,7 +56,7 @@
     },
     {
       "path": "js/orders.contract.generated.ts",
-      "sha256": "2f317cca4df0723fbd0ee880fff7f207bcb6a57d91a64ca94482c207043b1aa4"
+      "sha256": "f1ae1f18c391a94479af029ee6c7889b62a3a4041c2d5475c3a197de7e7f06ce"
     },
     {
       "path": "js/registry.d.ts",
@@ -68,15 +68,15 @@
     },
     {
       "path": "js/shop.contract.generated.ts",
-      "sha256": "cde2e1e6f114674063599682bc299c7d2427efc71986929ffa1a5486c434e1f6"
+      "sha256": "5cee1ba75680c4aa2e7333301db36bb54d491e9e9dc9b30912d4b76e2e8d18ef"
     },
     {
       "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "c7a480d779003829a4184f782aaa6b8cc104035666f290d27e4c648320d776f8"
+      "sha256": "9ec8e206e05d31a9d1c936d74acf08af839e37f0439d20eb0abad774258265c8"
     },
     {
       "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridOrders.kt",
-      "sha256": "8b124e39ed3ad889b0a8529aba4bdf38df490f1f08aa0528606f0b2832c79bec"
+      "sha256": "a6bf1b238c21149baff5950d7bfca6011117e4b874c225b8284e8918ec9d1808"
     },
     {
       "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridResults.kt",
@@ -84,11 +84,11 @@
     },
     {
       "path": "kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",
-      "sha256": "0dc8267a005db14939b5e92d0898e79b5d99c71f4dcada4d99cae2c206b07871"
+      "sha256": "a2cd2ed2db6010e6e88a0ad1f6edf6afc78f173902d4a128aa78a1dc2fc9345e"
     },
     {
       "path": "kotlin/facade/appcontracts/Orders.kt",
-      "sha256": "8e37d6d199b8b0f40fe1857599bb0cd07d11526387715e9e82b3393da95ba3d3"
+      "sha256": "22219a1024252be0dd22e0534d14a27580a10097658dd24a7c2acd0049f41ef8"
     },
     {
       "path": "kotlin/facade/appcontracts/Results.kt",
@@ -96,7 +96,7 @@
     },
     {
       "path": "kotlin/facade/appcontracts/Shop.kt",
-      "sha256": "4b1b4c6ac33e20003e40e01425773ab4b8fb5f959402df9e52c859877be3139d"
+      "sha256": "de0d9b83a8e413ac604ef6975a9b3c923074204b52090bb444a7826abcd8f728"
     },
     {
       "path": "nitro.json",
@@ -120,7 +120,7 @@
     },
     {
       "path": "specs/Orders.nitro.ts",
-      "sha256": "8243e352c2e21f81edcfc5cf14f8c2ef9f81100525c194e65e4ea19eaa715511"
+      "sha256": "0f63464a61e943325d96bc3d8c0f77adfacfcd5b6521f5205070de2a2892c013"
     },
     {
       "path": "specs/Results.nitro.ts",
@@ -128,7 +128,7 @@
     },
     {
       "path": "specs/Shop.nitro.ts",
-      "sha256": "c0deded859add88bc21db54b562d5e02d8d0ab87c50b98656b57785a68c0c255"
+      "sha256": "d4be27435d3fd6c7651c9c2c3e118a89d2af87bf9e0a333cee69aeeaf123da78"
     },
     {
       "path": "swift/core/HybridContracts.swift",
@@ -136,7 +136,7 @@
     },
     {
       "path": "swift/core/HybridOrders.swift",
-      "sha256": "155c3f88a6564a97d7587d1a66dee6cf7224f609b6322901c66522e2f7a2ed0e"
+      "sha256": "03c9297466ab60826b805378b508b0cc6e642c1b9d508a78cb0d16d98b973e58"
     },
     {
       "path": "swift/core/HybridResults.swift",
@@ -144,7 +144,7 @@
     },
     {
       "path": "swift/core/HybridShop.swift",
-      "sha256": "ba86f5afc4374672a8b9b4e4d278089c2a054ecac85624dd64e67bc36ad839dc"
+      "sha256": "f3fd8e86ca23a35ef3e1672929ed0e1747e218836d1b26a63ae04eae99f8a622"
     },
     {
       "path": "swift/facade/Exports.swift",
@@ -152,7 +152,7 @@
     },
     {
       "path": "swift/facade/Orders.swift",
-      "sha256": "d43f617baedcf1ce48a7aed13d0781fbd519e5e2da22291726b641a69ac4f9c7"
+      "sha256": "d017a6360b82190bd2ad9b44081c4c66829f7b208a833ea9ab77e2ec183a64d2"
     },
     {
       "path": "swift/facade/Results.swift",
@@ -160,7 +160,7 @@
     },
     {
       "path": "swift/facade/Shop.swift",
-      "sha256": "4354464a7a2bcc95c25f9212ce4bc26ce233c30be0746ec0bd2366dbbe1aba6f"
+      "sha256": "342b58f584bfbdb61fcda773bb082e8d304bb56bbf46e1ea3cb5de5b6a04c5be"
     }
   ]
 }

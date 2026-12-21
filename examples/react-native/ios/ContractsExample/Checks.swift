@@ -1,4 +1,5 @@
 import AppContracts
+import React
 import UIKit
 
 /// What the app provides to React.
@@ -8,6 +9,7 @@ final class AppShop: ShopProvider {
 
   let session = ProvidedValue(Session(userId: "u-1", signedIn: false))
   private var events = 0
+  private(set) var slowAnswers = 0
 
   func translate(key: String) -> String { key == "hello" ? "hola" : key }
   func quote(order: Order) -> Quote { Quote(subtotal: order.total, tax: order.total * 0.21) }
@@ -18,6 +20,11 @@ final class AppShop: ShopProvider {
   func trackEvent(name: String) { events += 1 }
   func eventCount() -> Double { Double(events) }
   func failLater(reason: String) async throws -> String { throw Declined(description: reason) }
+  func slow() async throws -> String {
+    try await Task.sleep(nanoseconds: 1_000_000_000)
+    slowAnswers += 1
+    return "late"
+  }
 }
 
 /// Runs every kind of call from the app to React once React is ready, and prints one line per check.
@@ -99,12 +106,37 @@ final class Checks: ResultsProvider {
       guard let id = navigation.viewControllers[0].view.contractSurfaceId else { return "screen A has no surface id" }
       return expect(try Contracts.consume(Orders.self, surface: id).whoAnswers(), "screen:A")
     }
+    let covered = navigation.viewControllers[0].view.contractSurfaceId.map { Contracts.consume(Orders.self, surface: $0) }
+    let before = try? covered?.renders()
+    await check("covered-screen-does-not-render") {
+      for name in ["u-3", "u-4", "u-5"] { shop.session.set(Session(userId: name, signedIn: true)); await settle(0.1) }
+      return expect(try covered?.renders(), before)
+    }
     navigation.popViewController(animated: false)
     await settle()
+    await check("shown-again-it-renders-once") { expect(try covered?.renders(), before.map { $0 + 1 }) }
     await check("back-to-the-first-screen") { expect(try orders.whoAnswers(), "screen:A") }
     navigation.pushViewController(UIViewController(), animated: false)
     await settle()
     await check("module-answers-when-no-screen-is-visible") { expect(try orders.whoAnswers(), "module") }
     navigation.popViewController(animated: false)
+    await settle()
+
+    shop.session.set(Session(userId: "u-1", signedIn: false))
+    let pending = Task { try await orders.never() }
+    try? orders.askSlow()
+    await settle(0.2)
+    await check("reload-fails-the-call-in-flight") {
+      RCTTriggerReloadCommandListeners("contracts example")
+      do { return "answered \(try await pending.value)" } catch let error as ContractError { return expect(error.reason, .runtimeGone) }
+    }
+    await ready("A")
+    await settle()
+    await check("after-a-reload-react-answers-again") { expect(try orders.whoAnswers(), "screen:A") }
+    await check("after-a-reload-values-flow") { expect(try orders.cartCount.current, 3) }
+    await settle(1)
+    await check("a-late-answer-to-the-runtime-that-ended-is-dropped") {
+      try expect(shop.slowAnswers, 1) ?? expect(orders.whoAnswers(), "screen:A")
+    }
   }
 }

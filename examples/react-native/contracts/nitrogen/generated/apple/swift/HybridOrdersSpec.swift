@@ -23,6 +23,9 @@ public protocol HybridOrdersSpec_protocol: HybridOrdersSpec_base, HybridObject {
   func greet(key: String) throws -> String
   func fail(reason: String) throws -> String
   func hopToMain() throws -> String
+  func renders() throws -> Double
+  func never() throws -> any Promise<String>
+  func askSlow() throws -> Void
   func getCartCount() throws -> Double
   func addOnCartCountChangedListener(listener: any Callback<(/* cartCount */ Double), Void>) throws -> ValueSubscription
 

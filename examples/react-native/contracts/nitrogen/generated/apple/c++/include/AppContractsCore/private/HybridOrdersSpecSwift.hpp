@@ -64,6 +64,9 @@ namespace margelo::nitro::appcontracts {
     swift::String greet(const swift::String& key);
     swift::String fail(const swift::String& reason);
     swift::String hopToMain();
+    double renders();
+    Promise<swift::String> never();
+    void askSlow();
     double getCartCount();
     ::AppContractsCore::ValueSubscription addOnCartCountChangedListener(const Callback<void(double)>& listener);
 

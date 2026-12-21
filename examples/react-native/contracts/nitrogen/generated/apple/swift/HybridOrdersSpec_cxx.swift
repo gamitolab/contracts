@@ -209,6 +209,34 @@ public final class HybridOrdersSpec_cxx {
     }
   }
 
+  public final func renders() -> bridge.Result_double {
+    do {
+      let value = try __implementation.renders()
+      return bridge.Result_double.withValue(value)
+    } catch {
+      return bridge.Result_double.withError(error.toCpp())
+    }
+  }
+
+  public final func never(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.never()
+      __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Promise_swift__String.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func askSlow() -> bridge.Result_void {
+    do {
+      try __implementation.askSlow()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func getCartCount() -> bridge.Result_double {
     do {
       let value = try __implementation.getCartCount()

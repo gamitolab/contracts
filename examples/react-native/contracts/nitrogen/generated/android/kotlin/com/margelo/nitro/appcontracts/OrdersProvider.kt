@@ -41,6 +41,15 @@ data class OrdersProvider(
   val hopToMain: Callback<() -> String>,
   @DoNotStrip
   @Keep
+  val renders: Callback<() -> Double>,
+  @DoNotStrip
+  @Keep
+  val never: Callback<() -> Promise<String>>,
+  @DoNotStrip
+  @Keep
+  val askSlow: Callback<() -> Unit>,
+  @DoNotStrip
+  @Keep
   val getCartCount: Callback<() -> Double>,
   @DoNotStrip
   @Keep
@@ -56,6 +65,9 @@ data class OrdersProvider(
       && this.greet == other.greet
       && this.fail == other.fail
       && this.hopToMain == other.hopToMain
+      && this.renders == other.renders
+      && this.never == other.never
+      && this.askSlow == other.askSlow
       && this.getCartCount == other.getCartCount
       && this.addOnCartCountChangedListener == other.addOnCartCountChangedListener
   }
@@ -68,6 +80,9 @@ data class OrdersProvider(
     result = 31 * result + this.greet.hashCode()
     result = 31 * result + this.fail.hashCode()
     result = 31 * result + this.hopToMain.hashCode()
+    result = 31 * result + this.renders.hashCode()
+    result = 31 * result + this.never.hashCode()
+    result = 31 * result + this.askSlow.hashCode()
     result = 31 * result + this.getCartCount.hashCode()
     result = 31 * result + this.addOnCartCountChangedListener.hashCode()
     return result
@@ -81,8 +96,8 @@ data class OrdersProvider(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(whoAnswers: Callback<() -> String>, summarize: Callback<(order: Order) -> Promise<Summary>>, note: Callback<(text: String) -> Unit>, notes: Callback<() -> Array<String>>, greet: Callback<(key: String) -> String>, fail: Callback<(reason: String) -> String>, hopToMain: Callback<() -> String>, getCartCount: Callback<() -> Double>, addOnCartCountChangedListener: Callback<(listener: Callback<(cartCount: Double) -> Unit>) -> ValueSubscription>): OrdersProvider {
-      return OrdersProvider(whoAnswers, summarize, note, notes, greet, fail, hopToMain, getCartCount, addOnCartCountChangedListener)
+    private fun fromCpp(whoAnswers: Callback<() -> String>, summarize: Callback<(order: Order) -> Promise<Summary>>, note: Callback<(text: String) -> Unit>, notes: Callback<() -> Array<String>>, greet: Callback<(key: String) -> String>, fail: Callback<(reason: String) -> String>, hopToMain: Callback<() -> String>, renders: Callback<() -> Double>, never: Callback<() -> Promise<String>>, askSlow: Callback<() -> Unit>, getCartCount: Callback<() -> Double>, addOnCartCountChangedListener: Callback<(listener: Callback<(cartCount: Double) -> Unit>) -> ValueSubscription>): OrdersProvider {
+      return OrdersProvider(whoAnswers, summarize, note, notes, greet, fail, hopToMain, renders, never, askSlow, getCartCount, addOnCartCountChangedListener)
     }
   }
 }

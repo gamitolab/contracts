@@ -2,7 +2,7 @@ import { consume, type ProviderOf } from '@gamitolab/contracts'
 import { Shop, type Orders } from 'app-contracts'
 import { TurboModuleRegistry } from 'react-native'
 
-type Calls = Omit<ProviderOf<Orders>, 'cartCount'>
+type Calls = Omit<ProviderOf<Orders>, 'cartCount' | 'renders'>
 
 export function ordersFor(who: string): Calls {
   const notes: string[] = []
@@ -15,6 +15,8 @@ export function ordersFor(who: string): Calls {
     fail: (reason) => {
       throw new Error(reason)
     },
+    never: () => new Promise(() => {}),
+    askSlow: () => void consume(Shop).slow(),
     hopToMain: () => {
       // Its constants need the main thread, so React Native's own code blocks this thread until main runs them.
       const statusBar = TurboModuleRegistry.get('StatusBarManager') as unknown as { getConstants(): object }

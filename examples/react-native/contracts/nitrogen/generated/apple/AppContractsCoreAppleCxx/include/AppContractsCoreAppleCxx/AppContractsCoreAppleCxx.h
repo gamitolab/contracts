@@ -156,6 +156,13 @@ namespace margelo::nitro::appcontracts::swift_bridge {
   using Callback_double = Callback<double()>;
   Result<double, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_double(const Callback_double& callback) noexcept;
   Callback_double create_Callback_double(std::function<Result<double, margelo::nitro::appcontracts::swift_bridge::ResultTag>()> closure);
+  using Promise_Promise_swift__String_ = Promise<Promise<swift::String>>;
+  using Result_Promise_swift__String_ = Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>;
+  using Callback_Promise_swift__String_ = Callback<Promise<swift::String>()>;
+  Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) noexcept;
+  Promise<Promise<swift::String>> callAsync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback);
+  void callAndForget_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback);
+  Callback_Promise_swift__String_ create_Callback_Promise_swift__String_(std::function<Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>()> closure);
   using Callback_void_double = Callback<void(double)>;
   Result<void, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_void_double(const Callback_void_double& callback, double param0) noexcept;
   Callback_void_double create_Callback_void_double(std::function<Result<void, margelo::nitro::appcontracts::swift_bridge::ResultTag>(double param0)> closure);
@@ -186,13 +193,6 @@ namespace margelo::nitro::appcontracts::swift_bridge {
   Promise<::AppContractsCore::Quote> callAsync_Callback___AppContractsCore__Quote___AppContractsCore__Order(const Callback___AppContractsCore__Quote___AppContractsCore__Order& callback, const void* NON_NULL param0);
   void callAndForget_Callback___AppContractsCore__Quote___AppContractsCore__Order(const Callback___AppContractsCore__Quote___AppContractsCore__Order& callback, const void* NON_NULL param0);
   Callback___AppContractsCore__Quote___AppContractsCore__Order create_Callback___AppContractsCore__Quote___AppContractsCore__Order(std::function<Result<void, margelo::nitro::appcontracts::swift_bridge::ResultTag>(const void* NON_NULL param0, void* NON_NULL __outResult)> closure);
-  using Promise_Promise_swift__String_ = Promise<Promise<swift::String>>;
-  using Result_Promise_swift__String_ = Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>;
-  using Callback_Promise_swift__String_ = Callback<Promise<swift::String>()>;
-  Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback) noexcept;
-  Promise<Promise<swift::String>> callAsync_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback);
-  void callAndForget_Callback_Promise_swift__String_(const Callback_Promise_swift__String_& callback);
-  Callback_Promise_swift__String_ create_Callback_Promise_swift__String_(std::function<Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag>()> closure);
   using Callback_Promise_swift__String__swift__String = Callback<Promise<swift::String>(const swift::String&)>;
   Result<Promise<swift::String>, margelo::nitro::appcontracts::swift_bridge::ResultTag> callSync_Callback_Promise_swift__String__swift__String(const Callback_Promise_swift__String__swift__String& callback, const void* NON_NULL param0) noexcept;
   Promise<Promise<swift::String>> callAsync_Callback_Promise_swift__String__swift__String(const Callback_Promise_swift__String__swift__String& callback, const void* NON_NULL param0);

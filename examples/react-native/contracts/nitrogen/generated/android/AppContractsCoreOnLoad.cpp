@@ -20,11 +20,11 @@
 #include <AppContractsCore/private/JCallback_std__vector_std__string_.hpp>
 #include <AppContractsCore/private/JCallback_std__string_std__string.hpp>
 #include <AppContractsCore/private/JCallback_double.hpp>
+#include <AppContractsCore/private/JCallback_Promise_std__string_.hpp>
 #include <AppContractsCore/private/JCallback_ValueSubscription_Callback_void_double____cartCount_____.hpp>
 #include <AppContractsCore/private/JCallback_void_double.hpp>
 #include <AppContractsCore/private/JCallback_void_ResultsReportArguments.hpp>
 #include <AppContractsCore/private/JCallback_Quote_Order.hpp>
-#include <AppContractsCore/private/JCallback_Promise_std__string_.hpp>
 #include <AppContractsCore/private/JCallback_Promise_std__string__std__string.hpp>
 #include <AppContractsCore/private/JCallback_Session.hpp>
 #include <AppContractsCore/private/JCallback_ValueSubscription_Callback_void_const_Session_____session_____.hpp>
@@ -45,11 +45,11 @@ namespace margelo::nitro::appcontracts {
     margelo::nitro::appcontracts::JCallback_std__vector_std__string_::registerNatives();
     margelo::nitro::appcontracts::JCallback_std__string_std__string::registerNatives();
     margelo::nitro::appcontracts::JCallback_double::registerNatives();
+    margelo::nitro::appcontracts::JCallback_Promise_std__string_::registerNatives();
     margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_double____cartCount_____::registerNatives();
     margelo::nitro::appcontracts::JCallback_void_double::registerNatives();
     margelo::nitro::appcontracts::JCallback_void_ResultsReportArguments::registerNatives();
     margelo::nitro::appcontracts::JCallback_Quote_Order::registerNatives();
-    margelo::nitro::appcontracts::JCallback_Promise_std__string_::registerNatives();
     margelo::nitro::appcontracts::JCallback_Promise_std__string__std__string::registerNatives();
     margelo::nitro::appcontracts::JCallback_Session::registerNatives();
     margelo::nitro::appcontracts::JCallback_ValueSubscription_Callback_void_const_Session_____session_____::registerNatives();

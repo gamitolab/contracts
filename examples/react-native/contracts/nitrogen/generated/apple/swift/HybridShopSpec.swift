@@ -22,6 +22,7 @@ public protocol HybridShopSpec_protocol: HybridShopSpec_base, HybridObject {
   func trackEvent(name: String) throws -> Void
   func eventCount() throws -> Double
   func failLater(reason: String) throws -> any Promise<String>
+  func slow() throws -> any Promise<String>
   func getSession() throws -> Session
   func addOnSessionChangedListener(listener: any Callback<(/* session */ Session), Void>) throws -> ValueSubscription
 

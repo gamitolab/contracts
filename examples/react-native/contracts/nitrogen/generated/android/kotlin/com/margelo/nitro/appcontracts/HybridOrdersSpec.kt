@@ -62,6 +62,18 @@ abstract class HybridOrdersSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun renders(): Double
+
+  @DoNotStrip
+  @Keep
+  abstract fun never(): Promise<String>
+
+  @DoNotStrip
+  @Keep
+  abstract fun askSlow(): Unit
+
+  @DoNotStrip
+  @Keep
   abstract fun getCartCount(): Double
 
   @DoNotStrip

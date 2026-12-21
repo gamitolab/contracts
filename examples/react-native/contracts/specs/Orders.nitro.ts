@@ -21,6 +21,9 @@ export declare class Orders extends HybridObject {
   greet(key: string): string
   fail(reason: string): string
   hopToMain(): string
+  renders(): number
+  never(): Promise<string>
+  askSlow(): void
   getCartCount(): number
   addOnCartCountChangedListener(listener: (cartCount: number) => void): ValueSubscription
 }
@@ -34,6 +37,9 @@ export type OrdersProvider = {
   greet: (key: string) => string
   fail: (reason: string) => string
   hopToMain: () => string
+  renders: () => number
+  never: () => Promise<string>
+  askSlow: () => void
   getCartCount: () => number
   addOnCartCountChangedListener: (listener: (cartCount: number) => void) => ValueSubscription
 }

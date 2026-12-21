@@ -17,23 +17,25 @@ public struct ShopProvider: Sendable {
   public let trackEvent: any Callback<(/* name */ String), Void>
   public let eventCount: any Callback<(), Double>
   public let failLater: any Callback<(/* reason */ String), any Promise<String>>
+  public let slow: any Callback<(), any Promise<String>>
   public let getSession: any Callback<(), Session>
   public let addOnSessionChangedListener: any Callback<(/* listener */ any Callback<(/* session */ Session), Void>), ValueSubscription>
 
-  public init(translate: any Callback<(/* key */ String), String>, quote: any Callback<(/* order */ Order), Quote>, getAccessToken: any Callback<(), any Promise<String>>, trackEvent: any Callback<(/* name */ String), Void>, eventCount: any Callback<(), Double>, failLater: any Callback<(/* reason */ String), any Promise<String>>, getSession: any Callback<(), Session>, addOnSessionChangedListener: any Callback<(/* listener */ any Callback<(/* session */ Session), Void>), ValueSubscription>) {
+  public init(translate: any Callback<(/* key */ String), String>, quote: any Callback<(/* order */ Order), Quote>, getAccessToken: any Callback<(), any Promise<String>>, trackEvent: any Callback<(/* name */ String), Void>, eventCount: any Callback<(), Double>, failLater: any Callback<(/* reason */ String), any Promise<String>>, slow: any Callback<(), any Promise<String>>, getSession: any Callback<(), Session>, addOnSessionChangedListener: any Callback<(/* listener */ any Callback<(/* session */ Session), Void>), ValueSubscription>) {
     self.translate = translate
     self.quote = quote
     self.getAccessToken = getAccessToken
     self.trackEvent = trackEvent
     self.eventCount = eventCount
     self.failLater = failLater
+    self.slow = slow
     self.getSession = getSession
     self.addOnSessionChangedListener = addOnSessionChangedListener
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ translate: UnsafeRawPointer, _ quote: UnsafeRawPointer, _ getAccessToken: UnsafeRawPointer, _ trackEvent: UnsafeRawPointer, _ eventCount: UnsafeRawPointer, _ failLater: UnsafeRawPointer, _ getSession: UnsafeRawPointer, _ addOnSessionChangedListener: UnsafeRawPointer) -> Self {
-    return Self(translate: translate.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), quote: quote.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__Quote___AppContractsCore__Order.self), getAccessToken: getAccessToken.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self), trackEvent: trackEvent.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_void_swift__String.self), eventCount: eventCount.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self), failLater: failLater.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String__swift__String.self), getSession: getSession.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__Session.self), addOnSessionChangedListener: addOnSessionChangedListener.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__ValueSubscription_Callback_void_const___AppContractsCore__Session___.self))
+  public static func init_cxx(_ translate: UnsafeRawPointer, _ quote: UnsafeRawPointer, _ getAccessToken: UnsafeRawPointer, _ trackEvent: UnsafeRawPointer, _ eventCount: UnsafeRawPointer, _ failLater: UnsafeRawPointer, _ slow: UnsafeRawPointer, _ getSession: UnsafeRawPointer, _ addOnSessionChangedListener: UnsafeRawPointer) -> Self {
+    return Self(translate: translate.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_swift__String_swift__String.self), quote: quote.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__Quote___AppContractsCore__Order.self), getAccessToken: getAccessToken.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self), trackEvent: trackEvent.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_void_swift__String.self), eventCount: eventCount.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_double.self), failLater: failLater.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String__swift__String.self), slow: slow.load(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self), getSession: getSession.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__Session.self), addOnSessionChangedListener: addOnSessionChangedListener.load(as: margelo.nitro.appcontracts.swift_bridge.Callback___AppContractsCore__ValueSubscription_Callback_void_const___AppContractsCore__Session___.self))
   }
 
   @_spi(NitroCxx)
@@ -64,6 +66,11 @@ public struct ShopProvider: Sendable {
   @_spi(NitroCxx)
   public borrowing func getFailLater_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
     __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String__swift__String.self, repeating: self.failLater.toCpp(), count: 1)
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getSlow_cxx(_ __outResult: UnsafeMutableRawPointer) -> Void {
+    __outResult.initializeMemory(as: margelo.nitro.appcontracts.swift_bridge.Callback_Promise_swift__String_.self, repeating: self.slow.toCpp(), count: 1)
   }
 
   @_spi(NitroCxx)

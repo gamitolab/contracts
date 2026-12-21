@@ -14,7 +14,7 @@ import com.gamitolab.contracts.ProvidedValue
 /** The `Shop` contract. Pass `Shop` to `Contracts.provide` and `Contracts.consume`. */
 object Shop : Contract<ShopProvider, ShopConsumer, ShopFunctions>() {
   override val name: String = "Shop"
-  override val hash: String = "06ee45f76495a3e9af3a0d5d82b8adcd3d130195d883078f94e02f867d51eb5b"
+  override val hash: String = "cf37ce7daee4f3fb6279a64bdc56310a43fb7a48a8db7094e4c736e36436e056"
   override fun consumer(target: ConsumerTarget): ShopConsumer = ShopConsumer(target)
 }
 
@@ -42,6 +42,7 @@ interface ShopProvider {
   fun trackEvent(name: String)
   fun eventCount(): Double
   suspend fun failLater(reason: String): String
+  suspend fun slow(): String
   val session: ProvidedValue<Session>
 }
 
@@ -65,6 +66,9 @@ class ShopConsumer internal constructor(private val target: ConsumerTarget) {
   suspend fun failLater(reason: String): String =
     ContractCall.promise(Shop, "failLater", target, { it.failLater(reason) }, { it.failLater(reason) })
 
+  suspend fun slow(): String =
+    ContractCall.promise(Shop, "slow", target, { it.slow() }, { it.slow() })
+
   val session: ConsumedValue<Session>
     get() = ContractCall.value(Shop, "session", target, { it.session }, { it.session })
 }
@@ -77,5 +81,6 @@ class ShopFunctions internal constructor(
   internal val trackEvent: (String) -> Unit,
   internal val eventCount: () -> Double,
   internal val failLater: suspend (String) -> String,
+  internal val slow: suspend () -> String,
   internal val session: JSValueSource<Session>,
 )
