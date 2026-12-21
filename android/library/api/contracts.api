@@ -1,0 +1,373 @@
+public final class com.gamitolab.contracts.AndroidMainThread implements com.gamitolab.contracts.MainThreadPort {
+  public static final com.gamitolab.contracts.AndroidMainThread INSTANCE;
+  public boolean isMainThread();
+  public void post(kotlin.jvm.functions.Function0<kotlin.Unit>);
+}
+public final class com.gamitolab.contracts.BaseBinding {
+  public static final com.gamitolab.contracts.BaseBinding INSTANCE;
+  public static final boolean isMainThread();
+  public static final void post(java.lang.Runnable);
+  public static final void bind();
+}
+public final class com.gamitolab.contracts.BaseBinding$bind$1 implements nitroui.brownfield.BrownfieldRuntimeListener {
+  public void onRuntimeWillDestroy(long);
+  public void onRuntimeReady(long);
+  public void onSurfaceActivityChanged(java.lang.String, nitroui.brownfield.SurfaceActivity);
+  public void onRuntimeStateChanged(nitroui.brownfield.RuntimeState);
+  public void onBootFinished(nitroui.brownfield.BootReport);
+}
+public final class com.gamitolab.contracts.BaseSignals implements com.gamitolab.contracts.SurfaceActivityPort,com.gamitolab.contracts.RuntimeLifecyclePort {
+  public com.gamitolab.contracts.BaseSignals(kotlin.jvm.functions.Function1<? super java.lang.String, com.gamitolab.contracts.SurfaceActivityState>, kotlin.jvm.functions.Function0<java.lang.Long>);
+  public com.gamitolab.contracts.SurfaceActivityState activity(java.lang.String);
+  public long getGeneration();
+  public com.gamitolab.contracts.PortSubscription addListener(kotlin.jvm.functions.Function1<? super java.lang.String, kotlin.Unit>);
+  public com.gamitolab.contracts.PortSubscription addListener(com.gamitolab.contracts.RuntimeLifecycleListener);
+  public final void surfaceChanged(java.lang.String);
+  public final void runtimeWillDestroy(long);
+  public final void runtimeReady(long);
+}
+public final class com.gamitolab.contracts.BaseSignals$addListener$entry$2 implements com.gamitolab.contracts.RuntimeLifecycleListener {
+  public void onRuntimeWillDestroy(long);
+  public void onRuntimeReady(long);
+}
+public final class com.gamitolab.contracts.ConsumedValue<T> {
+  public com.gamitolab.contracts.ConsumedValue(com.gamitolab.contracts.RelayKey, com.gamitolab.contracts.ValueAccess<T>);
+  public final T getCurrent();
+  public final com.gamitolab.contracts.ValueSubscription addListener(kotlin.jvm.functions.Function1<? super T, kotlin.Unit>);
+  public final com.gamitolab.contracts.ValueSubscription addJavaScriptListener$nitro_ui_brownfield_contract_release(kotlin.jvm.functions.Function1<? super T, kotlin.Unit>);
+}
+public abstract class com.gamitolab.contracts.ConsumerTarget {
+  public com.gamitolab.contracts.ConsumerTarget(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+public final class com.gamitolab.contracts.ConsumerTarget$AnyProvider extends com.gamitolab.contracts.ConsumerTarget {
+  public static final com.gamitolab.contracts.ConsumerTarget$AnyProvider INSTANCE;
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ConsumerTarget$Named extends com.gamitolab.contracts.ConsumerTarget {
+  public com.gamitolab.contracts.ConsumerTarget$Named(java.lang.String);
+  public final java.lang.String getId();
+  public final java.lang.String component1();
+  public final com.gamitolab.contracts.ConsumerTarget$Named copy(java.lang.String);
+  public static com.gamitolab.contracts.ConsumerTarget$Named copy$default(com.gamitolab.contracts.ConsumerTarget$Named, java.lang.String, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public abstract class com.gamitolab.contracts.Contract<P, C, F> {
+  public com.gamitolab.contracts.Contract();
+  public abstract java.lang.String getName();
+  public abstract java.lang.String getHash();
+  public abstract C consumer(com.gamitolab.contracts.ConsumerTarget);
+  public java.lang.String toString();
+}
+public final class com.gamitolab.contracts.ContractCall {
+  public static final com.gamitolab.contracts.ContractCall INSTANCE;
+  public final <P, C, F, R> R sync(com.gamitolab.contracts.Contract<P, C, F>, java.lang.String, com.gamitolab.contracts.ConsumerTarget, kotlin.jvm.functions.Function1<? super P, ? extends R>, kotlin.jvm.functions.Function1<? super F, ? extends R>);
+  public final <P, C, F, R> java.lang.Object promise(com.gamitolab.contracts.Contract<P, C, F>, java.lang.String, com.gamitolab.contracts.ConsumerTarget, kotlin.jvm.functions.Function2<? super P, ? super kotlin.coroutines.Continuation<? super R>, ? extends java.lang.Object>, kotlin.jvm.functions.Function2<? super F, ? super kotlin.coroutines.Continuation<? super R>, ? extends java.lang.Object>, kotlin.coroutines.Continuation<? super R>);
+  public final <P, C, F> void void(com.gamitolab.contracts.Contract<P, C, F>, java.lang.String, com.gamitolab.contracts.ConsumerTarget, kotlin.jvm.functions.Function1<? super P, kotlin.Unit>, kotlin.jvm.functions.Function1<? super F, kotlin.Unit>);
+  public final <P, C, F, T> com.gamitolab.contracts.ConsumedValue<T> value(com.gamitolab.contracts.Contract<P, C, F>, java.lang.String, com.gamitolab.contracts.ConsumerTarget, kotlin.jvm.functions.Function1<? super P, com.gamitolab.contracts.ProvidedValue<T>>, kotlin.jvm.functions.Function1<? super F, com.gamitolab.contracts.JSValueSource<T>>);
+  public static final java.lang.Object access$resumeOnNextTurn(com.gamitolab.contracts.ContractCall, kotlin.jvm.functions.Function1, com.gamitolab.contracts.ContractRuntime, java.lang.String, java.lang.String, kotlin.coroutines.Continuation);
+  public static final void access$resumeOnNextTurn$lambda$2$answer(java.util.concurrent.atomic.AtomicBoolean, com.gamitolab.contracts.MainThreadPort, kotlin.coroutines.Continuation, java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractCall$OnMainThread$interceptContinuation$1 implements kotlin.coroutines.Continuation<T> {
+  public kotlin.coroutines.CoroutineContext getContext();
+  public void resumeWith(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractCall$promise$2$start$1$invoke$$inlined$Continuation$1 implements kotlin.coroutines.Continuation<R> {
+  public com.gamitolab.contracts.ContractCall$promise$2$start$1$invoke$$inlined$Continuation$1(kotlin.coroutines.CoroutineContext, kotlin.coroutines.Continuation);
+  public kotlin.coroutines.CoroutineContext getContext();
+  public void resumeWith(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractCall$resumeOnNextTurn$lambda$2$$inlined$Continuation$1 implements kotlin.coroutines.Continuation<R> {
+  public com.gamitolab.contracts.ContractCall$resumeOnNextTurn$lambda$2$$inlined$Continuation$1(kotlin.coroutines.CoroutineContext, com.gamitolab.contracts.MainThreadPort, com.gamitolab.contracts.ContractRuntime, long, java.util.concurrent.atomic.AtomicBoolean, kotlin.coroutines.Continuation);
+  public kotlin.coroutines.CoroutineContext getContext();
+  public void resumeWith(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractCore {
+  public static final com.gamitolab.contracts.ContractCore INSTANCE;
+  public final void checkConsume(com.gamitolab.contracts.Contract<?, ?, ?>, java.lang.String);
+  public final <F> com.gamitolab.contracts.Provision provideFromJS(com.gamitolab.contracts.Contract<?, ?, F>, java.lang.String, F, java.lang.String, boolean);
+  public final java.lang.Throwable providerFailed(com.gamitolab.contracts.Contract<?, ?, ?>, java.lang.String, java.lang.Throwable);
+  public final java.lang.Throwable hostProviderFailed(com.gamitolab.contracts.Contract<?, ?, ?>, java.lang.String, java.lang.Throwable);
+  public final <T> com.gamitolab.contracts.JSValueSource<T> jsValue(com.gamitolab.contracts.Contract<?, ?, ?>, java.lang.String, kotlin.jvm.functions.Function0<? extends T>, kotlin.jvm.functions.Function1<? super kotlin.jvm.functions.Function1<? super T, kotlin.Unit>, ? extends kotlin.jvm.functions.Function0<kotlin.Unit>>);
+}
+public final class com.gamitolab.contracts.ContractException extends java.lang.RuntimeException {
+  public com.gamitolab.contracts.ContractException(java.lang.String, java.lang.String, com.gamitolab.contracts.ContractFailureReason, java.lang.String);
+  public com.gamitolab.contracts.ContractException(java.lang.String, java.lang.String, com.gamitolab.contracts.ContractFailureReason, java.lang.String, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final java.lang.String getContract();
+  public final java.lang.String getMember();
+  public final com.gamitolab.contracts.ContractFailureReason getReason();
+}
+public abstract class com.gamitolab.contracts.ContractFailureReason {
+  public com.gamitolab.contracts.ContractFailureReason(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$ContractMismatch extends com.gamitolab.contracts.ContractFailureReason {
+  public com.gamitolab.contracts.ContractFailureReason$ContractMismatch(java.lang.String, java.lang.String);
+  public final java.lang.String getBundleHash();
+  public final java.lang.String getBinaryHash();
+  public final java.lang.String component1();
+  public final java.lang.String component2();
+  public final com.gamitolab.contracts.ContractFailureReason$ContractMismatch copy(java.lang.String, java.lang.String);
+  public static com.gamitolab.contracts.ContractFailureReason$ContractMismatch copy$default(com.gamitolab.contracts.ContractFailureReason$ContractMismatch, java.lang.String, java.lang.String, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$NoProvider extends com.gamitolab.contracts.ContractFailureReason {
+  public static final com.gamitolab.contracts.ContractFailureReason$NoProvider INSTANCE;
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$NotProvidedHere extends com.gamitolab.contracts.ContractFailureReason {
+  public com.gamitolab.contracts.ContractFailureReason$NotProvidedHere(java.lang.String);
+  public final java.lang.String getId();
+  public final java.lang.String component1();
+  public final com.gamitolab.contracts.ContractFailureReason$NotProvidedHere copy(java.lang.String);
+  public static com.gamitolab.contracts.ContractFailureReason$NotProvidedHere copy$default(com.gamitolab.contracts.ContractFailureReason$NotProvidedHere, java.lang.String, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$ProviderFailed extends com.gamitolab.contracts.ContractFailureReason {
+  public com.gamitolab.contracts.ContractFailureReason$ProviderFailed(java.lang.String);
+  public final java.lang.String getMessage();
+  public final java.lang.String component1();
+  public final com.gamitolab.contracts.ContractFailureReason$ProviderFailed copy(java.lang.String);
+  public static com.gamitolab.contracts.ContractFailureReason$ProviderFailed copy$default(com.gamitolab.contracts.ContractFailureReason$ProviderFailed, java.lang.String, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$RuntimeGone extends com.gamitolab.contracts.ContractFailureReason {
+  public static final com.gamitolab.contracts.ContractFailureReason$RuntimeGone INSTANCE;
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractFailureReason$WrongThread extends com.gamitolab.contracts.ContractFailureReason {
+  public static final com.gamitolab.contracts.ContractFailureReason$WrongThread INSTANCE;
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ContractRuntime {
+  public static final com.gamitolab.contracts.ContractRuntime$Companion Companion;
+  public static final java.lang.String BINDER;
+  public com.gamitolab.contracts.ContractRuntime(com.gamitolab.contracts.RuntimePorts);
+  public final com.gamitolab.contracts.RuntimePorts getPorts();
+  public final void checkMain(java.lang.String, java.lang.String);
+  public final void checkGeneration(com.gamitolab.contracts.Line, java.lang.String);
+  public final long trackReactCall(kotlin.jvm.functions.Function0<kotlin.Unit>);
+  public final void untrackReactCall(long);
+  public final int getReactCallCount();
+  public final java.util.List<com.gamitolab.contracts.Line> linesOf(java.lang.String);
+  public final com.gamitolab.contracts.Line addHost(java.lang.String, java.lang.Object);
+  public final com.gamitolab.contracts.Line addReact(java.lang.String, java.lang.Object, java.lang.String, boolean);
+  public final com.gamitolab.contracts.Line addRefused(java.lang.String, java.lang.Object, java.lang.String, com.gamitolab.contracts.ContractFailureReason$ContractMismatch);
+  public final void remove(long);
+  public final void setEnabled(long, boolean);
+  public final com.gamitolab.contracts.Line resolve(java.lang.String, java.lang.String, com.gamitolab.contracts.ConsumerTarget);
+  public final <T> T readValue(com.gamitolab.contracts.RelayKey, com.gamitolab.contracts.ValueAccess<T>);
+  public final <T> long addRelayListener(com.gamitolab.contracts.RelayKey, com.gamitolab.contracts.ValueAccess<T>, kotlin.jvm.functions.Function1<? super T, kotlin.Unit>, boolean);
+  public final void removeRelayListener(com.gamitolab.contracts.RelayKey, long);
+  public final int getRelayCount();
+  public final int relayListenerCount(java.lang.Boolean);
+  public static final void access$willDestroy(com.gamitolab.contracts.ContractRuntime);
+  public static final void access$ready(com.gamitolab.contracts.ContractRuntime);
+  public static final java.lang.String access$getBinder$cp();
+  public static final void access$setBinder$cp(java.lang.String);
+  public static final java.lang.Object access$getLock$cp();
+  public static final com.gamitolab.contracts.ContractRuntime access$getBound$cp();
+  public static final void access$detachPorts(com.gamitolab.contracts.ContractRuntime);
+  public static final void access$setBound$cp(com.gamitolab.contracts.ContractRuntime);
+  public static final void access$rebind(com.gamitolab.contracts.ContractRuntime, com.gamitolab.contracts.RuntimePorts);
+}
+public final class com.gamitolab.contracts.ContractRuntime$Companion {
+  public final java.lang.String getBinder$nitro_ui_brownfield_contract_release();
+  public final void setBinder$nitro_ui_brownfield_contract_release(java.lang.String);
+  public final com.gamitolab.contracts.ContractRuntime bind(com.gamitolab.contracts.RuntimePorts);
+  public final com.gamitolab.contracts.ContractRuntime require(java.lang.String, java.lang.String);
+  public final java.lang.Boolean mainThreadNow();
+  public final void postToMain(java.lang.String, java.lang.String, kotlin.jvm.functions.Function0<kotlin.Unit>);
+  public final com.gamitolab.contracts.ContractRuntime current();
+  public final void unbindForTests();
+  public com.gamitolab.contracts.ContractRuntime$Companion(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+public final class com.gamitolab.contracts.ContractRuntime$attachPorts$2 implements com.gamitolab.contracts.RuntimeLifecycleListener {
+  public void onRuntimeWillDestroy(long);
+  public void onRuntimeReady(long);
+}
+public final class com.gamitolab.contracts.ContractRuntime$resolve$$inlined$compareBy$1<T> implements java.util.Comparator {
+  public com.gamitolab.contracts.ContractRuntime$resolve$$inlined$compareBy$1();
+  public final int compare(T, T);
+}
+public final class com.gamitolab.contracts.ContractRuntime$resolve$$inlined$thenBy$1<T> implements java.util.Comparator {
+  public com.gamitolab.contracts.ContractRuntime$resolve$$inlined$thenBy$1(java.util.Comparator);
+  public final int compare(T, T);
+}
+public interface com.gamitolab.contracts.ContractSurface {
+  public abstract java.lang.String getContractSurfaceId();
+}
+public final class com.gamitolab.contracts.Contracts {
+  public static final com.gamitolab.contracts.Contracts INSTANCE;
+  public final <P> com.gamitolab.contracts.Provision provide(com.gamitolab.contracts.Contract<P, ?, ?>, P);
+  public final <C> C consume(com.gamitolab.contracts.Contract<?, C, ?>);
+}
+public final class com.gamitolab.contracts.ExplicitFormHostsKt {
+  public static final <C> C consume(nitroui.brownfield.SurfaceHost, com.gamitolab.contracts.Contract<?, C, ?>);
+}
+public final class com.gamitolab.contracts.ExplicitFormKt {
+  public static final <C> C consume(com.gamitolab.contracts.ContractSurface, com.gamitolab.contracts.Contract<?, C, ?>);
+}
+public final class com.gamitolab.contracts.JSValueSource<T> {
+  public com.gamitolab.contracts.JSValueSource(java.lang.String, java.lang.String, kotlin.jvm.functions.Function0<? extends T>, kotlin.jvm.functions.Function1<? super kotlin.jvm.functions.Function1<? super T, kotlin.Unit>, ? extends kotlin.jvm.functions.Function0<kotlin.Unit>>);
+  public final java.lang.String getContract();
+  public final java.lang.String getMember();
+  public final T current();
+  public final kotlin.jvm.functions.Function0<kotlin.Unit> addListener(kotlin.jvm.functions.Function1<? super T, kotlin.Unit>);
+  public final void close(boolean);
+}
+public final class com.gamitolab.contracts.Line {
+  public com.gamitolab.contracts.Line(long, java.lang.String, com.gamitolab.contracts.LineProvider, java.lang.String, boolean, java.lang.Long, com.gamitolab.contracts.ContractFailureReason$ContractMismatch);
+  public com.gamitolab.contracts.Line(long, java.lang.String, com.gamitolab.contracts.LineProvider, java.lang.String, boolean, java.lang.Long, com.gamitolab.contracts.ContractFailureReason$ContractMismatch, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final long getId();
+  public final java.lang.String getContract();
+  public final com.gamitolab.contracts.LineProvider getProvider();
+  public final java.lang.String getScope();
+  public final boolean getEnabled();
+  public final void setEnabled(boolean);
+  public final java.lang.Long getGeneration();
+  public final com.gamitolab.contracts.ContractFailureReason$ContractMismatch getRefusal();
+  public final java.util.ArrayList<com.gamitolab.contracts.JSValueSource<?>> getSources();
+  public final void adopt(com.gamitolab.contracts.JSValueSource<?>);
+  public final void release(boolean);
+}
+public abstract class com.gamitolab.contracts.LineProvider {
+  public com.gamitolab.contracts.LineProvider(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+public final class com.gamitolab.contracts.LineProvider$Host extends com.gamitolab.contracts.LineProvider {
+  public com.gamitolab.contracts.LineProvider$Host(java.lang.Object);
+  public final java.lang.Object getImplementation();
+}
+public final class com.gamitolab.contracts.LineProvider$React extends com.gamitolab.contracts.LineProvider {
+  public com.gamitolab.contracts.LineProvider$React(java.lang.Object);
+  public final java.lang.Object getFunctions();
+}
+public interface com.gamitolab.contracts.MainThreadPort {
+  public abstract boolean isMainThread();
+  public abstract void post(kotlin.jvm.functions.Function0<kotlin.Unit>);
+}
+public interface com.gamitolab.contracts.PortSubscription {
+  public abstract void remove();
+}
+public final class com.gamitolab.contracts.ProvidedValue<T> {
+  public com.gamitolab.contracts.ProvidedValue(T);
+  public final T getValue();
+  public final void set(T);
+  public final kotlin.jvm.functions.Function0<kotlin.Unit> addListener$nitro_ui_brownfield_contract_release(kotlin.jvm.functions.Function1<? super T, kotlin.Unit>);
+  public final int getListenerCount$nitro_ui_brownfield_contract_release();
+}
+public final class com.gamitolab.contracts.Provision {
+  public com.gamitolab.contracts.Provision(com.gamitolab.contracts.ContractRuntime, java.lang.String, long);
+  public final void withdraw();
+  public final void setEnabled(boolean);
+}
+public final class com.gamitolab.contracts.ReasonNames {
+  public static final com.gamitolab.contracts.ReasonNames INSTANCE;
+  public static final java.lang.String NO_PROVIDER;
+  public static final java.lang.String NOT_PROVIDED_HERE;
+  public static final java.lang.String CONTRACT_MISMATCH;
+  public static final java.lang.String RUNTIME_GONE;
+  public static final java.lang.String WRONG_THREAD;
+  public static final java.lang.String PROVIDER_FAILED;
+}
+public final class com.gamitolab.contracts.Relay<T> {
+  public com.gamitolab.contracts.Relay(com.gamitolab.contracts.RelayKey, com.gamitolab.contracts.ValueAccess<T>, com.gamitolab.contracts.ContractRuntime);
+  public final com.gamitolab.contracts.RelayKey getKey();
+  public final boolean isEmpty();
+  public final long add(kotlin.jvm.functions.Function1<? super T, kotlin.Unit>, boolean);
+  public final void remove(long);
+  public final int count(java.lang.Boolean);
+  public final void dropJavaScriptListeners();
+  public final void reattach();
+  public final void detach();
+}
+public final class com.gamitolab.contracts.RelayKey {
+  public com.gamitolab.contracts.RelayKey(java.lang.String, java.lang.String, com.gamitolab.contracts.ConsumerTarget);
+  public final java.lang.String getContract();
+  public final java.lang.String getMember();
+  public final com.gamitolab.contracts.ConsumerTarget getTarget();
+  public final java.lang.String component1();
+  public final java.lang.String component2();
+  public final com.gamitolab.contracts.ConsumerTarget component3();
+  public final com.gamitolab.contracts.RelayKey copy(java.lang.String, java.lang.String, com.gamitolab.contracts.ConsumerTarget);
+  public static com.gamitolab.contracts.RelayKey copy$default(com.gamitolab.contracts.RelayKey, java.lang.String, java.lang.String, com.gamitolab.contracts.ConsumerTarget, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public interface com.gamitolab.contracts.RuntimeLifecycleListener {
+  public abstract void onRuntimeWillDestroy(long);
+  public abstract void onRuntimeReady(long);
+}
+public interface com.gamitolab.contracts.RuntimeLifecyclePort {
+  public abstract long getGeneration();
+  public abstract com.gamitolab.contracts.PortSubscription addListener(com.gamitolab.contracts.RuntimeLifecycleListener);
+}
+public final class com.gamitolab.contracts.RuntimePorts {
+  public com.gamitolab.contracts.RuntimePorts(com.gamitolab.contracts.MainThreadPort, com.gamitolab.contracts.SurfaceActivityPort, com.gamitolab.contracts.RuntimeLifecyclePort);
+  public final com.gamitolab.contracts.MainThreadPort getMainThread();
+  public final com.gamitolab.contracts.SurfaceActivityPort getSurfaceActivity();
+  public final com.gamitolab.contracts.RuntimeLifecyclePort getLifecycle();
+}
+public interface com.gamitolab.contracts.SurfaceActivityPort {
+  public abstract com.gamitolab.contracts.SurfaceActivityState activity(java.lang.String);
+  public abstract com.gamitolab.contracts.PortSubscription addListener(kotlin.jvm.functions.Function1<? super java.lang.String, kotlin.Unit>);
+}
+public final class com.gamitolab.contracts.SurfaceActivityState {
+  public com.gamitolab.contracts.SurfaceActivityState(boolean, long);
+  public final boolean isActive();
+  public final long getActivatedAt();
+  public final boolean component1();
+  public final long component2();
+  public final com.gamitolab.contracts.SurfaceActivityState copy(boolean, long);
+  public static com.gamitolab.contracts.SurfaceActivityState copy$default(com.gamitolab.contracts.SurfaceActivityState, boolean, long, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+}
+public final class com.gamitolab.contracts.ValueAccess<T> {
+  public com.gamitolab.contracts.ValueAccess(kotlin.jvm.functions.Function1<java.lang.Object, com.gamitolab.contracts.ProvidedValue<T>>, kotlin.jvm.functions.Function1<java.lang.Object, com.gamitolab.contracts.JSValueSource<T>>);
+  public final kotlin.jvm.functions.Function1<java.lang.Object, com.gamitolab.contracts.ProvidedValue<T>> getHost();
+  public final kotlin.jvm.functions.Function1<java.lang.Object, com.gamitolab.contracts.JSValueSource<T>> getJs();
+}
+public final class com.gamitolab.contracts.ValueSubscription {
+  public com.gamitolab.contracts.ValueSubscription(com.gamitolab.contracts.RelayKey, kotlin.jvm.functions.Function0<kotlin.Unit>);
+  public final void remove();
+}
+public final class com.gamitolab.contracts.ValuesKt {
+  public static final boolean valuesEqual(java.lang.Object, java.lang.Object);
+}
+public final class com.gamitolab.contracts.Wire {
+  public static final com.gamitolab.contracts.Wire INSTANCE;
+  public final java.lang.String message(java.lang.String, java.lang.String, com.gamitolab.contracts.ContractFailureReason, java.lang.String);
+  public static java.lang.String message$default(com.gamitolab.contracts.Wire, java.lang.String, java.lang.String, com.gamitolab.contracts.ContractFailureReason, java.lang.String, int, java.lang.Object);
+  public final java.util.Map<java.lang.String, java.lang.Object> parse(java.lang.String);
+  public final com.gamitolab.contracts.ContractException fromJavaScript(java.lang.String, java.lang.String, java.lang.String);
+}
+public final class com.gamitolab.contracts.WireNames {
+  public static final com.gamitolab.contracts.WireNames INSTANCE;
+  public static final java.lang.String MARKER;
+  public static final int VERSION;
+  public static final java.lang.String KEY_VERSION;
+  public static final java.lang.String KEY_REASON;
+  public static final java.lang.String KEY_CONTRACT;
+  public static final java.lang.String KEY_MEMBER;
+  public static final java.lang.String KEY_BUNDLE_HASH;
+  public static final java.lang.String KEY_BINARY_HASH;
+  public static final java.lang.String KEY_MESSAGE;
+  public static final java.lang.String KEY_ID;
+}

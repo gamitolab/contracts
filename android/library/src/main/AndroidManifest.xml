@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing to declare: the library binds to the base at the first entry into it, found by name (BaseBinding.kt). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

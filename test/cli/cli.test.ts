@@ -1,0 +1,403 @@
+import { afterAll, describe, expect, test } from 'bun:test'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { run } from '../../src/cli/main'
+
+const PKG = join(import.meta.dir, '..', '..')
+const SAMPLES = join(PKG, 'test', 'generator', 'samples')
+const scratches: string[] = []
+afterAll(() => {
+  for (const s of scratches) rmSync(s, { recursive: true, force: true })
+})
+
+/** A scratch project with the four sample contracts copied into `contracts/`. */
+function project() {
+  const dir = mkdtempSync(join(tmpdir(), 'contracts-cli-'))
+  scratches.push(dir)
+  mkdirSync(join(dir, 'contracts'))
+  for (const name of ['shop', 'orders', 'loyalty', 'back-handler']) copyFileSync(join(SAMPLES, `${name}.contract.ts`), join(dir, 'contracts', `${name}.contract.ts`))
+  return dir
+}
+
+const outputs = ['--js', 'out/js', '--specs', 'out/specs', '--swift', 'out/swift', '--kotlin', 'out/kotlin']
+
+function cli(cwd: string, ...args: string[]) {
+  let stdout = ''
+  let stderr = ''
+  const code = run(args, { cwd, stdout: (s) => (stdout += `${s}\n`), stderr: (s) => (stderr += `${s}\n`) })
+  return { code, stdout, stderr }
+}
+
+/** The built command, run by Node as an installed package runs it. */
+function bin(cwd: string, ...args: string[]) {
+  const result = spawnSync('node', [join(PKG, 'dist', 'cli', 'bin.js'), ...args], { cwd, encoding: 'utf8' })
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+/** Every file under `dir` with its content, to compare a folder before and after a run. */
+function snapshot(dir: string): Record<string, string> {
+  return Object.fromEntries(filesUnder(dir).map((p) => [p, readFileSync(join(dir, p), 'utf8')]))
+}
+
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((p) => statSync(join(dir, p)).isFile()).sort()
+}
+
+describe('contracts generate', () => {
+  test('writes every output file and the manifest', () => {
+    const dir = project()
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.stderr).toBe('')
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('wrote 28 files')
+    expect(filesUnder(join(dir, 'out'))).toContain('specs/contracts.manifest.json')
+    expect(filesUnder(join(dir, 'out')).length).toBe(28)
+  })
+
+  test('a contract with diagnostics: prints them, exits non-zero and writes nothing', () => {
+    const dir = project()
+    writeFileSync(join(dir, 'contracts', 'bad.contract.ts'), "import type { Contract } from '@gamitolab/contracts'\nexport interface Bad extends Contract { a(): null }\n")
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('NULL_TYPE (rule 3): `null` is not a type of the contract language, alone or in a union. contract "Bad", member "a": null is not allowed in a contract')
+    expect(r.stderr).toContain('bad.contract.ts:2:')
+    expect(existsSync(join(dir, 'out'))).toBe(false)
+  })
+
+  test('is idempotent: a second run writes nothing and says so', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const before = filesUnder(join(dir, 'out')).map((p) => statSync(join(dir, 'out', p)).mtimeMs)
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('up to date, nothing written')
+    expect(filesUnder(join(dir, 'out')).map((p) => statSync(join(dir, 'out', p)).mtimeMs)).toEqual(before)
+  })
+
+  test('takes paths in any order and gives the same output', () => {
+    const a = project()
+    const b = project()
+    cli(a, 'generate', 'contracts/shop.contract.ts', 'contracts/orders.contract.ts', 'contracts/loyalty.contract.ts', 'contracts/back-handler.contract.ts', ...outputs)
+    cli(b, 'generate', 'contracts/back-handler.contract.ts', 'contracts/loyalty.contract.ts', 'contracts/orders.contract.ts', 'contracts/shop.contract.ts', ...outputs)
+    const files = filesUnder(join(a, 'out'))
+    expect(filesUnder(join(b, 'out'))).toEqual(files)
+    for (const f of files) expect(readFileSync(join(b, 'out', f), 'utf8')).toBe(readFileSync(join(a, 'out', f), 'utf8'))
+  })
+
+  test('removes the files of a contract that is gone, and only files the manifest lists', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    writeFileSync(join(dir, 'out', 'swift', 'facade', 'Mine.swift'), '// not generated\n')
+    rmSync(join(dir, 'contracts', 'orders.contract.ts'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('removed 6 files')
+    expect(existsSync(join(dir, 'out', 'specs', 'Orders.nitro.ts'))).toBe(false)
+    expect(existsSync(join(dir, 'out', 'js', 'orders.contract.generated.ts'))).toBe(false)
+    expect(existsSync(join(dir, 'out', 'swift', 'facade', 'Mine.swift'))).toBe(true)
+  })
+
+  test('writes the files of a changed contract when no generated file was edited', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const path = join(dir, 'contracts', 'orders.contract.ts')
+    writeFileSync(path, readFileSync(path, 'utf8').replace('showOrder(id: string): boolean', 'showOrder(id: string, force: boolean): boolean'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.stderr).toBe('')
+    expect(r.code).toBe(0)
+    expect(r.stdout).toMatch(/wrote \d+ files/)
+    expect(readFileSync(join(dir, 'out', 'specs', 'Orders.nitro.ts'), 'utf8')).toContain('force')
+    expect(cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs).code).toBe(0)
+  })
+
+  test('refuses to remove a left-over file that was changed since it was generated; writes and removes nothing', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const edited = join(dir, 'out', 'specs', 'Orders.nitro.ts')
+    writeFileSync(edited, `${readFileSync(edited, 'utf8')}// a line added by hand\n`)
+    rmSync(join(dir, 'contracts', 'orders.contract.ts'))
+    const before = snapshot(join(dir, 'out'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stdout).toBe('')
+    expect(r.stderr).toBe(
+      'contracts: out/specs/Orders.nitro.ts was changed since it was generated, and this run would remove it; delete it or move it away, then run again\n' +
+        'contracts: 1 file would be lost; nothing written, nothing removed\n',
+    )
+    expect(snapshot(join(dir, 'out'))).toEqual(before)
+
+    // Once the file is out of the way, the same run goes through and removes the other files of that contract.
+    rmSync(edited)
+    const again = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(again.code).toBe(0)
+    expect(again.stdout).toContain('removed 5 files')
+    expect(existsSync(join(dir, 'out', 'js', 'orders.contract.generated.ts'))).toBe(false)
+  })
+
+  test('refuses to overwrite a generated file that was changed since it was generated; writes nothing', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    writeFileSync(join(dir, 'out', 'swift', 'facade', 'Shop.swift'), '// edited\n')
+    const path = join(dir, 'contracts', 'orders.contract.ts')
+    writeFileSync(path, readFileSync(path, 'utf8').replace('showOrder(id: string): boolean', 'showOrder(id: string, force: boolean): boolean'))
+    const before = snapshot(join(dir, 'out'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toBe(
+      'contracts: out/swift/facade/Shop.swift was changed since it was generated, and this run would overwrite it; delete it or move it away, then run again\n' +
+        'contracts: 1 file would be lost; nothing written, nothing removed\n',
+    )
+    expect(snapshot(join(dir, 'out'))).toEqual(before)
+
+    rmSync(join(dir, 'out', 'swift', 'facade', 'Shop.swift'))
+    expect(cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs).code).toBe(0)
+    expect(cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs).code).toBe(0)
+  })
+
+  test('a folder where a generated file was is a changed file: named and refused, as a file to overwrite or to remove', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    for (const path of [join(dir, 'out', 'swift', 'facade', 'Shop.swift'), join(dir, 'out', 'specs', 'Orders.nitro.ts')]) {
+      rmSync(path)
+      mkdirSync(path)
+    }
+    rmSync(join(dir, 'contracts', 'orders.contract.ts'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toBe(
+      'contracts: out/swift/facade/Shop.swift was changed since it was generated, and this run would overwrite it; delete it or move it away, then run again\n' +
+        'contracts: out/specs/Orders.nitro.ts was changed since it was generated, and this run would remove it; delete it or move it away, then run again\n' +
+        'contracts: 2 files would be lost; nothing written, nothing removed\n',
+    )
+    expect(existsSync(join(dir, 'out', 'js', 'orders.contract.generated.ts'))).toBe(true)
+    const check = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(check.code).toBe(1)
+    expect(check.stderr).toContain('stale: out/swift/facade/Shop.swift')
+  })
+
+  test('a file the manifest does not list is not compared: without a manifest the output is written over what is there', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const expected = snapshot(join(dir, 'out'))
+    rmSync(join(dir, 'out', 'specs', 'contracts.manifest.json'))
+    writeFileSync(join(dir, 'out', 'specs', 'Contracts.nitro.ts'), '// what was there before the first run\n')
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.stderr).toBe('')
+    expect(r.code).toBe(0)
+    expect(snapshot(join(dir, 'out'))).toEqual(expected)
+  })
+
+  test('a file that already holds the new output is not a conflict, whatever the manifest says', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    rmSync(join(dir, 'out', 'specs', 'contracts.manifest.json'))
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    expect(r.stderr).toBe('')
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('wrote 1 files')
+  })
+})
+
+test('never removes a file outside the output folders, even when the manifest lists it', () => {
+  const dir = project()
+  cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+  const manifestFile = join(dir, 'out', 'specs', 'contracts.manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  manifest.files.push({ path: '../../contracts/shop.contract.ts', sha256: '0' })
+  writeFileSync(manifestFile, JSON.stringify(manifest))
+  const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+  expect(r.code).toBe(0)
+  expect(existsSync(join(dir, 'contracts', 'shop.contract.ts'))).toBe(true)
+})
+
+describe('contracts generate --check', () => {
+  test('fresh output: exits 0 and writes nothing', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('up to date')
+  })
+
+  test('no output yet: exits non-zero, names the missing files, writes nothing', () => {
+    const dir = project()
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('missing: out/specs/Shop.nitro.ts')
+    expect(existsSync(join(dir, 'out'))).toBe(false)
+  })
+
+  test('a file edited by hand: exits non-zero and names it', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    writeFileSync(join(dir, 'out', 'swift', 'facade', 'Shop.swift'), '// edited\n')
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('stale: out/swift/facade/Shop.swift')
+    expect(readFileSync(join(dir, 'out', 'swift', 'facade', 'Shop.swift'), 'utf8')).toBe('// edited\n')
+  })
+
+  test('a contract changed since the last run: exits non-zero', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    const path = join(dir, 'contracts', 'orders.contract.ts')
+    writeFileSync(path, readFileSync(path, 'utf8').replace('showOrder(id: string): boolean', 'showOrder(id: string, force: boolean): boolean'))
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('stale: out/specs/Orders.nitro.ts')
+  })
+
+  test('a contract removed since the last run: its files are reported as left over', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    rmSync(join(dir, 'contracts', 'orders.contract.ts'))
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('left over: out/specs/Orders.nitro.ts')
+  })
+
+  test('files changed by hand, left over or still generated: reports them and changes nothing', () => {
+    const dir = project()
+    cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+    writeFileSync(join(dir, 'out', 'specs', 'Orders.nitro.ts'), '// edited\n')
+    writeFileSync(join(dir, 'out', 'swift', 'facade', 'Shop.swift'), '// edited\n')
+    rmSync(join(dir, 'contracts', 'orders.contract.ts'))
+    const before = snapshot(join(dir, 'out'))
+    const r = cli(dir, 'generate', '--check', 'contracts/*.contract.ts', ...outputs)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('left over: out/specs/Orders.nitro.ts')
+    expect(r.stderr).toContain('stale: out/swift/facade/Shop.swift')
+    expect(snapshot(join(dir, 'out'))).toEqual(before)
+  })
+})
+
+describe('@gamitolab/contracts usage', () => {
+  test('--help prints the usage with every option', () => {
+    const r = cli(PKG, '--help')
+    expect(r.code).toBe(0)
+    for (const option of ['generate', '--js', '--specs', '--swift', '--kotlin', '--manifest', '--check']) expect(r.stdout).toContain(option)
+  })
+
+  test('-h prints the same usage as --help and exits 0', () => {
+    const help = cli(PKG, '--help')
+    for (const args of [['-h'], ['generate', '-h'], ['generate', 'x.contract.ts', '-h']]) {
+      const r = cli(PKG, ...args)
+      expect(r.code).toBe(0)
+      expect(r.stderr).toBe('')
+      expect(r.stdout).toBe(help.stdout)
+    }
+    const built = bin(PKG, '-h')
+    expect(built.code).toBe(0)
+    expect(built.stdout).toBe(help.stdout)
+  })
+
+  // One line that names the argument, then the pointer to --help: no stack trace, no file-system error code.
+  const usageError = (r: { code: number | null; stdout: string; stderr: string }, message: string) => {
+    expect(r.stderr).toBe(`contracts: ${message}\nRun contracts --help for the usage.\n`)
+    expect(r.stdout).toBe('')
+    expect(r.code).toBe(2)
+  }
+
+  test('a directory given as a contract file is a usage error that names it', () => {
+    const dir = project()
+    const message = "contracts is a directory; give contract files or a pattern such as 'contracts/**/*.contract.ts'"
+    usageError(cli(dir, 'generate', 'contracts', ...outputs), message)
+    usageError(bin(dir, 'generate', 'contracts', ...outputs), message)
+    expect(existsSync(join(dir, 'out'))).toBe(false)
+  })
+
+  test('a pattern that matches only directories matches no file', () => {
+    const dir = project()
+    usageError(cli(dir, 'generate', 'contr*', ...outputs), 'no file matches contr*')
+  })
+
+  test('a file given as an output folder is a usage error that names the option and the file', () => {
+    const dir = project()
+    const args = ['generate', 'contracts/*.contract.ts', '--js', 'contracts/shop.contract.ts', '--specs', 'out/specs', '--swift', 'out/swift', '--kotlin', 'out/kotlin']
+    usageError(cli(dir, ...args), '--js contracts/shop.contract.ts is a file; it must be a folder')
+    usageError(bin(dir, ...args), '--js contracts/shop.contract.ts is a file; it must be a folder')
+    const inside = ['generate', 'contracts/*.contract.ts', '--js', 'out/js', '--specs', 'out/specs', '--swift', 'contracts/shop.contract.ts/swift', '--kotlin', 'out/kotlin']
+    usageError(cli(dir, ...inside), '--swift contracts/shop.contract.ts/swift is inside contracts/shop.contract.ts, which is a file; it must be a folder')
+    expect(existsSync(join(dir, 'out'))).toBe(false)
+  })
+
+  test('a directory given as the manifest file is a usage error that names it', () => {
+    const dir = project()
+    const args = ['generate', 'contracts/*.contract.ts', ...outputs, '--manifest', 'contracts']
+    usageError(cli(dir, ...args), '--manifest contracts is a directory; it must be a file')
+    usageError(bin(dir, ...args), '--manifest contracts is a directory; it must be a file')
+    expect(existsSync(join(dir, 'out'))).toBe(false)
+  })
+
+  test('an unknown command and an unknown short option are usage errors that name them', () => {
+    usageError(cli(PKG, 'frobnicate'), 'unknown command "frobnicate"; the command is "generate"')
+    usageError(bin(PKG, 'frobnicate', 'x.contract.ts'), 'unknown command "frobnicate"; the command is "generate"')
+    usageError(cli(PKG, 'generate', 'x.contract.ts', ...outputs, '-x'), 'unknown option -x')
+  })
+
+  test('a missing output folder is a usage error', () => {
+    const dir = project()
+    const r = cli(dir, 'generate', 'contracts/*.contract.ts', '--js', 'out/js')
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('--specs')
+  })
+
+  test('an unknown option is a usage error', () => {
+    const r = cli(PKG, 'generate', 'x.contract.ts', ...outputs, '--fast')
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('--fast')
+  })
+
+  test('a pattern that matches no file is an error', () => {
+    const dir = project()
+    const r = cli(dir, 'generate', 'nowhere/*.contract.ts', ...outputs)
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('nowhere/*.contract.ts')
+  })
+
+  test('the package bin runs the command', () => {
+    const manifest = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8'))
+    expect(manifest.bin).toEqual({ contracts: 'dist/cli/bin.js' })
+    // The built bin, run by Node as an installed package runs it (`bun scripts/build.ts` writes it).
+    const bin = join(PKG, manifest.bin.contracts)
+    expect(readFileSync(bin, 'utf8')).toStartWith('#!/usr/bin/env node\n')
+    const result = spawnSync('node', [bin, '--help'], { encoding: 'utf8' })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('contracts generate')
+  })
+})
+
+describe('a shipped file that is a link into a store outside the output folders', () => {
+  // With Bun's `hardlink` backend an installed package's files are hard links into Bun's global cache, and with its
+  // `symlink` backend they are symbolic links into it. The run must replace the link, never write through it.
+  function linkedPlaceholder(kind: 'hardlink' | 'symlink') {
+    const dir = project()
+    const store = join(dir, 'store')
+    mkdirSync(store)
+    const shipped = '// the placeholder the package ships\n'
+    writeFileSync(join(store, 'Contracts.nitro.ts'), shipped)
+    mkdirSync(join(dir, 'out', 'specs'), { recursive: true })
+    const placeholder = join(dir, 'out', 'specs', 'Contracts.nitro.ts')
+    if (kind === 'hardlink') linkSync(join(store, 'Contracts.nitro.ts'), placeholder)
+    else symlinkSync(join(store, 'Contracts.nitro.ts'), placeholder)
+    return { dir, store, shipped, placeholder }
+  }
+
+  for (const kind of ['hardlink', 'symlink'] as const) {
+    test(`generate replaces a ${kind} and leaves the file it pointed at unchanged`, () => {
+      const { dir, store, shipped, placeholder } = linkedPlaceholder(kind)
+      const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
+      expect(r.stderr).toBe('')
+      expect(r.code).toBe(0)
+      expect(readFileSync(join(store, 'Contracts.nitro.ts'), 'utf8')).toBe(shipped)
+      expect(lstatSync(placeholder).isSymbolicLink()).toBe(false)
+      expect(lstatSync(placeholder).nlink).toBe(1)
+      expect(readFileSync(placeholder, 'utf8')).toContain('export declare class Contracts extends HybridObject')
+      // No temporary file is left next to the outputs.
+      expect(readdirSync(join(dir, 'out', 'specs')).filter((name) => name.includes('.tmp'))).toEqual([])
+    })
+  }
+})

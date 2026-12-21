@@ -1,0 +1,52 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Lengthy",
+      "source": "../../../long/long.contract.ts",
+      "hash": "9b21e9864d3718d9b5535136d65645142dc0cc8aca974eeac0127f2d4e2a8b7b"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/long.contract.generated.ts",
+      "sha256": "26287354c6b26a16f335642724fdcb29f8ab944f1f0083cb9bf02deee1d47c49"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
+      "sha256": "47c3093bf6faf660b4b97cba00944b2cac69a8cd8773c4866c9f3db01c5c14fa"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridLengthy.kt",
+      "sha256": "0e2cf9c4c88d727dae9733bf990b252c24c3e1e5b261b2fe18f8b74d9e2808a8"
+    },
+    {
+      "path": "../kotlin/facade/com/gamitolab/contracts/Lengthy.kt",
+      "sha256": "ce1a1af76edf5c2496c58cd44ce4db9cf8d9694005e3333c0c3e488294f4886a"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "44c05a68403c742fdc176f3a3ddb8b0a367190f4d6064aa7c01252ba66c7d93b"
+    },
+    {
+      "path": "../swift/core/HybridLengthy.swift",
+      "sha256": "c2f1f75c8bb36dd24fc022b83795f7b2b4382c850b907102b6fb4c11bcbfb32e"
+    },
+    {
+      "path": "../swift/facade/Lengthy.swift",
+      "sha256": "e37e4d8ba8d64591f986a596f9902db21674138efc2fbeefa55fecc979788559"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "f9a3cc071d7068cc6f12c7d9cf524ef3e5a3e2960f0eaceba321ae112cddb7b9"
+    },
+    {
+      "path": "Lengthy.nitro.ts",
+      "sha256": "4a8025da313f238b471a925a71513eaa35ce114fa62e25417ee52acbfb17288a"
+    }
+  ]
+}

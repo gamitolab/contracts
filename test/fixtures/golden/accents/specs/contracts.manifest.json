@@ -1,0 +1,52 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Accents",
+      "source": "../../../accents/accents.contract.ts",
+      "hash": "462ce76d6776e96ef11b151c6c425d171f651f165bf34dcdc2007c95224f97b4"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/accents.contract.generated.ts",
+      "sha256": "612818c0c788e3a7ba01e571e7f67a58ca366badd74d86f5f8c378e0399fa51c"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridAccents.kt",
+      "sha256": "68ef512c0ee128433ce6e1e70b76d099069ca73041c58568ad50e5c3a3146fb1"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
+      "sha256": "9bb8e32fcedd175ddd3975b09bc8e27d97ae38273939438bfda8d6cc4e21c127"
+    },
+    {
+      "path": "../kotlin/facade/com/gamitolab/contracts/Accents.kt",
+      "sha256": "cda6e4b5b567954b9774d95e325c6da4e25e7b7df718f4f8a3f22b74b028945c"
+    },
+    {
+      "path": "../swift/core/HybridAccents.swift",
+      "sha256": "3fc40c1ae941c4e9f2ef2b96981f919eb9a2ce418109efc0a44758eb89166e77"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "09f7412721da92449a5b8a14bb447219582e071e147e8a0c16eb10fb3e384ae5"
+    },
+    {
+      "path": "../swift/facade/Accents.swift",
+      "sha256": "a91175f6c9c5f82dbbec684264b50fe17f862d75ffa955fe9274ea5c9764f39f"
+    },
+    {
+      "path": "Accents.nitro.ts",
+      "sha256": "1fe8edcfa9945c087ab77cfb7fa7a935cc6df44460f8b53f8f1015e012b479ff"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "c55d6f2ad16ec78148ebd24311676b43add5ad8e22b3ef051848c7ad82fd5d5c"
+    }
+  ]
+}

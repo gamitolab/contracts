@@ -1,0 +1,52 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Returns",
+      "source": "../../../returns/returns.contract.ts",
+      "hash": "dcb8f795ee4c941f8cc8fbf0ade126041085251555effa0a2d354e49b9931c5d"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/returns.contract.generated.ts",
+      "sha256": "e5c06f557ecee5b78c5aeb492cec63057f9ed0d7e70bb2783ab6a18e90f9fd8e"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
+      "sha256": "6ccb8331befdce1e0c135548e8d9574c3d338b2f66b7613c472862632ffe81ca"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridReturns.kt",
+      "sha256": "73fd66f37423e1ee65051bec16f17ef72dee7e4ae1e3de4becc7e4c89c69b304"
+    },
+    {
+      "path": "../kotlin/facade/com/gamitolab/contracts/Returns.kt",
+      "sha256": "99a9e778483a2f7738e9da1f3be6afc08b7ba8faf003fe68f9842dd5d8a9b701"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "2e9c200feb78faf8ec6b36ea6c0ff6ca259c3bbb5e13314fdee46ca02a44d67e"
+    },
+    {
+      "path": "../swift/core/HybridReturns.swift",
+      "sha256": "1263121d187b780fe80249d94b98597865fe4ad05d44ee47ec7192a526930fab"
+    },
+    {
+      "path": "../swift/facade/Returns.swift",
+      "sha256": "123111577165c6dda2a9d83c17a3c26838c7f3689d82336f8fa1be1ca39105d4"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "066abfc152ff6b5bc433dc608f6f934cb946c0bdb44a39bf0f08b2caea8a5df4"
+    },
+    {
+      "path": "Returns.nitro.ts",
+      "sha256": "5906bc4174743e935b7633ea1c706908e7d42782ce70c88e891ecf1bbe307735"
+    }
+  ]
+}

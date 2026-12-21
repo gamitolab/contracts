@@ -1,0 +1,117 @@
+{
+  "name": "@gamitolab/contracts",
+  "version": "0.1.0",
+  "description": "Typed two-way contracts between native code and React: write a TypeScript interface, call it from Swift, Kotlin and JavaScript.",
+  "keywords": [
+    "react-native",
+    "nitro",
+    "nitro-ui",
+    "brownfield",
+    "expo",
+    "ios",
+    "android",
+    "swift",
+    "kotlin",
+    "typescript",
+    "codegen",
+    "contract"
+  ],
+  "homepage": "https://github.com/gamitolab/contracts",
+  "bugs": {
+    "url": "https://github.com/gamitolab/contracts/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gamitolab/contracts.git"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./dist/react-native.js",
+      "default": "./dist/index.js"
+    },
+    "./generator": {
+      "types": "./dist/generator/index.d.ts",
+      "default": "./dist/generator/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "bin": {
+    "contracts": "dist/cli/bin.js"
+  },
+  "files": [
+    "dist",
+    "generated/README.md",
+    "generated/specs/Contracts.nitro.ts",
+    "nitro.json",
+    "Package.swift",
+    "ios/Sources",
+    "ios/Base",
+    "ios/NotGenerated",
+    "android/nitro-ui.gradle",
+    "android/library",
+    "!android/library/build",
+    "android/src/main",
+    "android/nitro",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "test": "bun scripts/build.ts && bun test",
+    "test:swift": "cd ios && swift test",
+    "test:kotlin": "cd android && ./gradlew test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ts-morph/common": "0.29.1"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-native": "*",
+    "react-native-nitro-modules": "*",
+    "nitro-core": "*",
+    "nitrogen": "*"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.0",
+    "@types/react-reconciler": "0.34.1",
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "nitro-ui-cli": "0.7.0",
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "react-reconciler": "0.34.0",
+    "typescript": "6.0.3"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-nitro-modules": {
+      "optional": true
+    },
+    "nitro-core": {
+      "optional": true
+    },
+    "nitrogen": {
+      "optional": true
+    }
+  }
+}

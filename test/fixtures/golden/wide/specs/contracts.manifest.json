@@ -1,0 +1,81 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Extra",
+      "source": "../../../wide/extra.contract.ts",
+      "hash": "75a9db3650e72e5fd18cc264b357a1aa5c7eacf69e7ac420a4fea74fe12fefd6"
+    },
+    {
+      "name": "Wide",
+      "source": "../../../wide/wide.contract.ts",
+      "hash": "4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/extra.contract.generated.ts",
+      "sha256": "5d395478462b20bdf6d28286a89fbd395e59169608880e8178e4d1a64605fb09"
+    },
+    {
+      "path": "../js/wide.contract.generated.ts",
+      "sha256": "570d61b26c966e0fd77310871caad5f16f0dbe31951cffe4a3c77a71c6b4d041"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridContracts.kt",
+      "sha256": "48ace2b1af45c0e4cf33a4eb4cbfe5ac848f97a4d0749618776dd847f8ce83d6"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridExtra.kt",
+      "sha256": "04e420a2381354f829849ed83e58e58ef6bb4181048b9d290550f43e29a4b5a4"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/contracts/HybridWide.kt",
+      "sha256": "b5dc939f8a87383488f4440272f6fc0c5379311a7afa46b709c659271fefbae6"
+    },
+    {
+      "path": "../kotlin/facade/com/gamitolab/contracts/Extra.kt",
+      "sha256": "360b80c5e86cf10b8fc99440b22747757fb11cd21a8b7ca6e617ef281e46b82e"
+    },
+    {
+      "path": "../kotlin/facade/com/gamitolab/contracts/Wide.kt",
+      "sha256": "b8981f1cb556f9418fdeca9e30b16ff0b5d99a742f360de666ba02821abed411"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "acdf9477802a81b072cca9ecf528afdf336ebcc60bcf2ca1ac5cef63a4449ea8"
+    },
+    {
+      "path": "../swift/core/HybridExtra.swift",
+      "sha256": "19dd113cb39b44204a14075a5c3c1ecae46401cecf440fd1425beff566c526fb"
+    },
+    {
+      "path": "../swift/core/HybridWide.swift",
+      "sha256": "2379f2c22400cb5afd7c04f8dd12206c127547aa6a29afc586fb5382c09ce71a"
+    },
+    {
+      "path": "../swift/facade/Extra.swift",
+      "sha256": "5a4f0e45f364e242c65cd4d5dccc4a1b4cc27b79a0a699595f478f49bbca4d8e"
+    },
+    {
+      "path": "../swift/facade/Wide.swift",
+      "sha256": "8abc718e4e4740f07d568d4984613f317d53af810e11231c7f24443fb6395e80"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "311519a0a8124ad434c6bcc301c9078c2f91e3810efdff27106dd8174f79c256"
+    },
+    {
+      "path": "Extra.nitro.ts",
+      "sha256": "e7fcf69efd919db01c146103da90db781317a12fb95cf60562515fed2ca23c03"
+    },
+    {
+      "path": "Wide.nitro.ts",
+      "sha256": "37bc215275cc491d7e22c4d05a631914c835f82b9457f6169c695c96e9e12218"
+    }
+  ]
+}
