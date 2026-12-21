@@ -4,8 +4,9 @@ import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const EXAMPLES = join(import.meta.dir, '..', 'examples')
-const SHARED = ['src/shop.contract.ts', 'src/orders.contract.ts', 'src/checks.ts', 'src/module-provider.ts', 'ios/**/Checks.swift', 'android/**/Checks.kt']
-const IGNORED = /node_modules|\/build\/|\.nitro\/|Pods\//
+// A brownfield example has its native app in `host/`.
+const SHARED = ['src/shop.contract.ts', 'src/orders.contract.ts', 'src/checks.ts', 'src/module-provider.ts', '{ios,host/ios}/**/Checks.swift', '{android,host/android}/**/Checks.kt']
+const IGNORED = /node_modules|\/build\/|\.nitro\/|\.brownfield\/|Pods\//
 
 const examples = readdirSync(EXAMPLES).filter((name) => existsSync(join(EXAMPLES, name, 'package.json')))
 

@@ -1,0 +1,27 @@
+{
+  "name": "contracts-example-expo-brownfield",
+  "version": "0.0.1",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "setup": "bun ../../scripts/setup-example.ts",
+    "contracts": "contracts generate",
+    "package:ios": "expo-brownfield build:ios --release --package ContractsExpo --artifacts build/ios && contracts frameworks",
+    "package:android": "expo-brownfield build:android --release"
+  },
+  "dependencies": {
+    "@gamitolab/contracts": "file:../contracts.tgz",
+    "app-contracts": "file:./contracts",
+    "app-contracts-swift": "file:./contracts/swift/facade",
+    "expo": "~58.1.4",
+    "expo-brownfield": "~58.0.20",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-nitro-modules": "0.37.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "nitrogen": "0.37.2",
+    "typescript": "~6.0.3"
+  }
+}

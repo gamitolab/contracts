@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "ContractsExpo",
+    "slug": "contracts-expo",
+    "version": "1.0.0",
+    "ios": { "bundleIdentifier": "com.gamitolab.contracts.expo" },
+    "android": { "package": "com.gamitolab.contracts.expo" },
+    "plugins": [
+      [
+        "expo-brownfield",
+        {
+          "ios": { "targetName": "ContractsExpoLib", "bundleIdentifier": "com.gamitolab.contracts.expo.lib" },
+          "android": {
+            "group": "com.gamitolab.contracts.expo",
+            "libraryName": "contractslib",
+            "package": "com.gamitolab.contracts.expo.lib",
+            "version": "0.0.1",
+            "publishing": [{ "type": "localDirectory", "name": "example", "path": "./build/maven" }]
+          }
+        }
+      ]
+    ]
+  }
+}

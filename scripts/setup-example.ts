@@ -3,7 +3,7 @@
  * example's contracts module. Run it again after a change in the library (`npm run setup` in the example).
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const example = process.cwd()
@@ -20,11 +20,13 @@ run('bun', ['scripts/build.ts'], library)
 const packed = run('npm', ['pack', '--silent', '--pack-destination', 'examples'], library)
 renameSync(join(library, 'examples', packed), join(library, 'examples', 'contracts.tgz'))
 
-// The generated module is a dependency of the app, so its folder must exist before the first install.
-const module = join(example, 'contracts')
-if (!existsSync(join(module, 'package.json'))) {
-  mkdirSync(module, { recursive: true })
-  writeFileSync(join(module, 'package.json'), '{ "name": "app-contracts", "version": "0.0.0", "private": true }\n')
+// The generated packages are dependencies of the app, so their folders must exist before the first install.
+const { dependencies } = JSON.parse(readFileSync(join(example, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+for (const [name, folder] of [['app-contracts', 'contracts'], ['app-contracts-swift', 'contracts/swift/facade']] as const) {
+  const manifest = join(example, folder, 'package.json')
+  if (dependencies[name] === undefined || existsSync(manifest)) continue
+  mkdirSync(join(example, folder), { recursive: true })
+  writeFileSync(manifest, `${JSON.stringify({ name, version: '0.0.0', private: true })}\n`)
 }
 if (bun) run('bun', ['add', '../contracts.tgz', '--ignore-scripts'])
 else run('npm', ['install', '../contracts.tgz', '--ignore-scripts'])

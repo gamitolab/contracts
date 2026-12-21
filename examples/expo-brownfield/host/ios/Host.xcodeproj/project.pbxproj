@@ -1,0 +1,237 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C0A000000000000000000001 /* ContractsExpo in Frameworks */ = {isa = PBXBuildFile; productRef = C0A000000000000000000002 /* ContractsExpo */; };
+		C0A000000000000000000021 /* AppContracts in Frameworks */ = {isa = PBXBuildFile; productRef = C0A000000000000000000022 /* AppContracts */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C0A000000000000000000003 /* Host.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Host.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		C0A000000000000000000004 /* Exceptions for "Host" folder in "Host" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C0A000000000000000000008 /* Host */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C0A000000000000000000005 /* Host */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C0A000000000000000000004 /* Exceptions for "Host" folder in "Host" target */,
+			);
+			path = Host;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C0A000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				C0A000000000000000000001 /* ContractsExpo in Frameworks */,
+				C0A000000000000000000021 /* AppContracts in Frameworks */,
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C0A000000000000000000007 = {
+			isa = PBXGroup;
+			children = (
+				C0A000000000000000000005 /* Host */,
+				C0A00000000000000000000A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C0A00000000000000000000A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C0A000000000000000000003 /* Host.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C0A000000000000000000008 /* Host */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A00000000000000000000F /* Build configuration list for PBXNativeTarget "Host" */;
+			buildPhases = (
+				C0A000000000000000000009 /* Sources */,
+				C0A000000000000000000006 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0A000000000000000000005 /* Host */,
+			);
+			name = Host;
+			packageProductDependencies = (
+				C0A000000000000000000002 /* ContractsExpo */,
+				C0A000000000000000000022 /* AppContracts */,
+			);
+			productName = Host;
+			productReference = C0A000000000000000000003 /* Host.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C0A00000000000000000000B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = C0A00000000000000000000E /* Build configuration list for PBXProject "Host" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C0A000000000000000000007;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0A00000000000000000000C /* XCLocalSwiftPackageReference "../../build/ios/ContractsExpo-release" */,
+				C0A00000000000000000002C /* XCLocalSwiftPackageReference "../../build/contracts" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C0A00000000000000000000A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C0A000000000000000000008 /* Host */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C0A000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C0A000000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		C0A000000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C0A000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Host/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gamitolab.contracts.example.expo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C0A000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Host/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gamitolab.contracts.example.expo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C0A00000000000000000000E /* Build configuration list for PBXProject "Host" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A000000000000000000010 /* Debug */,
+				C0A000000000000000000011 /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+		C0A00000000000000000000F /* Build configuration list for PBXNativeTarget "Host" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A000000000000000000012 /* Debug */,
+				C0A000000000000000000013 /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C0A00000000000000000000C /* XCLocalSwiftPackageReference "../../build/ios/ContractsExpo-release" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../build/ios/ContractsExpo-release;
+		};
+		C0A00000000000000000002C /* XCLocalSwiftPackageReference "../../build/contracts" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../build/contracts;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C0A000000000000000000002 /* ContractsExpo */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = "ContractsExpo-release";
+		};
+		C0A000000000000000000022 /* AppContracts */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppContracts;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C0A00000000000000000000B /* Project object */;
+}
