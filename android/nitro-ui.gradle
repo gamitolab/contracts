@@ -1,0 +1,6 @@
+// The runtime in a Nitro UI app. The generated module applies this script to Nitro UI's own library, which compiles
+// the Kotlin of every module.
+def here = buildscript.sourceFile.parentFile
+
+android.sourceSets.main.java.srcDirs += [new File(here, "src/main/kotlin"), new File(here, "src/android/kotlin")]
+android.defaultConfig.consumerProguardFiles new File(here, "consumer-rules.pro")

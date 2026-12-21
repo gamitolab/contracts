@@ -1,8 +1,6 @@
 package com.gamitolab.contracts.example
 
 import android.util.Log
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import appcontracts.Order
 import appcontracts.Orders
 import appcontracts.Quote
@@ -16,12 +14,31 @@ import com.gamitolab.contracts.ContractException
 import com.gamitolab.contracts.ContractFailureReason
 import com.gamitolab.contracts.Contracts
 import com.gamitolab.contracts.ProvidedValue
-import com.gamitolab.contracts.reactnative.contractSurfaceId
-import com.facebook.react.ReactApplication
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+// The same file in every example: what the app provides to React, and the checks it makes on it.
+
+/** How an app shows its screens. The part that differs between the examples. */
+interface Host {
+  /** Shows a React screen over the current one. */
+  fun show(screen: String)
+
+  /** Shows a screen without React over the current one. */
+  fun showNativeScreen()
+
+  /** Goes back to the screen before. */
+  fun back()
+
+  /** The surface a screen provides its contracts from. */
+  fun surfaceOf(screen: String): String?
+
+  /** Starts a new JavaScript runtime in place of the running one. */
+  fun reload()
+}
 
 /** What the app provides to React. */
 class AppShop : ShopProvider {
@@ -55,7 +72,7 @@ class AppShop : ShopProvider {
 }
 
 /** Runs every kind of call from the app to React once React is ready, and prints one line per check. */
-class Checks(private val activity: MainActivity) : ResultsProvider {
+class Checks(private val scope: CoroutineScope, private val host: Host) : ResultsProvider {
   private val shop = AppShop()
   private val orders = Contracts.consume(Orders)
   private val waiting = HashMap<String, CompletableDeferred<Unit>>()
@@ -64,7 +81,7 @@ class Checks(private val activity: MainActivity) : ResultsProvider {
   init {
     Contracts.provide(Shop, shop)
     Contracts.provide(Results, this)
-    activity.lifecycleScope.launch {
+    scope.launch {
       signal("A").await()
       run()
       line("DONE failed=$failed")
@@ -109,9 +126,10 @@ class Checks(private val activity: MainActivity) : ResultsProvider {
     }
     check("value") { expect(orders.cartCount.current, 3.0) }
     check("host-value-reaches-react") {
+      val before = orders.renders()
       shop.session.set(Session("u-2", signedIn = true))
       delay(700)
-      null
+      expect(orders.renders(), before + 1)
     }
     check("speed") {
       val start = System.nanoTime()
@@ -119,18 +137,15 @@ class Checks(private val activity: MainActivity) : ResultsProvider {
       report("app.timing", true, "1000 sync calls %.1f ms".format((System.nanoTime() - start) / 1e6))
       null
     }
-    check("react-native-blocks-on-main-meanwhile") { expect(orders.hopToMain(), "hopped") }
+    check("framework-blocks-on-main-meanwhile") { expect(orders.hopToMain(), "hopped") }
 
-    val first = activity.supportFragmentManager.fragments.last() as ReactScreen
-    activity.show(ReactScreen.create("B"))
+    host.show("B")
     signal("B").await()
     delay(700)
     check("visible-screen-answers") { expect(orders.whoAnswers(), "screen:B") }
-    check("named-surface") {
-      val id = first.reactView.contractSurfaceId ?: return@check "screen A has no surface id"
-      expect(Contracts.consume(Orders, surface = id).whoAnswers(), "screen:A")
-    }
-    val covered = Contracts.consume(Orders, surface = first.reactView.contractSurfaceId ?: "none")
+    val first = host.surfaceOf("A") ?: return report("app.first-surface", false, "screen A has no surface")
+    val covered = Contracts.consume(Orders, surface = first)
+    check("named-surface") { expect(covered.whoAnswers(), "screen:A") }
     val before = covered.renders()
     check("covered-screen-does-not-render") {
       for (name in listOf("u-3", "u-4", "u-5")) {
@@ -139,23 +154,23 @@ class Checks(private val activity: MainActivity) : ResultsProvider {
       }
       expect(covered.renders(), before)
     }
-    activity.back()
+    host.back()
     delay(700)
     check("shown-again-it-renders-once") { expect(covered.renders(), before + 1) }
     check("back-to-the-first-screen") { expect(orders.whoAnswers(), "screen:A") }
-    activity.show(Fragment())
+    host.showNativeScreen()
     delay(700)
     check("module-answers-when-no-screen-is-visible") { expect(orders.whoAnswers(), "module") }
-    activity.back()
+    host.back()
     delay(700)
 
     shop.session.set(Session("u-1", signedIn = false))
-    val pending = activity.lifecycleScope.async { runCatching { orders.never() } }
+    val pending = scope.async { runCatching { orders.never() } }
     orders.askSlow()
     delay(200)
     waiting.remove("A")
     check("reload-fails-the-call-in-flight") {
-      (activity.application as ReactApplication).reactHost!!.reload("contracts example")
+      host.reload()
       val failure = pending.await().exceptionOrNull() as? ContractException ?: return@check "it answered"
       expect(failure.reason, ContractFailureReason.RuntimeGone)
     }

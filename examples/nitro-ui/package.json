@@ -1,0 +1,29 @@
+{
+  "name": "contracts-example-nitro-ui",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "contracts"
+  ],
+  "scripts": {
+    "setup": "bun ../../scripts/setup-example.ts",
+    "contracts": "contracts generate",
+    "postinstall": "nitro-ui prepare",
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gamitolab/contracts": "../contracts.tgz",
+    "app-contracts": "workspace:*",
+    "nitro-ui-cli": "0.7.0",
+    "nitro-ui-core": "0.7.0",
+    "nitro-ui-renderer": "0.7.0",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

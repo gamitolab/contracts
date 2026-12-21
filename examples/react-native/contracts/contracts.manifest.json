@@ -24,27 +24,31 @@
   "files": [
     {
       "path": "android/build.gradle",
-      "sha256": "321fd87a2d4a54a2493e066fb4525fc0196f66ed736644fb9c066236604f1c32"
+      "sha256": "8d1f54f6aefbceaf1f8a0c02f8c94f04cd53a06f66d8894d6f1937f7dbf4a451"
     },
     {
       "path": "android/CMakeLists.txt",
-      "sha256": "55f549bc652d2d4159abd68f9770560a1796c81a18dc0ee81e70eecffb960635"
+      "sha256": "a57d4f4bf4a9473692b2cd2b85a77bb36f5bbe76bddc904fd49d0e3562bdee91"
     },
     {
       "path": "android/consumer-rules.pro",
       "sha256": "1b19723f35df5cb02e5270d01f5bda41888e0870dd7ccea937dfdd18c78dc692"
     },
     {
-      "path": "android/src/main/AndroidManifest.xml",
-      "sha256": "571f2735faf5e857752ee057ac8ef63425576a721616c60b86ee5d4c0a2d682f"
+      "path": "android/nitro-ui.gradle",
+      "sha256": "1892898571af5f7c42ba23e048866a0d8f60dc9b9a3881ebfbe2bb8df8cc33da"
     },
     {
-      "path": "android/src/main/cpp/cpp-adapter.cpp",
+      "path": "android/react-native/AppContractsCorePackage.kt",
+      "sha256": "ed2eb88b88edb4e8e00222881cdf488a912062e4dbb8bb7777918a078529b790"
+    },
+    {
+      "path": "android/react-native/cpp-adapter.cpp",
       "sha256": "c7400ad1a20f32eff205a691e4cd07d51eae5870230e68c0d1bea1b41a72c786"
     },
     {
-      "path": "android/src/main/java/com/margelo/nitro/appcontracts/AppContractsCorePackage.kt",
-      "sha256": "ed2eb88b88edb4e8e00222881cdf488a912062e4dbb8bb7777918a078529b790"
+      "path": "android/src/main/AndroidManifest.xml",
+      "sha256": "571f2735faf5e857752ee057ac8ef63425576a721616c60b86ee5d4c0a2d682f"
     },
     {
       "path": "AppContractsCore.podspec",
@@ -116,19 +120,19 @@
     },
     {
       "path": "specs/Contracts.nitro.ts",
-      "sha256": "41ee1a7c3877abdeaa4cf6630495a5978e2d9a0c94f569837c92eccf4dccf22f"
+      "sha256": "5135447412280c7d5a99e36ec0736e51569ad1cc05be88f752abaa41ff9457b6"
     },
     {
       "path": "specs/Orders.nitro.ts",
-      "sha256": "0f63464a61e943325d96bc3d8c0f77adfacfcd5b6521f5205070de2a2892c013"
+      "sha256": "9f5440ac385782cc39876b9317ac4353b759d07599de17544c6f1ca88fff4be1"
     },
     {
       "path": "specs/Results.nitro.ts",
-      "sha256": "08f2be4ae3e67f3edd0fe697dbe75ea8d4de4af5e5ac7a3848a404485f5a139a"
+      "sha256": "1ac2d88508cdc2800796f4893261eee2e6ca40cece83a661ba97b357aaf9a872"
     },
     {
       "path": "specs/Shop.nitro.ts",
-      "sha256": "d4be27435d3fd6c7651c9c2c3e118a89d2af87bf9e0a333cee69aeeaf123da78"
+      "sha256": "709de5c7f0fe8b5f82b9da41b652a71f9bf2a4a4606b46082f67265263867829"
     },
     {
       "path": "swift/core/HybridContracts.swift",

@@ -4,11 +4,13 @@
  * statics that carry the hash, the registration handle and the value subscription).
  */
 import type { ContractModel, Member, NamedType, Parameter, PrimitiveKind } from '../model'
-import { NITRO_TYPES, SPEC } from './names'
+import { SPEC } from './names'
 import { specType, usesKinds, type Types } from './types'
 import { shapeStructs, type ProvidedShape } from './wire'
 
 export interface SpecContext {
+  /** The npm package Nitro's types come from. */
+  nitro: string
   types: Types
   /** The contract whose spec file declares each named type. */
   owner: ReadonlyMap<string, string>
@@ -72,11 +74,11 @@ export function typeDeclaration(type: NamedType): string[] {
   }
 }
 
-function nitroCoreImport(kinds: ReadonlySet<PrimitiveKind>, withDecorators: boolean): string {
-  const names = withDecorators ? ['Android', 'iOS', 'type HybridObject'] : []
+function nitroImport(nitro: string, kinds: ReadonlySet<PrimitiveKind>): string {
+  const names = ['Android', 'iOS', 'type HybridObject']
   if (kinds.has('int64')) names.push(`type ${SPEC.int64}`)
   if (kinds.has('uint64')) names.push(`type ${SPEC.uint64}`)
-  return `import { ${names.join(', ')} } from '${NITRO_TYPES}'`
+  return `import { ${names.join(', ')} } from '${nitro}'`
 }
 
 const decorators = (hybridClass: string) => [
@@ -102,7 +104,7 @@ export function contractSpec(contract: ContractModel, source: string, ctx: SpecC
     if (owner === contract.name) continue
     imported.set(owner, [...(imported.get(owner) ?? []), t.name])
   }
-  const lines = [ctx.header(source), nitroCoreImport(kinds, true)]
+  const lines = [ctx.header(source), nitroImport(ctx.nitro, kinds)]
   if (contract.members.some((m) => m.kind === 'value')) lines.push(`import type { ${SPEC.valueSubscription} } from './${SPEC.registryFile.replace(/\.ts$/, '')}'`)
   for (const [owner, names] of [...imported].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import type { ${[...names].sort().join(', ')} } from './${SPEC.specFile(owner).replace(/\.ts$/, '')}'`)
@@ -129,9 +131,9 @@ export function contractSpec(contract: ContractModel, source: string, ctx: SpecC
   return lines.join('\n')
 }
 
-export function registrySpec(contracts: readonly ContractModel[], header: string): string {
+export function registrySpec(contracts: readonly ContractModel[], header: string, nitro: string): string {
   const p = SPEC.staticParameters
-  const lines = [header, `import { Android, iOS, type HybridObject } from '${NITRO_TYPES}'`]
+  const lines = [header, `import { Android, iOS, type HybridObject } from '${nitro}'`]
   for (const c of contracts) {
     lines.push(`import type { ${SPEC.hostClass(c.name)}, ${SPEC.providerStruct(c.name)} } from './${SPEC.specFile(c.name).replace(/\.ts$/, '')}'`)
   }

@@ -12,6 +12,9 @@ xcuserdata/
 local.properties
 *.tgz
 
+# The generated module of each example (npm run setup)
+/examples/*/contracts/
+
 # Working notes and tool caches
 /odd/
 /.codegraph/

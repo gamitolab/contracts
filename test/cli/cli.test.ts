@@ -52,9 +52,9 @@ describe('contracts generate', () => {
     const r = cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)
     expect(r.stderr).toBe('')
     expect(r.code).toBe(0)
-    expect(r.stdout).toContain('wrote 43 files')
+    expect(r.stdout).toContain('wrote 44 files')
     expect(filesUnder(join(dir, 'out'))).toContain('contracts.manifest.json')
-    expect(filesUnder(join(dir, 'out')).length).toBe(43)
+    expect(filesUnder(join(dir, 'out')).length).toBe(44)
   })
 
   test('a contract with diagnostics: prints them, exits non-zero and writes nothing', () => {
@@ -311,6 +311,32 @@ describe('@gamitolab/contracts usage', () => {
     expect(generate('--env', 'react-native').code).toBe(0)
     expect(environment()).toBe('react-native')
     expect(generate('--env', 'web').code).toBe(2)
+  })
+
+  test('the build files follow the environment: each framework finds the module and its Nitro package', () => {
+    const dir = project()
+    const install = (path: string, version: string) => {
+      mkdirSync(join(dir, 'node_modules', path), { recursive: true })
+      writeFileSync(join(dir, 'node_modules', path, 'package.json'), JSON.stringify({ name: path.split('/node_modules/').at(-1), version }))
+    }
+    const read = (path: string) => readFileSync(join(dir, 'out', path), 'utf8')
+    const generate = (env: string) => expect(cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs, '--env', env).code).toBe(0)
+
+    // Nitro UI brings its own copy of Nitro, which an isolated install keeps below its command line.
+    install('nitro-ui-cli', '0.7.0')
+    install('nitro-ui-cli/node_modules/nitro-core', '1.0.0-alpha.9')
+    generate('nitro-ui')
+    expect(JSON.parse(read('package.json')).dependencies).toEqual({ 'nitro-core': '1.0.0-alpha.9' })
+    expect(JSON.parse(read('package.json')).swiftpmConfig).toBeUndefined()
+    expect(read('specs/Shop.nitro.ts')).toContain("from 'nitro-core'")
+    expect(read('android/nitro-ui.gradle')).toContain('"../../node_modules/@gamitolab/contracts/android/nitro-ui.gradle"')
+
+    generate('react-native')
+    expect(JSON.parse(read('package.json')).dependencies).toBeUndefined()
+    expect(JSON.parse(read('package.json')).swiftpmConfig.dependencies).toContain('react-native-nitro-modules')
+    expect(read('specs/Shop.nitro.ts')).toContain("from 'react-native-nitro-modules'")
+    // Nitro UI compiles every source below android/src/main, so nothing that needs React Native is there.
+    expect(filesUnder(join(dir, 'out', 'android', 'src'))).toEqual(['main/AndroidManifest.xml'])
   })
 
   test('--module names the Swift module, the Kotlin package, the C++ library and the npm package', () => {

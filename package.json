@@ -57,6 +57,8 @@
     "!android/react-native/build",
     "android/src/main",
     "android/src/android",
+    "android/nitro-ui.gradle",
+    "android/consumer-rules.pro",
     "README.md",
     "LICENSE"
   ],

@@ -31,7 +31,7 @@ android {
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17
   }
-  sourceSets.main.java.srcDirs += ["../kotlin/facade", "../kotlin/core"]
+  sourceSets.main.java.srcDirs += ["react-native", "../kotlin/facade", "../kotlin/core"]
 }
 
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }

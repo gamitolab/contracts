@@ -9,6 +9,7 @@ import { formatDiagnostic } from '../generator/diagnostics'
 import { emitModule, manifestHashes, manifestPath, type EmittedFile, type Manifest, type OutputRoots } from '../generator/emit'
 import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNames, PACKAGE_NAME, type NitroEnvironment } from '../generator/emit/names'
 import { readContracts } from '../generator/reader'
+import { locate } from './toolchain'
 
 export interface Io {
   cwd: string
@@ -207,7 +208,8 @@ export function run(args: readonly string[], io: Io): number {
   let files: EmittedFile[]
   try {
     const environment = options.env ?? environmentOf(io.cwd)
-    files = emitModule(model, roots, moduleNames(options.module), { root, environment, runtime: runtimeOf(io.cwd) })
+    const nitroCore = environment === 'bare' ? locate('nitro-core', io.cwd)?.version : undefined
+    files = emitModule(model, roots, moduleNames(options.module), { root, folder: show(io.cwd, root), environment, runtime: runtimeOf(io.cwd), nitroCore })
   } catch (error) {
     io.stderr(`${GENERATOR_BIN}: ${error instanceof Error ? error.message : String(error)}; nothing written`)
     return 1

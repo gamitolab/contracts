@@ -1,6 +1,6 @@
 import { provide } from '@gamitolab/contracts'
 import { Orders } from 'app-contracts'
-import { ordersFor } from './orders'
+import { ordersFor } from './checks'
 
 /** Answers when no screen that provides `Orders` is visible. */
 provide(Orders, { ...ordersFor('module'), renders: () => 0, cartCount: 0 })

@@ -22,9 +22,6 @@ export const EMITTER_VERSION = 1
 /** The generator command. */
 export const GENERATOR_BIN = 'contracts'
 
-/** The npm package the specs import Nitro's types from. Types only, so it is the same for every environment. */
-export const NITRO_TYPES = 'nitro-core'
-
 /** The names of one generated module. An app has one; a library that brings its own contracts has its own. */
 export interface ModuleNames {
   /** The Swift module the app imports, and the root of every other name: `AppContracts`. */
@@ -63,6 +60,9 @@ export function moduleNames(swift: string = DEFAULT_MODULE): ModuleNames {
 
 /** The environments nitrogen distinguishes: the npm package its JavaScript loads Nitro from, and its Android build. */
 export type NitroEnvironment = 'bare' | 'react-native'
+
+/** The npm package an app of each environment has Nitro from. The specs import its types from there. */
+export const NITRO_PACKAGE: Record<NitroEnvironment, string> = { bare: 'nitro-core', 'react-native': 'react-native-nitro-modules' }
 
 /** The `nitro.json` of a generated module. */
 export function nitroConfig(names: ModuleNames = moduleNames(), environment: NitroEnvironment = 'bare'): Record<string, unknown> {

@@ -1,6 +1,22 @@
 import AppContracts
-import React
-import UIKit
+import Foundation
+
+// The same file in every example: what the app provides to React, and the checks it makes on it.
+
+/// How an app shows its screens. The part that differs between the examples.
+@MainActor
+protocol Host: AnyObject {
+  /// Shows a React screen over the current one.
+  func show(_ screen: String)
+  /// Shows a screen without React over the current one.
+  func showNativeScreen()
+  /// Goes back to the screen before.
+  func back()
+  /// The surface a screen provides its contracts from.
+  func surface(of screen: String) -> String?
+  /// Starts a new JavaScript runtime in place of the running one.
+  func reload()
+}
 
 /// What the app provides to React.
 @MainActor
@@ -30,21 +46,19 @@ final class AppShop: ShopProvider {
 /// Runs every kind of call from the app to React once React is ready, and prints one line per check.
 @MainActor
 final class Checks: ResultsProvider {
-  private let navigation: UINavigationController
-  private let screen: (String) -> UIViewController
+  private weak var host: (any Host)?
   private let shop = AppShop()
   private let orders = Contracts.consume(Orders.self)
   private var waiting: [String: CheckedContinuation<Void, Never>] = [:]
   private var failed = 0
 
-  init(navigation: UINavigationController, screen: @escaping (String) -> UIViewController) {
-    self.navigation = navigation
-    self.screen = screen
+  init(host: any Host) {
+    self.host = host
     Contracts.provide(Shop.self, shop)
     Contracts.provide(Results.self, self)
     Task {
       await ready("A")
-      await run()
+      await run(on: host)
       line("DONE failed=\(failed)")
     }
   }
@@ -71,7 +85,7 @@ final class Checks: ResultsProvider {
 
   private func expect<T: Equatable>(_ value: T, _ expected: T) -> String? { value == expected ? nil : "expected \(expected), got \(value)" }
 
-  private func run() async {
+  private func run(on host: any Host) async {
     await check("sync") { expect(try orders.whoAnswers(), "screen:A") }
     await check("nested-react-calls-the-app") { expect(try orders.greet(key: "hello"), "screen:A says hola") }
     await check("promise") { expect(try await orders.summarize(order: Order(id: "A-1", total: 5, items: ["a", "b"])), Summary(id: "A-1", lines: 2)) }
@@ -86,9 +100,10 @@ final class Checks: ResultsProvider {
     }
     await check("value") { expect(try orders.cartCount.current, 3) }
     await check("host-value-reaches-react") {
+      let before = try orders.renders()
       shop.session.set(Session(userId: "u-2", signedIn: true))
       await settle()
-      return nil
+      return expect(try orders.renders(), before + 1)
     }
     await check("speed") {
       let start = Date()
@@ -96,30 +111,28 @@ final class Checks: ResultsProvider {
       report(check: "app.timing", passed: true, detail: String(format: "1000 sync calls %.1f ms", Date().timeIntervalSince(start) * 1000))
       return nil
     }
-    await check("react-native-blocks-on-main-meanwhile") { expect(try orders.hopToMain(), "hopped") }
+    await check("framework-blocks-on-main-meanwhile") { expect(try orders.hopToMain(), "hopped") }
 
-    navigation.pushViewController(screen("B"), animated: false)
+    host.show("B")
     await ready("B")
     await settle()
     await check("visible-screen-answers") { expect(try orders.whoAnswers(), "screen:B") }
-    await check("named-surface") {
-      guard let id = navigation.viewControllers[0].view.contractSurfaceId else { return "screen A has no surface id" }
-      return expect(try Contracts.consume(Orders.self, surface: id).whoAnswers(), "screen:A")
-    }
-    let covered = navigation.viewControllers[0].view.contractSurfaceId.map { Contracts.consume(Orders.self, surface: $0) }
-    let before = try? covered?.renders()
+    guard let first = host.surface(of: "A") else { return report(check: "app.first-surface", passed: false, detail: "screen A has no surface") }
+    let covered = Contracts.consume(Orders.self, surface: first)
+    await check("named-surface") { expect(try covered.whoAnswers(), "screen:A") }
+    let before = try? covered.renders()
     await check("covered-screen-does-not-render") {
       for name in ["u-3", "u-4", "u-5"] { shop.session.set(Session(userId: name, signedIn: true)); await settle(0.1) }
-      return expect(try covered?.renders(), before)
+      return expect(try covered.renders(), before)
     }
-    navigation.popViewController(animated: false)
+    host.back()
     await settle()
-    await check("shown-again-it-renders-once") { expect(try covered?.renders(), before.map { $0 + 1 }) }
+    await check("shown-again-it-renders-once") { expect(try covered.renders(), before.map { $0 + 1 }) }
     await check("back-to-the-first-screen") { expect(try orders.whoAnswers(), "screen:A") }
-    navigation.pushViewController(UIViewController(), animated: false)
+    host.showNativeScreen()
     await settle()
     await check("module-answers-when-no-screen-is-visible") { expect(try orders.whoAnswers(), "module") }
-    navigation.popViewController(animated: false)
+    host.back()
     await settle()
 
     shop.session.set(Session(userId: "u-1", signedIn: false))
@@ -127,7 +140,7 @@ final class Checks: ResultsProvider {
     try? orders.askSlow()
     await settle(0.2)
     await check("reload-fails-the-call-in-flight") {
-      RCTTriggerReloadCommandListeners("contracts example")
+      host.reload()
       do { return "answered \(try await pending.value)" } catch let error as ContractError { return expect(error.reason, .runtimeGone) }
     }
     await ready("A")
