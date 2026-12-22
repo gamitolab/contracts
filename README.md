@@ -134,12 +134,13 @@ let shown = try orders.showOrder(id: "A-42")
 let subscription = orders.cartCount.addListener { badge.count = Int($0) }   // follows whoever provides it
 ```
 
-Kotlin is the same: `Promise` members are `suspend` functions, and failures are a `ContractException`.
+Kotlin is the same: `Promise` members are `suspend` functions, and failures are a `ContractException`. Cancelling the
+task or the coroutine that waits for React ends the wait, so `withTimeout` works.
 
 ## Use it from React
 
 - `useContract(C)`, or `consume(C)` outside a component, gives one stable reference per contract.
-- `useValue(ref)` renders again when the value changes; it is `undefined` while nobody provides it. A screen the user
+- `useValue(ref)` renders again when the value changes; it is `undefined` until somebody provides it. A screen the user
   does not see does not render: it catches up, once, when it is shown again.
 - `useProvide(C, implementation, { enabled })` provides `C` while the component is mounted. Native always calls the
   latest `implementation`.
@@ -156,10 +157,10 @@ A failure is a typed error with the contract, the member and a reason: `Contract
 | `no-provider` | Nobody provides the contract now. |
 | `not-provided-here` | The surface you named does not provide it. |
 | `provider-failed` | The provider threw or rejected; its message comes along. |
-| `runtime-gone` | JavaScript reloaded before React answered. |
+| `runtime-gone` | JavaScript reloaded, or ended, before the answer came. |
 | `timed-out` | The other thread did not answer in time. |
 | `contract-mismatch` | The JavaScript and the binary were built from different versions of the contract. |
-| `wrong-thread` | A sync call from native code off the main thread. |
+| `wrong-thread` | A sync call off the main thread, from native code. |
 | `unknown-contract` | The binary does not have the contract. |
 
 ## Who answers
@@ -179,7 +180,7 @@ Native providers and consumers live on the main thread. What a call costs depend
 
 | Call | JavaScript on the main thread (Nitro UI) | JavaScript on its own thread (React Native) |
 | --- | --- | --- |
-| React → native, with an answer | direct | JavaScript waits for the main thread, 10 seconds at most |
+| React → native, with an answer | direct | JavaScript waits for the main thread, 10 seconds at most until it starts |
 | React → native, `void` | direct; a failure throws | sent in order; a failure is logged |
 | React reads a native value | direct | read from a copy, without waiting after the first time |
 | native → React, with an answer | direct | the main thread waits, 2 seconds at most |
@@ -187,7 +188,9 @@ Native providers and consumers live on the main thread. What a call costs depend
 | `Promise`, both ways | never blocks | never blocks |
 
 A wait that ends without an answer is a `timed-out` failure. While one thread waits for the other, it serves the calls
-the other makes: nested calls work, and two calls that start at the same time do not block each other. On React Native, prefer `Promise` or `void` for what native code asks React.
+the other makes: nested calls work, and two calls that start at the same time do not block each other. Calls arrive in
+the order they were made, and an answer comes after everything its provider sent before it. On React Native, prefer
+`Promise` or `void` for what native code asks React.
 
 ## Limits
 

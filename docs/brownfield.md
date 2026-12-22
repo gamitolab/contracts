@@ -49,7 +49,7 @@ Contracts.provide(Shop.self, AppShop())
 - **Screens.** The library follows each React Native root view. With several on screen or in a stack, the one the user
   sees answers. To reach one in particular, use `view.contractSurfaceId` as the `surface`.
 - **Reload.** What the app provides survives a new JavaScript runtime. Calls that waited for the old one fail with
-  `runtime-gone`.
+  `runtime-gone`; those without an answer that it had not run yet are dropped.
 - **Updates over the air.** Every contract has a hash in the binary and in the JavaScript. When an update changes a
   contract the binary does not know, only the calls of that contract fail, with `contract-mismatch`.
 
