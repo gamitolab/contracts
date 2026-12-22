@@ -56,7 +56,7 @@ final class OrderLinks: ShellProvider {
   func open(_ id: String) {
     do {
       _ = try orders.showOrder(id: id)
-    } catch let error as ContractError where error.reason == .noProvider || error.reason == .runtimeGone {
+    } catch let error as ContractError where isTooEarly(error) {
       pending = id
     } catch {
       print("React could not show the order:", error)
@@ -68,6 +68,10 @@ final class OrderLinks: ShellProvider {
     guard let id = pending else { return }
     pending = nil
     open(id)
+  }
+
+  private func isTooEarly(_ error: ContractError) -> Bool {
+    error.reason == .noProvider || error.reason == .runtimeGone
   }
 }
 ```
@@ -99,8 +103,10 @@ class OrderLinks : ShellProvider {
     try {
       orders.showOrder(id)
     } catch (error: ContractException) {
-      if (error.reason == NoProvider || error.reason == RuntimeGone) pending = id
-      else println("React could not show the order: ${error.reason}")
+      when (error.reason) {
+        NoProvider, RuntimeGone -> pending = id
+        else -> println("React could not show it: ${error.reason}")
+      }
     }
   }
 

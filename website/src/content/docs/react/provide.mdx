@@ -44,7 +44,16 @@ A member with a `Promise` is an `async` function. If it throws, the call in Swif
 A component can be mounted and not want to answer. Say it with `enabled`:
 
 ```tsx
-useProvide(BackButton, { goBack: () => { closeEditor(); return true } }, { enabled: isEditing })
+useProvide(
+  BackButton,
+  {
+    goBack() {
+      closeEditor()
+      return true
+    },
+  },
+  { enabled: isEditing },
+)
 ```
 
 While it is `false`, the app finds the next provider, as if the component were not there.

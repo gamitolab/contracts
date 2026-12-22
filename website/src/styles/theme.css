@@ -161,6 +161,16 @@ nav.sidebar a[aria-current='page'] {
 .sl-markdown-content :is(th, td):first-child,
 .sl-markdown-content :is(th, td):last-child { padding: 0.6rem 1rem; }
 
+/* A table whose first row says nothing starts at the second one. */
+.sl-markdown-content thead:not(:has(th:not(:empty))) { display: none; }
+
+/* A file tree is a sheet too. */
+starlight-file-tree.sl-markdown-content, .sl-markdown-content starlight-file-tree {
+  border: 1px solid var(--ct-ink);
+  border-radius: 4px;
+  background: var(--ct-paper);
+}
+
 /* Tabs: mono labels, like the sheet tabs. */
 starlight-tabs [role='tab'] { font-family: var(--sl-font-mono); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
 

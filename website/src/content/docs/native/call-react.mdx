@@ -23,7 +23,8 @@ let shown = try orders.showOrder(id: "A-42")
 A member with a `Promise` is `async`:
 
 ```swift
-let outcome = try await Contracts.consume(Shop.self).openCheckout(order: order)
+let shop = Contracts.consume(Shop.self)
+let outcome = try await shop.openCheckout(order: order)
 ```
 
 </TabItem>
@@ -60,7 +61,7 @@ let subscription = orders.cartCount.addListener { count in
   tabBar.badge = Int(count)
 }
 
-let now = try orders.cartCount.current   // fails while nobody provides it
+let now = try orders.cartCount.current   // fails if nobody provides it
 
 subscription.remove()
 ```
@@ -73,7 +74,7 @@ val subscription = orders.cartCount.addListener { count ->
   tabBar.badge = count.toInt()
 }
 
-val now = orders.cartCount.current   // fails while nobody provides it
+val now = orders.cartCount.current   // fails if nobody provides it
 
 subscription.remove()
 ```
@@ -97,7 +98,8 @@ The object is `@MainActor`, so the compiler tells you when you are somewhere els
 
 ```swift
 Task.detached {
-  let shown = try await Contracts.consume(Orders.self).showOrder(id: "A-42")
+  let orders = await Contracts.consume(Orders.self)
+  let shown = try await orders.showOrder(id: "A-42")
 }
 ```
 
@@ -125,7 +127,9 @@ When your screen goes away, cancel the task or the scope that waits. The call en
 <TabItem label="Swift">
 
 ```swift
-let call = Task { try await Contracts.consume(Shop.self).openCheckout(order: order) }
+let call = Task {
+  try await Contracts.consume(Shop.self).openCheckout(order: order)
+}
 call.cancel()   // the await ends with CancellationError
 ```
 
@@ -150,7 +154,8 @@ With several React screens open, the one that the user sees answers. To reach on
 
 ```swift
 if let surface = ordersScreen.view.contractSurfaceId {
-  let shown = try Contracts.consume(Orders.self, surface: surface).showOrder(id: "A-42")
+  let orders = Contracts.consume(Orders.self, surface: surface)
+  let shown = try orders.showOrder(id: "A-42")
 }
 ```
 
@@ -192,7 +197,8 @@ do {
 try {
   orders.showOrder("A-42")
 } catch (error: ContractException) {
-  if (error.reason == ContractFailureReason.NoProvider) showNativeOrder("A-42") else throw error
+  if (error.reason != ContractFailureReason.NoProvider) throw error
+  showNativeOrder("A-42")
 }
 ```
 

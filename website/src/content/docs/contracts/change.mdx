@@ -47,11 +47,17 @@ export async function pay(order: Order): Promise<Outcome> {
   try {
     return await consume(Shop).openCheckout(order)
   } catch (error) {
-    if (error instanceof ContractError && (error.reason === 'contract-mismatch' || error.reason === 'unknown-contract')) {
-      return payOnTheWeb(order)   // this version of the app cannot
-    }
+    if (isOldApp(error)) return payOnTheWeb(order)
     throw error
   }
+}
+
+/** This version of the app has another contract, or none. */
+function isOldApp(error: unknown) {
+  return (
+    error instanceof ContractError &&
+    ['contract-mismatch', 'unknown-contract'].includes(error.reason)
+  )
 }
 ```
 

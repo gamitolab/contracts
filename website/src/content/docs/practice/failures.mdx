@@ -45,12 +45,18 @@ do {
 <TabItem label="Kotlin">
 
 ```kotlin
+import appcontracts.Orders
+import com.gamitolab.contracts.ContractException
+import com.gamitolab.contracts.ContractFailureReason.NoProvider
+import com.gamitolab.contracts.ContractFailureReason.ProviderFailed
+import com.gamitolab.contracts.Contracts
+
 try {
   Contracts.consume(Orders).showOrder("A-42")
 } catch (error: ContractException) {
   when (val reason = error.reason) {
-    ContractFailureReason.NoProvider -> showNativeOrder("A-42")
-    is ContractFailureReason.ProviderFailed -> println("React says: ${reason.message}")
+    is NoProvider -> showNativeOrder("A-42")
+    is ProviderFailed -> println("React says: ${reason.message}")
     else -> println(reason)
   }
 }

@@ -6,10 +6,10 @@ export type Session = { userId: string; signedIn: boolean }
 
 /** The app provides it. React calls it. */
 export interface Shop extends Contract {
-  translate(key: string): string                 // answers in the same call
-  openCheckout(order: Order): Promise<Outcome>   // answers later
-  trackEvent(name: string): void                 // no answer
-  session: Value<Session>                        // changes over time
+  translate(key: string): string                // at once
+  openCheckout(order: Order): Promise<Outcome>  // later
+  trackEvent(name: string): void                // no answer
+  session: Value<Session>                       // it changes
 }
 
 /** React provides it. The app calls it. */

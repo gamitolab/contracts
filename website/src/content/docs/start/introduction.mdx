@@ -1,6 +1,9 @@
 ---
 title: What a contract is
 description: A contract is a TypeScript interface that native code and React share. What it gives you, how it looks on each side, and when you do not need it.
+next:
+  link: /setup/overview/
+  label: Pick your setup
 ---
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
@@ -45,9 +48,15 @@ import Foundation
 final class AppShop: ShopProvider {
   let session = ProvidedValue(Session(userId: "guest", signedIn: false))
 
-  func translate(key: String) -> String { NSLocalizedString(key, comment: "") }
-  func openCheckout(order: Order) async throws -> Outcome { try await checkout.present(order) }
-  func trackEvent(name: String) { analytics.log(name) }
+  func translate(key: String) -> String {
+    NSLocalizedString(key, comment: "")
+  }
+  func openCheckout(order: Order) async throws -> Outcome {
+    try await checkout.present(order)
+  }
+  func trackEvent(name: String) {
+    analytics.log(name)
+  }
 }
 
 Contracts.provide(Shop.self, AppShop())
@@ -62,10 +71,12 @@ import com.gamitolab.contracts.Contracts
 import com.gamitolab.contracts.ProvidedValue
 
 class AppShop : ShopProvider {
-  override val session = ProvidedValue(Session(userId = "guest", signedIn = false))
+  override val session =
+    ProvidedValue(Session(userId = "guest", signedIn = false))
 
   override fun translate(key: String) = strings.get(key)
-  override suspend fun openCheckout(order: Order) = checkout.present(order)
+  override suspend fun openCheckout(order: Order): Outcome =
+    checkout.present(order)
   override fun trackEvent(name: String) = analytics.log(name)
 }
 
@@ -81,14 +92,20 @@ import { Shop, type Order } from 'app-contracts'
 
 function Cart({ order }: { order: Order }) {
   const shop = useContract(Shop)
-  const session = useValue(shop.session)      // renders again when it changes
+  const session = useValue(shop.session)   // renders again on a change
 
   const pay = async () => {
     const outcome = await shop.openCheckout(order)
     if (outcome === 'paid') thankYou()
   }
 
-  return <Button title={shop.translate('pay')} disabled={!session?.signedIn} onPress={pay} />
+  return (
+    <Button
+      title={shop.translate('pay')}
+      disabled={!session?.signedIn}
+      onPress={pay}
+    />
+  )
 }
 ```
 
@@ -113,8 +130,10 @@ useProvide(Orders, {
 ```swift
 let orders = Contracts.consume(Orders.self)
 
-let shown = try orders.showOrder(id: "A-42")          // true, on the same line
-let subscription = orders.cartCount.addListener { badge.count = Int($0) }
+let shown = try orders.showOrder(id: "A-42")   // true, on the same line
+let subscription = orders.cartCount.addListener { count in
+  badge.count = Int(count)
+}
 ```
 
 </TabItem>
@@ -123,8 +142,10 @@ let subscription = orders.cartCount.addListener { badge.count = Int($0) }
 ```kotlin
 val orders = Contracts.consume(Orders)
 
-val shown = orders.showOrder("A-42")                  // true, on the same line
-val subscription = orders.cartCount.addListener { badge.count = it.toInt() }
+val shown = orders.showOrder("A-42")   // true, on the same line
+val subscription = orders.cartCount.addListener { count ->
+  badge.count = count.toInt()
+}
 ```
 
 </TabItem>

@@ -1,6 +1,12 @@
 ---
 title: Set up a React Native app
 description: Add contracts to a React Native app, with Swift Package Manager or CocoaPods, from npm install to a build that has your contract in it.
+prev:
+  link: /setup/overview/
+  label: Pick your setup
+next:
+  link: /start/first-contract/
+  label: Your first contract
 ---
 
 import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
@@ -89,7 +95,7 @@ For an app that you build from one React Native project. At the end, your app bu
    npx react-native run-android
    ```
 
-   With React Native 0.89, Nitro's own module does not compile without some flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add this before you build. Other versions do not need it.
+   With React Native 0.89 and Nitro 1.0, Nitro's own module does not compile without some flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add this before you build. Other versions do not need it.
 
    <FollyFlags />
 

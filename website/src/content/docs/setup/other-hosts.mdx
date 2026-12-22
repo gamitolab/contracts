@@ -1,6 +1,12 @@
 ---
 title: Another host
 description: Use contracts when your own code puts React in the app. How to ship the code, and the three things to tell the library.
+prev:
+  link: /setup/overview/
+  label: Pick your setup
+next:
+  link: /start/first-contract/
+  label: Your first contract
 ---
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
@@ -31,18 +37,24 @@ A **surface** is one place where React renders: a screen, a tab, a card inside a
 <TabItem label="Swift">
 
 ```swift
-ContractIntegration.setSurface("cart", isActive: true)    // the user sees it now
-ContractIntegration.setSurface("cart", isActive: false)   // something covers it
-ContractIntegration.removeSurface("cart")                 // it is closed for good
+// The user sees it now.
+ContractIntegration.setSurface("cart", isActive: true)
+// Something covers it.
+ContractIntegration.setSurface("cart", isActive: false)
+// It is closed for good.
+ContractIntegration.removeSurface("cart")
 ```
 
 </TabItem>
 <TabItem label="Kotlin">
 
 ```kotlin
-ContractIntegration.setSurface("cart", isActive = true)    // the user sees it now
-ContractIntegration.setSurface("cart", isActive = false)   // something covers it
-ContractIntegration.removeSurface("cart")                  // it is closed for good
+// The user sees it now.
+ContractIntegration.setSurface("cart", isActive = true)
+// Something covers it.
+ContractIntegration.setSurface("cart", isActive = false)
+// It is closed for good.
+ContractIntegration.removeSurface("cart")
 ```
 
 </TabItem>

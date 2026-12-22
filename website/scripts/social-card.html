@@ -1,0 +1,32 @@
+<!-- Source of public/social-card.png (1200x630). To make it again: open this file in a browser with a window of 1200x630, wait for the fonts, and save a screenshot there. -->
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden}
+body{background:#f6f7f9;color:#161a22;font-family:Inter,sans-serif;position:relative}
+.wrap{position:absolute;inset:48px;border:1.5px solid #161a22;border-radius:18px;background:#fff;box-shadow:10px 10px 0 #161a22;overflow:hidden}
+.copy{position:absolute;left:56px;top:56px;width:560px;display:flex;flex-direction:column;gap:24px}
+.brand{display:flex;gap:14px;align-items:center;font:700 30px 'Space Grotesk';letter-spacing:-.03em}
+h1{margin:0;font:700 60px/1.04 'Space Grotesk';letter-spacing:-.03em}
+p{margin:0;font-size:23px;line-height:1.45;color:#5a6375}
+.eb{font:500 17px 'JetBrains Mono';color:#5a6375}
+.art{position:absolute;right:56px;top:66px;width:404px}
+.end{border:2px solid var(--d);border-radius:16px;background:var(--f);box-shadow:7px 7px 0 var(--d);padding:18px 22px;font:500 17px/27px 'JetBrains Mono';white-space:pre}
+.end b{display:block;font:600 21px/28px 'Space Grotesk';color:var(--d)}
+.host{--f:#e6eefb;--d:#1b4a96}.react{--f:#fbefd9;--d:#8a5300}
+.sheet{position:relative;margin:34px 26px;border:1.5px solid #161a22;border-radius:5px;background:#fff;padding:22px 20px 14px;font:400 16.5px/28px 'JetBrains Mono';white-space:pre}
+.tab{position:absolute;top:-14px;left:16px;padding:2px 11px;border:1.5px solid #161a22;border-radius:4px;background:#fff;font:500 14px/20px 'JetBrains Mono'}
+i{position:absolute;left:50%;width:2px;height:34px;background:#161a22}
+</style></head><body><div class="wrap">
+<div class="copy"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="46" height="46"><defs><clipPath id="n"><rect x="2" y="11" width="20" height="20" rx="6"/></clipPath></defs><rect x="4.5" y="13.5" width="20" height="20" rx="6" fill="#1b4a96"/><rect x="16" y="4.5" width="20" height="20" rx="6" fill="#8a5300"/><rect x="2" y="11" width="20" height="20" rx="6" fill="#e6eefb"/><rect x="13.5" y="2" width="20" height="20" rx="6" fill="#fbefd9"/><rect x="13.5" y="2" width="20" height="20" rx="6" fill="#0d8a6f" clip-path="url(#n)"/><rect x="2" y="11" width="20" height="20" rx="6" fill="none" stroke="#1b4a96" stroke-width="1.5"/><rect x="13.5" y="2" width="20" height="20" rx="6" fill="none" stroke="#8a5300" stroke-width="1.5"/></svg>Contracts</div>
+<h1>Native and React, on the same contract.</h1>
+<p>Write a TypeScript interface once. Swift, Kotlin and React call each other through it.</p>
+<span class="eb">@gamitolab/contracts</span></div>
+<div class="art">
+<div class="end react"><b>React</b>await shop.openCheckout(order)</div><i style="top:98px"></i>
+<div class="sheet"><span class="tab">shop.contract.ts</span>openCheckout(order):
+  Promise&lt;Outcome&gt;</div><i style="top:223px"></i>
+<div class="end host"><b>Swift</b>func openCheckout(order: Order)
+  async throws -> Outcome</div>
+</div>
+</div></body></html>

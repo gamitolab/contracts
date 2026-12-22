@@ -4,8 +4,8 @@ description: Every type and function that your Kotlin code uses. Contracts, what
 ---
 
 ```kotlin
-import appcontracts.Shop                     // the code generated from your contracts
-import com.gamitolab.contracts.Contracts     // the library
+import appcontracts.Shop                   // generated from your contracts
+import com.gamitolab.contracts.Contracts   // the library
 ```
 
 Call everything from the main thread, unless it says otherwise. From another one it throws, with the reason `WrongThread`.

@@ -19,7 +19,8 @@ It is a class of yours, and it knows nothing about React. Create it and call it:
 func testTheSessionFollowsTheSignIn() {
   let shop = AppShop(auth: FakeAuth())
   shop.didSignIn(ana)
-  XCTAssertEqual(shop.session.value, Session(userId: "ana", signedIn: true))
+  let expected = Session(userId: "ana", signedIn: true)
+  XCTAssertEqual(shop.session.value, expected)
 }
 ```
 
@@ -130,7 +131,7 @@ export const Shop = { name: 'Shop' }
 ```ts title="__mocks__/@gamitolab/contracts.ts" nocheck
 type Contract = { name: string }
 
-/** Who answers each contract in a test: what the test says, and what React provides. */
+/** Who answers each contract: what a test says, or what React provides. */
 const answers = new Map<string, any>()
 
 export function answer(contract: Contract, implementation: object) {
@@ -139,7 +140,7 @@ export function answer(contract: Contract, implementation: object) {
 
 export const consume = (contract: Contract) => answers.get(contract.name)
 export const useContract = consume
-export const useValue = (value: unknown) => value   // in a test, a value is just a value
+export const useValue = (value: unknown) => value   // just a value here
 export const provide = answer
 export const useProvide = answer
 ```
@@ -148,13 +149,19 @@ Then a test says what the app answers, and calls the component as the app would:
 
 ```tsx title="src/Cart.test.tsx" nocheck
 import { answer, consume } from '@gamitolab/contracts'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act, fireEvent, render, screen,
+} from '@testing-library/react-native'
 import { Orders, Shop } from 'app-contracts'
 import { Cart } from './Cart'
 
 test('the cart calls the app, and answers it', async () => {
   const trackEvent = jest.fn()
-  answer(Shop, { translate: (key: string) => key, trackEvent, session: { userId: 'ana', signedIn: true } })
+  answer(Shop, {
+    translate: (key: string) => key,
+    trackEvent,
+    session: { userId: 'ana', signedIn: true },
+  })
 
   await render(<Cart />)
   await fireEvent.press(screen.getByText('pay'))

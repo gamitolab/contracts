@@ -12,14 +12,20 @@ One import brings the library and the code generated from your contracts. Everyt
 ## Contracts
 
 ```swift nocheck
-static func provide<C: Contract>(_ contract: C.Type, _ provider: C.Provider) -> Provision
+static func provide<C: Contract>(
+  _ contract: C.Type,
+  _ provider: C.Provider
+) -> Provision
 ```
 
 Answers the contract with your object, until you withdraw it. A second call for the same contract takes the place of the first. It stays through a reload of JavaScript. You can ignore the result.
 
 ```swift nocheck
 static func consume<C: Contract>(_ contract: C.Type) -> C.Consumer
-static func consume<C: Contract>(_ contract: C.Type, surface id: String) -> C.Consumer
+static func consume<C: Contract>(
+  _ contract: C.Type,
+  surface id: String
+) -> C.Consumer
 ```
 
 An object with the members of the contract. Each call goes to whoever answers at that moment. With `surface`, only what is provided in that surface answers. It is cheap to create and safe to keep.

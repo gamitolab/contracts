@@ -73,7 +73,9 @@ A value has `get()` and `addListener()` there:
 const { session } = consume(Shop)
 
 const userId = session.get().userId   // throws while nobody provides it
-const subscription = session.addListener((next) => updateHeaders(next.userId))
+const subscription = session.addListener((next) => {
+  updateHeaders(next.userId)
+})
 subscription.remove()
 ```
 
@@ -90,8 +92,9 @@ import { Shop } from 'app-contracts'
 try {
   await consume(Shop).openCheckout(order)
 } catch (error) {
-  if (error instanceof ContractError && error.reason === 'provider-failed') showMessage(error.message)
-  else throw error
+  if (!(error instanceof ContractError)) throw error
+  if (error.reason !== 'provider-failed') throw error
+  showMessage(error.message)
 }
 ```
 

@@ -75,7 +75,7 @@ function Profile() {
   )
 }
 
-/** Outside components: every request with a token that is still good. */
+/** Outside components: every request with a good token. */
 export async function request(url: string) {
   const token = await consume(Accounts).token()
   return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
@@ -120,10 +120,12 @@ final class AppCheckout: CheckoutProvider {
 <TabItem label="Kotlin">
 
 ```kotlin
-class AppCheckout(private val payments: PaymentScreen) : CheckoutProvider {
+class AppCheckout(
+  private val payments: PaymentScreen,
+) : CheckoutProvider {
   override suspend fun start(cart: Cart): CheckoutResult =
     suspendCancellableCoroutine { continuation ->
-      payments.show(cart.total) { result -> continuation.resume(result) }
+      payments.show(cart.total) { continuation.resume(it) }
     }
 }
 ```
@@ -194,7 +196,7 @@ On Android, the app decides what the back button does. Ask React first: a screen
 ```ts title="src/back-button.contract.ts"
 import type { Contract } from '@gamitolab/contracts'
 
-/** React provides it. True when it has done something with the press. */
+/** React provides it. True when it did something with the press. */
 export interface BackButton extends Contract {
   goBack(): boolean
 }
@@ -248,7 +250,9 @@ export interface NativeScreen extends Contract {
 ```swift
 final class AppScreen: NativeScreenProvider {
   func close() { navigation.popViewController(animated: true) }
-  func setTitle(title: String) { navigation.topViewController?.title = title }
+  func setTitle(title: String) {
+    navigation.topViewController?.title = title
+  }
 }
 ```
 
@@ -256,7 +260,9 @@ final class AppScreen: NativeScreenProvider {
 <TabItem label="Kotlin">
 
 ```kotlin nocheck
-class AppScreen(private val activity: FragmentActivity) : NativeScreenProvider {
+class AppScreen(
+  private val activity: FragmentActivity,
+) : NativeScreenProvider {
   override fun close() = activity.supportFragmentManager.popBackStack()
   override fun setTitle(title: String) { activity.title = title }
 }

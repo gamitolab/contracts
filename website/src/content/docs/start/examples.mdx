@@ -37,8 +37,12 @@ It builds the library, installs it as you would, and generates the contracts. Th
 Read the checks as they run:
 
 ```sh
-xcrun simctl spawn booted log stream --predicate 'eventMessage CONTAINS "[contracts]"'   # iOS
-adb logcat | grep '\[contracts\]'                                                        # Android
+# iOS
+xcrun simctl spawn booted log stream \
+  --predicate 'eventMessage CONTAINS "[contracts]"'
+
+# Android
+adb logcat | grep '\[contracts\]'
 ```
 
 ## Where to look

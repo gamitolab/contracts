@@ -1,6 +1,12 @@
 ---
 title: Your first contract
 description: Answer React from Swift or Kotlin, then ask React something back. Step by step, with what you should see after each part.
+prev:
+  link: /setup/overview/
+  label: Pick your setup
+next:
+  link: /contracts/write/
+  label: Write a contract
 ---
 
 import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
@@ -32,7 +38,9 @@ This is the file you created in the setup:
    import AppContracts
 
    final class AppShop: ShopProvider {
-     let session = ProvidedValue(Session(userId: "guest", signedIn: false))
+     let session = ProvidedValue(
+       Session(userId: "guest", signedIn: false)
+     )
 
      func translate(key: String) -> String {
        ["cart": "Your cart", "pay": "Pay"][key] ?? key
@@ -57,7 +65,8 @@ This is the file you created in the setup:
    import com.gamitolab.contracts.ProvidedValue
 
    class AppShop : ShopProvider {
-     override val session = ProvidedValue(Session(userId = "guest", signedIn = false))
+     override val session =
+       ProvidedValue(Session(userId = "guest", signedIn = false))
 
      override fun translate(key: String) =
        mapOf("cart" to "Your cart", "pay" to "Pay")[key] ?: key
@@ -258,14 +267,16 @@ Handler(Looper.getMainLooper()).postDelayed({
    <Tabs syncKey="lang">
    <TabItem label="Swift">
    ```swift title="AppDelegate.swift"
-   let subscription = Contracts.consume(Orders.self).cartCount.addListener { count in
+   let orders = Contracts.consume(Orders.self)
+   let subscription = orders.cartCount.addListener { count in
      print("cart:", count)
    }
    ```
    </TabItem>
    <TabItem label="Kotlin">
    ```kotlin title="MainApplication.kt"
-   Contracts.consume(Orders).cartCount.addListener { count ->
+   val orders = Contracts.consume(Orders)
+   orders.cartCount.addListener { count ->
      println("cart: $count")
    }
    ```

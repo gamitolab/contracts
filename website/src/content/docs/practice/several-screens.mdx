@@ -76,7 +76,8 @@ Give the surface when you call. On React Native, the root view knows its own:
 
 ```swift
 if let surface = ordersScreen.view.contractSurfaceId {
-  let shown = try Contracts.consume(Orders.self, surface: surface).showOrder(id: "A-42")
+  let orders = Contracts.consume(Orders.self, surface: surface)
+  let shown = try orders.showOrder(id: "A-42")
 }
 ```
 

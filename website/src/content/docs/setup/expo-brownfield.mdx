@@ -1,6 +1,12 @@
 ---
 title: Set up Expo Brownfield
 description: Use contracts between a native app and an Expo project packed with expo-brownfield, from npm install to the first import in the native app.
+prev:
+  link: /setup/overview/
+  label: Pick your setup
+next:
+  link: /start/first-contract/
+  label: Your first contract
 ---
 
 import { FileTree, Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
@@ -60,7 +66,8 @@ Both, each in its place. Expo builds its own project with **CocoaPods**, so that
 
    ```sh
    npx expo prebuild
-   npx expo-brownfield build:ios --release --package MyApp --artifacts build/ios
+   npx expo-brownfield build:ios --release \
+     --package MyApp --artifacts build/ios
    npx contracts frameworks
    ```
 
@@ -146,7 +153,7 @@ Then provide your contract before you start React Native. `AppShop` is the class
 ```kotlin title="NativeApplication.kt" nocheck
 import android.app.Application
 import appcontracts.Shop
-import com.example.mylibrary.ReactNativeHostManager   // from your library
+import com.example.mylibrary.ReactNativeHostManager   // your library
 import com.gamitolab.contracts.Contracts
 
 class NativeApplication : Application() {

@@ -24,12 +24,22 @@ final class AppShop: ShopProvider {
   let session: ProvidedValue<Session>
 
   init(auth: Auth) {
-    session = ProvidedValue(Session(userId: auth.userId, signedIn: auth.isSignedIn))
+    session = ProvidedValue(
+      Session(userId: auth.userId, signedIn: auth.isSignedIn)
+    )
   }
 
-  func translate(key: String) -> String { NSLocalizedString(key, comment: "") }
-  func openCheckout(order: Order) async throws -> Outcome { try await checkout.present(order) }
-  func trackEvent(name: String) { analytics.log(name) }
+  func translate(key: String) -> String {
+    NSLocalizedString(key, comment: "")
+  }
+
+  func openCheckout(order: Order) async throws -> Outcome {
+    try await checkout.present(order)
+  }
+
+  func trackEvent(name: String) {
+    analytics.log(name)
+  }
 }
 ```
 
@@ -44,10 +54,15 @@ import appcontracts.ShopProvider
 import com.gamitolab.contracts.ProvidedValue
 
 class AppShop(auth: Auth) : ShopProvider {
-  override val session = ProvidedValue(Session(userId = auth.userId, signedIn = auth.isSignedIn))
+  override val session = ProvidedValue(
+    Session(userId = auth.userId, signedIn = auth.isSignedIn),
+  )
 
-  override fun translate(key: String): String = strings.get(key)
-  override suspend fun openCheckout(order: Order): Outcome = checkout.present(order)
+  override fun translate(key: String) = strings.get(key)
+
+  override suspend fun openCheckout(order: Order): Outcome =
+    checkout.present(order)
+
   override fun trackEvent(name: String) = analytics.log(name)
 }
 ```

@@ -4,8 +4,10 @@ description: Every function, hook and type that your React code uses, from useCo
 ---
 
 ```ts
-import { useContract, useValue } from '@gamitolab/contracts'   // the library
-import { Shop, type Order } from 'app-contracts'               // the code generated from your contracts
+// The library:
+import { useContract, useValue } from '@gamitolab/contracts'
+// What is generated from your contracts:
+import { Shop, type Order } from 'app-contracts'
 ```
 
 `app-contracts` exports each contract, which is what the functions take, and all the types of your contracts.
@@ -59,7 +61,11 @@ The current value of a `Value<T>` member. The component renders again when it ch
 ### useProvide
 
 ```ts nocheck
-function useProvide<C>(contract: C, implementation: ProviderOf<C>, options?: { enabled?: boolean }): void
+function useProvide<C>(
+  contract: C,
+  implementation: ProviderOf<C>,
+  options?: { enabled?: boolean },
+): void
 ```
 
 Provides the contract while the component is mounted, in the surface where the component is. The app always calls the implementation of the last render. With `enabled: false`, it is as if the component were not there.
@@ -67,7 +73,10 @@ Provides the contract while the component is mounted, in the surface where the c
 ### provide
 
 ```ts nocheck
-function provide<C>(contract: C, implementation: ProviderOf<C>): Provision
+function provide<C>(
+  contract: C,
+  implementation: ProviderOf<C>,
+): Provision
 ```
 
 Provides the contract outside components. It answers when no screen that the user sees does. A second call for the same contract takes the place of the first. `Provision` has `withdraw()` and `setEnabled(enabled)`.
@@ -126,6 +135,12 @@ import type { ProviderOf } from '@gamitolab/contracts'
 import type { Orders } from 'app-contracts'
 
 export function ordersFor(user: string): ProviderOf<Orders> {
-  return { showOrder: (id) => openOrder(`${user}/${id}`), cartCount: 0 }
+  return {
+    showOrder(id) {
+      openOrder(`${user}/${id}`)
+      return true
+    },
+    cartCount: 0,
+  }
 }
 ```
