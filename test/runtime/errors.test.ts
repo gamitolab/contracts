@@ -36,6 +36,22 @@ describe('failures', () => {
     expect(e.member).toBe('getAccessToken')
   })
 
+  test('an error of the app reaches React with its own words as the message, and the whole text in raw', () => {
+    const failure = { reason: 'provider-failed', contract: 'Shop', member: 'openCheckout', message: 'The card was declined.' }
+    for (const platform of ['ios', 'android'] as const) {
+      const e = toContractError(new Error(markedMessage(platform, 'openCheckout', failure, 'The card was declined.')), 'Shop', 'openCheckout')
+      expect(e.reason).toBe('provider-failed')
+      expect(e.message).toBe('The card was declined.')
+      expect(e.raw).toContain(WIRE.marker)
+    }
+  })
+
+  test('an error of the app that a React provider lets through still says where it began', () => {
+    const failure = { reason: 'provider-failed', contract: 'Shop', member: 'openCheckout', message: 'The card was declined.' }
+    const fromApp = toContractError(new Error(markedMessage('ios', 'openCheckout', failure, 'The card was declined.')), 'Shop', 'openCheckout')
+    expect(parseNativeFailure(providerFailure(fromApp, 'Orders', 'showOrder').message)).toMatchObject(failure)
+  })
+
   test('a non-Error thrown value becomes provider-failed with its text', () => {
     expect(toContractError('plain', 'Shop', 'translate').raw).toBe('plain')
   })

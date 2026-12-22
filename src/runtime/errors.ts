@@ -115,14 +115,16 @@ export function toContractError(error: unknown, contract: string, member: string
   const raw = messageOf(error)
   const parsed = parseNativeFailure(raw)
   if (parsed === undefined) return new ContractError({ reason: REASONS.providerFailed, contract, member, raw })
-  return new ContractError({
+  const init: ContractErrorInit = {
     reason: parsed.reason,
     contract: parsed.contract ?? contract,
     member: parsed.member ?? member,
     bundleHash: parsed.bundleHash,
     binaryHash: parsed.binaryHash,
     raw,
-  })
+  }
+  // What the provider said, in its own words, as Swift and Kotlin have it. Only this reason comes with a message.
+  return new ContractError(init, parsed.message)
 }
 
 /** A flat JSON object whose string values cannot contain a brace, so `\{[^{}]*\}` finds all of it. */
@@ -138,7 +140,12 @@ function encodePayload(payload: Record<string, string | number | null>): string 
  * original error stays reachable as the standard `cause`.
  */
 export function providerFailure(error: unknown, contract: string, member: string): ContractError {
-  if (error instanceof ContractError && error.reason === REASONS.providerFailed && error.message.includes(WIRE.marker)) return error
+  if (error instanceof ContractError && error.reason === REASONS.providerFailed) {
+    if (error.message.includes(WIRE.marker)) return error
+    // A failure of the app that the provider let through: it keeps saying where it began.
+    contract = error.contract
+    member = error.member ?? member
+  }
   const original = messageOf(error)
   const K = WIRE.keys
   const payload = encodePayload({ [K.version]: WIRE.version, [K.reason]: REASONS.providerFailed, [K.contract]: contract, [K.member]: member, [K.message]: original })
