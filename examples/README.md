@@ -3,7 +3,7 @@
 One app per environment. All of them have the same contracts and run the same checks when they start; each prints one
 line per check and then `DONE failed=0` (see [Contributing](../CONTRIBUTING.md#examples) to read them).
 
-First, in the folder of the example: `npm run setup` (`bun run setup` for Nitro UI). It needs Bun and Node 24.
+First, in the folder of the example: `npm run setup` (`bun run setup` for Nitro UI). It needs Bun, and Node 22.13 or later.
 
 | Example | Then |
 | --- | --- |
