@@ -7,7 +7,6 @@ import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
-import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore
@@ -15,17 +14,25 @@ import com.gamitolab.contracts.InternalContractsApi
 
 /** `Wide` as JS sees it: every call goes through `WideConsumer`, so it reaches whoever provides `Wide` now. */
 class HybridWide internal constructor(private val consumer: appcontracts.WideConsumer) : HybridWideSpec() {
-  override fun everything(item: Item, items: Array<Item>): Item =
-    toWireItem(ContractCore.fromJS(appcontracts.Wide, "everything") { consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }) })
+  override fun everything(item: Item, items: Array<Item>): Item {
+    val itemArg = toFacadeItem(item)
+    val itemsArg = items.map { toFacadeItem(it) }
+    return toWireItem(ContractCore.fromJS(appcontracts.Wide, "everything") { consumer.everything(itemArg, itemsArg) })
+  }
 
-  override fun byName(items: Map<String, Item>): Map<String, Item> =
-    ContractCore.fromJS(appcontracts.Wide, "byName") { consumer.byName(items.mapValues { toFacadeItem(it.value) }) }.mapValues { toWireItem(it.value) }
+  override fun byName(items: Map<String, Item>): Map<String, Item> {
+    val itemsArg = items.mapValues { toFacadeItem(it.value) }
+    return ContractCore.fromJS(appcontracts.Wide, "byName") { consumer.byName(itemsArg) }.mapValues { toWireItem(it.value) }
+  }
 
-  override fun options(note: String?, amount: Variant_String_Double?): Boolean =
-    ContractCore.fromJS(appcontracts.Wide, "options") { consumer.options(note, amount?.let { toFacadeAmountVariant(it) }) }
+  override fun options(note: String?, amount: Variant_String_Double?): Boolean {
+    val amountArg = amount?.let { toFacadeAmountVariant(it) }
+    return ContractCore.fromJS(appcontracts.Wide, "options") { consumer.options(note, amountArg) }
+  }
 
   override fun optionalKindParameter(kind: Kind?) {
-    ContractCore.sendFromJS(appcontracts.Wide, "optionalKindParameter") { consumer.optionalKindParameter(kind?.let { toFacadeKind(it) }) }
+    val kindArg = kind?.let { toFacadeKind(it) }
+    ContractCore.sendFromJS(appcontracts.Wide, "optionalKindParameter") { consumer.optionalKindParameter(kindArg) }
   }
 
   override fun optionalResult(): Amount? =
@@ -34,11 +41,17 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
   override fun optionalKind(): Kind? =
     ContractCore.fromJS(appcontracts.Wide, "optionalKind") { consumer.optionalKind() }?.let { toWireKind(it) }
 
-  override fun bytes(data: ArrayBuffer): ArrayBuffer =
-    ArrayBuffer.copy(java.nio.ByteBuffer.wrap(ContractCore.fromJS(appcontracts.Wide, "bytes") { consumer.bytes(data.toByteArray()) }))
+  override fun bytes(data: ArrayBuffer): ArrayBuffer {
+    val dataArg = data.toByteArray()
+    return ArrayBuffer.copy(java.nio.ByteBuffer.wrap(ContractCore.fromJS(appcontracts.Wide, "bytes") { consumer.bytes(dataArg) }))
+  }
 
-  override fun numbers(a: DoubleArray, b: LongArray, c: Array<ULong>): Map<String, Boolean> =
-    ContractCore.fromJS(appcontracts.Wide, "numbers") { consumer.numbers(a.toList(), b.toList(), c.toList()) }
+  override fun numbers(a: DoubleArray, b: LongArray, c: Array<ULong>): Map<String, Boolean> {
+    val aArg = a.toList()
+    val bArg = b.toList()
+    val cArg = c.toList()
+    return ContractCore.fromJS(appcontracts.Wide, "numbers") { consumer.numbers(aArg, bArg, cArg) }
+  }
 
   override fun later(level: Level): Promise<Variant_String_Double?> {
     val levelArg = toFacadeLevel(level)
@@ -54,7 +67,9 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
   }
 
   override fun fire(flag: Flag, amount: Amount?) {
-    ContractCore.sendFromJS(appcontracts.Wide, "fire") { consumer.fire(toFacadeFlag(flag), amount?.let { toFacadeAmount(it) }) }
+    val flagArg = toFacadeFlag(flag)
+    val amountArg = amount?.let { toFacadeAmount(it) }
+    ContractCore.sendFromJS(appcontracts.Wide, "fire") { consumer.fire(flagArg, amountArg) }
   }
 
   override fun getCurrent(): Item =
@@ -125,13 +140,25 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
           ContractCore.callJS(js, appcontracts.Wide, "numbers") { provider.numbers.callSync(WideNumbersArguments(a.toDoubleArray(), b.toLongArray(), c.toTypedArray())) }
         },
         later = { level ->
-          try { provider.later.callAsync(WideLaterArguments(toWireLevel(level))).await().await().value?.let { toFacadeAmount(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Wide, "later", error) }
+          ContractCore.awaitJS(js, appcontracts.Wide, "later") { answer ->
+            provider.later.callSync(WideLaterArguments(toWireLevel(level)))
+              .then { value -> answer.resolve { value.value?.let { toFacadeAmount(it) } } }
+              .catch(answer::reject)
+          }
         },
         laterItems = {
-          try { provider.laterItems.callAsync().await().await().map { toFacadeItem(it) } } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Wide, "laterItems", error) }
+          ContractCore.awaitJS(js, appcontracts.Wide, "laterItems") { answer ->
+            provider.laterItems.callSync()
+              .then { value -> answer.resolve { value.map { toFacadeItem(it) } } }
+              .catch(answer::reject)
+          }
         },
         nothing = {
-          try { provider.nothing.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Wide, "nothing", error) }
+          ContractCore.awaitJS(js, appcontracts.Wide, "nothing") { answer ->
+            provider.nothing.callSync()
+              .then { answer.resolve { } }
+              .catch(answer::reject)
+          }
         },
         fire = { flag, amount ->
           ContractCore.sendToJS(js, appcontracts.Wide, "fire") { provider.fire.callSync(WideFireArguments(toWireFlag(flag), amount?.let { toWireAmount(it) })) }

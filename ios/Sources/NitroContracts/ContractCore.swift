@@ -13,14 +13,18 @@ import Foundation
   }
 
   /// JS runs what main asked of it (static `drain()`).
-  public nonisolated static func drain() {
-    guard let script = JSRuntime.current, script.isCurrent else { return }
-    script.drain()
+  public nonisolated static func drain() { JSRuntime.caller?.drain() }
+
+  /// The runtime whose JavaScript is calling, for the calls its provider will get. Nil when it lives on main.
+  public nonisolated static func scriptThread() -> JSRuntime? {
+    guard let script = JSRuntime.caller, script.hasOwnThread else { return nil }
+    return script
   }
 
-  /// The thread the caller's JavaScript runs on, for the calls a provider will get. Nil on main.
-  public nonisolated static func scriptThread() -> JSRuntime? {
-    guard !Thread.isMainThread, let script = JSRuntime.current, script.isCurrent else { return nil }
+  /// `scriptThread()` for a call that names itself when no JavaScript runs on this thread.
+  private nonisolated static func script(_ contract: String, _ member: String?) throws -> JSRuntime? {
+    let script = scriptThread()
+    if script == nil, !Thread.isMainThread { throw ContractError(contract: contract, member: member, reason: .wrongThread) }
     return script
   }
 
@@ -30,8 +34,8 @@ import Foundation
   public nonisolated static func fromJS<C: Contract, R>(
     _ contract: C.Type, member: String?, _ body: @escaping @MainActor () throws -> R
   ) throws -> R {
-    if Thread.isMainThread { return try MainActor.assumeIsolated { UncheckedBox(try body()) }.value }
-    return try interruptible(C.name, member) { try requireScript(C.name, member).onMain(body) }
+    guard let script = try script(C.name, member) else { return try MainActor.assumeIsolated { UncheckedBox(try body()) }.value }
+    return try interruptible(C.name, member) { try script.onMain(body) }
   }
 
   /// A JS call without an answer. On main it runs at once and its failure throws; from JavaScript's own thread it is
@@ -39,16 +43,16 @@ import Foundation
   public nonisolated static func sendFromJS<C: Contract>(
     _ contract: C.Type, member: String, _ body: @escaping @MainActor () throws -> Void
   ) throws {
-    if Thread.isMainThread { return try MainActor.assumeIsolated(body) }
-    try requireScript(C.name, member).postToMain {
+    guard let script = try script(C.name, member) else { return try MainActor.assumeIsolated(body) }
+    script.postToMain {
       do { try body() } catch { report(normalize(error, C.self, member: member)) }
     }
   }
 
   /// A value read by JS: directly on main, from the runtime's mirror on JavaScript's own thread.
   public nonisolated static func readFromJS<T: Sendable>(_ value: ConsumedValue<T>) throws -> T {
-    if Thread.isMainThread { return try value.currentFromAnyThread() }
-    return try mirror(value).read()
+    guard let script = try script(value.key.contract, value.key.member) else { return try value.currentFromAnyThread() }
+    return try mirror(value, script).read()
   }
 
   /// A value listener of JS, dropped when the runtime goes away. From JavaScript's own thread it hears every change
@@ -56,18 +60,18 @@ import Foundation
   public nonisolated static func listenFromJS<T: Sendable>(
     _ value: ConsumedValue<T>, _ listener: @escaping (T) -> Void
   ) throws -> JSListener {
-    if Thread.isMainThread {
+    guard let script = try script(value.key.contract, value.key.member) else {
       let subscription = value.addListenerFromAnyThread(owner: .js, listener)
       return JSListener { MainActor.assumeIsolated { subscription.remove() } }
     }
-    let mirror = try mirror(value)
+    if script.isClosed { return JSListener {} } // nothing changes any more for a runtime that ended
+    let mirror = try mirror(value, script)
     let token = mirror.add(listener)
     return JSListener { mirror.remove(token) }
   }
 
-  private nonisolated static func mirror<T: Sendable>(_ value: ConsumedValue<T>) throws -> ValueMirror<T> {
-    let contract = value.key.contract, member = value.key.member
-    return try interruptible(contract, member) { try requireScript(contract, member).mirror(value) }
+  private nonisolated static func mirror<T: Sendable>(_ value: ConsumedValue<T>, _ script: JSRuntime) throws -> ValueMirror<T> {
+    try interruptible(value.key.contract, value.key.member) { try script.mirror(value) }
   }
 
   // MARK: Native → JavaScript
@@ -98,9 +102,23 @@ import Foundation
     }
   }
 
-  private nonisolated static func requireScript(_ contract: String, _ member: String?) throws -> JSRuntime {
-    guard let script = scriptThread() else { throw ContractError(contract: contract, member: member, reason: .wrongThread) }
-    return script
+  /// A call into a JS function that returns a Promise. `start` runs on JavaScript's thread and calls it; so does what
+  /// it then hands to `JSAnswer`, because only that thread may read a buffer of JavaScript.
+  public nonisolated static func awaitJS<C: Contract, R: Sendable>(
+    _ script: JSRuntime?, _ contract: C.Type, member: String, _ start: @escaping @Sendable (JSAnswer<R>) throws -> Void
+  ) async throws -> R {
+    let answer = JSAnswer<R>()
+    do {
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { continuation in
+          answer.wait(continuation)
+          let begin = { do { try start(answer) } catch { answer.reject(error) } }
+          if let script, !script.isCurrent { script.postToScript(begin) } else { begin() }
+        }
+      } onCancel: { answer.reject(CancellationError()) }
+    } catch {
+      throw normalize(error, C.self, member: member)
+    }
   }
 
   private nonisolated static func interruptible<R>(_ contract: String, _ member: String?, _ body: () throws -> R) throws -> R {
@@ -129,16 +147,16 @@ import Foundation
     _ contract: C.Type, bundleHash: String, functions: C.Functions, scope: String?, enabled: Bool
   ) throws -> Provision {
     let matches = bundleHash == C.hash
-    let provision = Provision(contract: C.name)
+    let script = try script(C.name, nil)
+    let provision = Provision(contract: C.name, script: script)
     let functions = UncheckedBox(functions)
-    let script = Thread.isMainThread ? nil : try requireScript(C.name, nil)
     let add: @MainActor () -> Void = {
       let runtime = ContractRuntime.shared
-      let line = runtime.addReactLine(
+      guard let line = runtime.addReactLine(
         contract: C.name, functions: functions.value, scope: scope, enabled: enabled,
         state: matches ? .provided : .refused(bundleHash: bundleHash, binaryHash: C.hash),
         generation: script?.generation
-      )
+      ) else { return }
       provision.attach(to: runtime, lineId: line.id)
     }
     if let script { script.postToMain(add) } else { MainActor.assumeIsolated(add) }
@@ -158,10 +176,13 @@ import Foundation
     try onRegistration(provision, "withdraw") { provision.withdraw() }
   }
 
-  /// In order with the call that provided it. A handle of a runtime that went away has no line left: nothing happens.
+  /// In order with the call that provided it. A runtime that ended took its lines with it: nothing is left to do.
   private nonisolated static func onRegistration(_ provision: Provision, _ member: String, _ body: @escaping @MainActor () -> Void) throws {
-    if Thread.isMainThread { return MainActor.assumeIsolated(body) }
-    try requireScript(provision.contract, member).postToMain(body)
+    if let script = provision.script {
+      if !script.isClosed { script.postToMain(body) }
+    } else if try script(provision.contract, member) == nil {
+      MainActor.assumeIsolated(body)
+    }
   }
 
   /// A JS throw or rejection reaching native: the marked payload when the message carries one, otherwise
@@ -172,7 +193,8 @@ import Foundation
 
   /// A value provided from JavaScript: `read` is the getter, `subscribe` registers the one listener and returns its
   /// remover; both run on JavaScript's thread. With a thread of its own (`script`), JS starts the value here, while it
-  /// provides, so the host reads a cached value and never waits for it.
+  /// provides, so the host reads a cached value and never waits for it. In a synchronous event that thread waits for
+  /// main, so the host's first read starts it.
   public nonisolated static func jsValue<C: Contract, T: Sendable>(
     _ script: JSRuntime?, _ contract: C.Type, member: String,
     read: @escaping @Sendable () throws -> T,
@@ -187,7 +209,7 @@ import Foundation
       }
     )
     // A provider whose first value cannot be read yet starts at the host's first read, as on main.
-    if script != nil { try? source.start() }
+    if script != nil, !Thread.isMainThread { try? source.start() }
     return source
   }
 
@@ -230,6 +252,38 @@ import Foundation
     let text = String(describing: error)
     return Wire.parse(text, contract: C.name, member: member)
       ?? ContractError(contract: C.name, member: member, reason: .providerFailed(message: text))
+  }
+}
+
+/// What a React provider's Promise settles with: the first outcome counts, on whatever thread it comes.
+@_spi(Generated) public final class JSAnswer<R: Sendable>: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<R, any Error>?
+  private var outcome: Result<R, any Error>?
+
+  init() {}
+
+  fileprivate func wait(_ continuation: CheckedContinuation<R, any Error>) {
+    let outcome = lock.withLock {
+      if self.outcome == nil { self.continuation = continuation }
+      return self.outcome
+    }
+    if let outcome { continuation.resume(with: outcome) }
+  }
+
+  /// `value` turns what JavaScript settled with into the app's type, here and now.
+  public func resolve(_ value: () throws -> R) { settle(Result { try value() }) }
+
+  public func reject(_ error: any Error) { settle(.failure(error)) }
+
+  private func settle(_ outcome: Result<R, any Error>) {
+    let continuation = lock.withLock {
+      guard self.outcome == nil else { return nil as CheckedContinuation<R, any Error>? }
+      self.outcome = outcome
+      defer { self.continuation = nil }
+      return self.continuation
+    }
+    continuation?.resume(with: outcome)
   }
 }
 

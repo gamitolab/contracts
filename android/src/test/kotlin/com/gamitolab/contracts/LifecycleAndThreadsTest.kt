@@ -1,9 +1,22 @@
-@file:OptIn(InternalContractsApi::class)
+@file:OptIn(InternalContractsApi::class, ExperimentalCoroutinesApi::class)
 
 package com.gamitolab.contracts
 
 import appcontracts.*
 
+import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -263,13 +276,49 @@ class LifecycleAndThreadsTest {
     assertEquals(ContractFailureReason.NoProvider, (outcome.failure as ContractException).reason)
   }
 
-  @Test fun suspend_member_without_kotlinx() {
-    val missing = runCatching { Class.forName("kotlinx.coroutines.Dispatchers") }
-    assertTrue(missing.exceptionOrNull() is ClassNotFoundException)
-    ContractCore.provideFromJS(Shop, Shop.hash, shopFunctions(), null, true)
-    val outcome = launch { Contracts.consume(Shop).openCheckout(Order("A-1", 3.0, listOf("x"))) }
-    h.main.drain() // a React provider's result reaches the caller on a later main turn
-    assertEquals(Outcome(OutcomeStatus.PAID, "A-1"), outcome.value)
+  // Cancellation.
+
+  /** Waits for [condition] while main runs what is posted to it. */
+  private fun await(what: String, condition: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + 5000
+    while (!condition() && System.currentTimeMillis() < deadline) { h.main.drain(); Thread.sleep(1) }
+    assertTrue(what, condition())
+  }
+
+  private fun <T> finish(deferred: Deferred<T>): Deferred<T> = deferred.also { await("the caller still waits") { it.isCompleted } }
+
+  /** A screen that goes away stops waiting for React, whatever React does later. */
+  @Test fun a_timeout_ends_the_wait_for_react_and_the_late_answer_is_dropped() {
+    var answer: Continuation<Unit>? = null
+    ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(FakeJsValue(1.0).source(Loyalty, "points")) { suspendCoroutine { answer = it } }, null, true)
+    val call = CoroutineScope(Dispatchers.Default).async { withTimeoutOrNull(100) { Contracts.consume(Loyalty).redeem("R") } }
+    assertNull(finish(call).getCompleted())
+    await("the call is still tracked") { h.runtime.reactCallCount == 0 }
+    answer!!.resume(Unit)
+    h.main.drain()
+  }
+
+  @Test fun a_call_cancelled_before_main_gets_to_it_reaches_nobody() {
+    val host = HostLoyalty(1.0)
+    Contracts.provide(Loyalty, host)
+    val started = CountDownLatch(1)
+    val call = CoroutineScope(Dispatchers.Default).async { started.countDown(); Contracts.consume(Loyalty).redeem("R") }
+    started.await()
+    Thread.sleep(20) // the call is in main's queue now, and main is here
+    call.cancel()
+    finish(call)
+    assertEquals(emptyList<String>(), host.redeemed)
+  }
+
+  @Test fun cancelling_the_caller_cancels_the_host_providers_own_work() {
+    val outcome = CompletableDeferred<Throwable>()
+    Contracts.provide(Loyalty, object : LoyaltyProvider {
+      override val points = ProvidedValue(1.0)
+      override suspend fun redeem(code: String) = try { delay(10_000) } catch (error: CancellationException) { outcome.complete(error); throw error }
+    })
+    val call = CoroutineScope(Dispatchers.Default).async { withTimeoutOrNull(100) { Contracts.consume(Loyalty).redeem("R") } }
+    assertNull(finish(call).getCompleted())
+    finish(outcome)
   }
 
   @Test fun test_hash_checkConsume_mismatch_throwsContractMismatch() {

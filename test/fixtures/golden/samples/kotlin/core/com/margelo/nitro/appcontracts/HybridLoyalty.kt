@@ -6,7 +6,6 @@ package com.margelo.nitro.appcontracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
-import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore
@@ -50,7 +49,11 @@ class HybridLoyalty internal constructor(private val consumer: appcontracts.Loya
           },
         ),
         redeem = { code ->
-          try { provider.redeem.callAsync(code).await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Loyalty, "redeem", error) }
+          ContractCore.awaitJS(js, appcontracts.Loyalty, "redeem") { answer ->
+            provider.redeem.callSync(code)
+              .then { answer.resolve { } }
+              .catch(answer::reject)
+          }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(appcontracts.Loyalty, hash, functions, scope, enabled))

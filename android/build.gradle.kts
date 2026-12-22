@@ -22,7 +22,7 @@ val goldens = file("../test/fixtures/golden")
 sourceSets {
   test { kotlin.srcDir(goldens.resolve("samples/kotlin/facade")) }
 }
-val goldenSets = listOf("wide", "returns", "long")
+val goldenSets = listOf("wide", "returns", "long", "names")
 goldenSets.forEach { set ->
   val name = "golden" + set.replaceFirstChar { it.uppercase() }
   sourceSets.create(name) { kotlin.srcDir(goldens.resolve("$set/kotlin/facade")) }
@@ -35,6 +35,7 @@ kotlin {
 }
 
 dependencies {
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
   testImplementation("junit:junit:4.13.2")
 }
 

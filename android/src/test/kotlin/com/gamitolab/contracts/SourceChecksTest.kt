@@ -10,8 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The app-facing API's rules as checks over the sources: no Nitro type, the surface words only in the explicit form,
- * `kotlin.coroutines` only. The tests run from the Gradle project directory.
+ * The app-facing API's rules as checks over the sources. The tests run from the Gradle project directory.
  */
 class SourceChecksTest {
   private val main = File("src/main/kotlin")
@@ -37,20 +36,15 @@ class SourceChecksTest {
 
   /**
    * The golden facades of every set compile against this runtime: `samples` in this source set (these tests use
-   * its contracts), `wide`, `returns` and `long` in their own source sets, which `test` depends on (build.gradle.kts).
+   * its contracts), `wide`, `returns`, `long` and `names` in their own source sets, which `test` depends on (build.gradle.kts).
    */
   @Test fun test_goldenFacade_typechecksAgainstRuntime() {
     for (name in listOf("Shop", "ShopConsumer", "ShopFunctions", "Orders", "Loyalty", "BackHandler")) {
       Class.forName("appcontracts.$name")
     }
-    for (set in listOf("goldenWide", "goldenReturns", "goldenLong")) {
+    for (set in listOf("goldenWide", "goldenReturns", "goldenLong", "goldenNames")) {
       val classes = File("build/classes/kotlin/$set")
       assertTrue("$set compiled", classes.walkTopDown().any { it.extension == "class" })
     }
-  }
-
-  @Test fun main_sources_do_not_import_kotlinx_coroutines() {
-    val hits = kotlinFiles(main).flatMap { file -> file.readLines().filter { it.contains("kotlinx.coroutines") }.map { "${file.path}: $it" } }
-    assertEquals(emptyList<String>(), hits)
   }
 }

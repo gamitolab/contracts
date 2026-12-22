@@ -27,6 +27,6 @@ class OrdersConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Orders` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class OrdersFunctions internal constructor(
+class OrdersFunctions @InternalContractsApi constructor(
   internal val showOrder: (String) -> Boolean,
 )

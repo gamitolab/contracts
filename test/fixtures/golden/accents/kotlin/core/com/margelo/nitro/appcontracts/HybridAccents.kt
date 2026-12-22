@@ -4,7 +4,6 @@
 package com.margelo.nitro.appcontracts
 
 import com.margelo.nitro.core.Promise
-import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore
@@ -12,8 +11,10 @@ import com.gamitolab.contracts.InternalContractsApi
 
 /** `Accents` as JS sees it: every call goes through `AccentsConsumer`, so it reaches whoever provides `Accents` now. */
 class HybridAccents internal constructor(private val consumer: appcontracts.AccentsConsumer) : HybridAccentsSpec() {
-  override fun pick(mode: Mode): Mode =
-    toWireMode(ContractCore.fromJS(appcontracts.Accents, "pick") { consumer.pick(toFacadeMode(mode)) })
+  override fun pick(mode: Mode): Mode {
+    val modeArg = toFacadeMode(mode)
+    return toWireMode(ContractCore.fromJS(appcontracts.Accents, "pick") { consumer.pick(modeArg) })
+  }
 
   override fun later(mode: Mode): Promise<Mode> {
     val modeArg = toFacadeMode(mode)
@@ -35,7 +36,11 @@ class HybridAccents internal constructor(private val consumer: appcontracts.Acce
           ContractCore.callJS(js, appcontracts.Accents, "pick") { toFacadeMode(provider.pick.callSync(toWireMode(mode))) }
         },
         later = { mode ->
-          try { toFacadeMode(provider.later.callAsync(toWireMode(mode)).await().await()) } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Accents, "later", error) }
+          ContractCore.awaitJS(js, appcontracts.Accents, "later") { answer ->
+            provider.later.callSync(toWireMode(mode))
+              .then { value -> answer.resolve { toFacadeMode(value) } }
+              .catch(answer::reject)
+          }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(appcontracts.Accents, hash, functions, scope, enabled))

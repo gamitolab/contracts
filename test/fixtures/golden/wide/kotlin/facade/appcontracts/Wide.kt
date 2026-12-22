@@ -137,7 +137,7 @@ class WideConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Wide` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class WideFunctions internal constructor(
+class WideFunctions @InternalContractsApi constructor(
   internal val everything: (Item, List<Item>) -> Item,
   internal val byName: (Map<String, Item>) -> Map<String, Item>,
   internal val options: (String?, Amount?) -> Boolean,

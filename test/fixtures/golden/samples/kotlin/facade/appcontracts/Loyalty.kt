@@ -34,7 +34,7 @@ class LoyaltyConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Loyalty` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class LoyaltyFunctions internal constructor(
+class LoyaltyFunctions @InternalContractsApi constructor(
   internal val points: JSValueSource<Double>,
   internal val redeem: suspend (String) -> Unit,
 )

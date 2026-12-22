@@ -88,7 +88,11 @@ final class HybridReturns: HybridReturnsSpec {
         try ContractCore.callJS(js, AppContracts.Returns.self, member: "deep") { try provider.deep.callSync().value.map { $0.mapValues { $0.map { toFacadeItem($0) } } } }
       },
       later: {
-        do { return try await provider.later.callAsync().await().await().value.map { $0.mapValues { $0.map { toFacadeItem($0) } } } } catch { throw ContractCore.providerFailed(AppContracts.Returns.self, member: "later", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Returns.self, member: "later") { answer in
+          let promise = try provider.later.callSync()
+          promise.addOnResolvedListener { value in answer.resolve { value.value.map { $0.mapValues { $0.map { toFacadeItem($0) } } } } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       lonely: { byKind in
         try ContractCore.sendToJS(js, AppContracts.Returns.self, member: "lonely") { try provider.lonely.callSync(ReturnsLonelyArguments(byKind: byKind.map { $0.mapValues { $0.map { toWireKind($0) } } })) }
@@ -104,13 +108,21 @@ final class HybridReturns: HybridReturnsSpec {
           return { subscription.remove.callAndForget() }
         }),
       nested: {
-        do { return try await provider.nested.callAsync().await().await().value.mapValues { $0.map { $0.mapValues { $0.map { toFacadeItem($0) } } } } } catch { throw ContractCore.providerFailed(AppContracts.Returns.self, member: "nested", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Returns.self, member: "nested") { answer in
+          let promise = try provider.nested.callSync()
+          promise.addOnResolvedListener { value in answer.resolve { value.value.mapValues { $0.map { $0.mapValues { $0.map { toFacadeItem($0) } } } } } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       grid: { rows, kinds in
         try ContractCore.callJS(js, AppContracts.Returns.self, member: "grid") { try provider.grid.callSync(ReturnsGridArguments(rows: rows.map { $0.map { toWireItem($0) } }, kinds: kinds.map { $0.map { toWireKind($0) } })).value.map { $0.map { toFacadeItem($0) } } }
       },
       sparse: {
-        do { return try await provider.sparse.callAsync().await().await().map { $0.map { $0.map { toFacadeItem($0) } } } } catch { throw ContractCore.providerFailed(AppContracts.Returns.self, member: "sparse", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Returns.self, member: "sparse") { answer in
+          let promise = try provider.sparse.callSync()
+          promise.addOnResolvedListener { value in answer.resolve { value.map { $0.map { $0.map { toFacadeItem($0) } } } } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       }
     )
     let provision = try ContractCore.provideFromJS(AppContracts.Returns.self, bundleHash: hash, functions: functions, scope: scope, enabled: enabled)

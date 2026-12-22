@@ -192,4 +192,52 @@ final class ValueTests: XCTestCase {
     XCTAssertEqual(fromJS, ["b", nil])
     second.remove()
   }
+
+  /// A React value that cannot be read yet: its listeners hear it once it can.
+  func test_reactValue_whoseFirstReadFailed_isTriedAgainWhenTheLinesChange() throws {
+    let env = Env()
+    let fails = Box(true)
+    let source = ContractCore.jsValue(nil, Greeter.self, member: "count",
+      read: { if fails.value { throw FakeNitroError(description: "not yet") }; return 5.0 },
+      subscribe: { _ in {} })
+    var heard: [Double] = []
+    let subscription = env.any.count.addListener { heard.append($0) }
+    let functions = GreeterFunctions(greet: { _ in "" }, fetch: { 0 }, ping: {}, count: source)
+    _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: functions, scope: "s", enabled: true)
+    XCTAssertEqual(heard, [])
+    fails.value = false
+    env.activity.set("s", active: true)
+    XCTAssertEqual(heard, [5])
+    subscription.remove()
+  }
+
+  /// A listener that changes the value again: nobody is left with the value in between.
+  func test_providedValue_setAgainByAListener_everyListenerEndsWithTheLastValue() {
+    let env = Env()
+    let (_, provider) = env.host("h", count: 0)
+    var last: [Int: Double] = [:]
+    let subscriptions = (0..<4).map { i in
+      env.any.count.addListener { value in
+        last[i] = value
+        if value > 10 { provider.count.set(10) }
+      }
+    }
+    provider.count.set(11)
+    XCTAssertEqual(last, [0: 10, 1: 10, 2: 10, 3: 10])
+    subscriptions.forEach { $0.remove() }
+  }
+
+  func test_listener_removedByAnotherOne_hearsNothingAfterRemove() {
+    let env = Env()
+    let (_, provider) = env.host("h", count: 0)
+    var subscriptions: [ValueSubscription] = [], removed: Set<Int> = [], late: [Int] = []
+    subscriptions = (0..<4).map { i in
+      env.any.count.addListener { _ in
+        if removed.contains(i) { late.append(i) }
+        for other in 0..<4 where other != i { subscriptions[other].remove(); removed.insert(other) }
+      }
+    }
+    provider.count.set(1)
+    XCTAssertEqual(late, [])
+  }
 }

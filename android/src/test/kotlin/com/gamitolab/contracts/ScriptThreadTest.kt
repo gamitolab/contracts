@@ -7,6 +7,7 @@ import appcontracts.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -280,5 +281,188 @@ class ScriptThreadTest {
     js.run { value = 8.0; tell!!(8.0) }
     assertEquals(8.0, heard.last(), 0.0)
     assertEquals(8.0, points.current, 0.0)
+  }
+
+  /** Only JavaScript's thread may read a buffer of JavaScript, so React is called and its answer converted there. */
+  @Test fun awaitJS_callsReact_andConvertsItsAnswer_onTheScriptThread() {
+    val line = js.run { ContractCore.scriptThread() }
+    val places = ArrayList<Boolean>()
+    val outcome = launch {
+      ContractCore.awaitJS<Int>(line, Orders, "showOrder") { answer ->
+        places += js.isCurrent
+        js.async { answer.resolve { places += js.isCurrent; 5 } }
+      }
+    }
+    js.run { }
+    js.run { }
+    assertEquals(5, outcome.value)
+    assertEquals(listOf(true, true), places)
+  }
+
+  /** A listener of the app that throws while main waits for React: the call keeps its answer, and main gets the failure. */
+  @Test fun aHostListenerThatThrows_isNotTheAnswerOfTheCallMainWaitsFor() {
+    h.activity.set("s", isActive = false)
+    var tell: ((Double) -> Unit)? = null
+    js.run {
+      val points = ContractCore.jsValue(ContractCore.scriptThread(), Loyalty, "points", { 1.0 }, { onChange -> tell = onChange; { } })
+      ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(points), null, true)
+    }
+    Contracts.consume(Loyalty).points.addListener { throw IllegalStateException("a bug of the app") }
+    provideReact("s") { tell!!(2.0); true }
+    assertTrue(Contracts.consume(Orders, surface = "s").showOrder("A"))
+    assertEquals("a bug of the app", runCatching { h.main.drain() }.exceptionOrNull()?.message)
+  }
+
+  @Test fun hostSync_timesOut_whileTheScriptThreadKeepsCallingMain() {
+    h.activity.set("s", isActive = false)
+    provideReact("s") { true }
+    JSRuntime.hostPatience = 100
+    val isOver = AtomicBoolean()
+    js.async { repeat(100) { if (!isOver.get()) { ContractCore.sendFromJS(Orders, "showOrder") { }; Thread.sleep(20) } } }
+    val start = System.nanoTime()
+    assertEquals(ContractFailureReason.TimedOut, reason { Contracts.consume(Orders, surface = "s").showOrder("A") })
+    assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(500))
+    isOver.set(true)
+    js.run { }
+  }
+
+  /** The same without a pause: main always has something to serve, and stops at its limit all the same. */
+  @Test fun hostSync_timesOut_whileTheScriptThreadFloodsMain() {
+    h.activity.set("s", isActive = false)
+    provideReact("s") { true }
+    JSRuntime.hostPatience = 100
+    val isOver = AtomicBoolean()
+    js.async {
+      val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+      while (!isOver.get() && System.nanoTime() < end) ContractCore.sendFromJS(Orders, "showOrder") { Thread.sleep(0, 20_000) }
+    }
+    val start = System.nanoTime()
+    assertEquals(ContractFailureReason.TimedOut, reason { Contracts.consume(Orders, surface = "s").showOrder("A") })
+    assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(600))
+    isOver.set(true)
+    js.run { }
+  }
+
+  /** The time main spends in the host's own code is not time it waits for React. */
+  @Test fun hostSync_answers_whenTheHostCodeReactCallsTakesLongerThanTheLimit() {
+    h.activity.set("s", isActive = false)
+    JSRuntime.hostPatience = 100
+    provideReact("s") { ContractCore.fromJS(Orders, "showOrder") { Thread.sleep(300); true } }
+    assertTrue(Contracts.consume(Orders, surface = "s").showOrder("A"))
+  }
+
+  /** What React sent before it answered has arrived when the host has the answer, as when JavaScript runs on main. */
+  @Test fun hostSync_returnsAfterWhatReactSentBeforeItsAnswer() {
+    h.activity.set("s", isActive = false)
+    provideReact("s") { ContractCore.sendFromJS(Orders, "showOrder") { log += "void" }; true }
+    repeat(50) { round ->
+      Contracts.consume(Orders, surface = "s").showOrder("A")
+      assertEquals("a call without an answer came after the answer that followed it", round + 1, log.count { it == "void" })
+    }
+  }
+
+  // A runtime that ended.
+
+  @Test fun afterItsRuntimeEnded_aSyncCallFailsWithRuntimeGone_andACallWithoutAnAnswerStillReachesTheHost() {
+    provideHost()
+    ContractIntegration.runtimeWillEnd()
+    assertEquals(ContractFailureReason.RuntimeGone, reason { js.run { fromJS("A") } })
+    js.run { ContractCore.sendFromJS(Orders, "showOrder") { log += "void" } }
+    assertEquals(listOf("void"), log)
+  }
+
+  @Test fun afterItsRuntimeEnded_aListenerIsQuiet() {
+    val host = HostLoyalty(1.0)
+    Contracts.provide(Loyalty, host)
+    val points = Contracts.consume(Loyalty).points
+    val heard = ArrayList<Double>()
+    ContractIntegration.runtimeWillEnd()
+    val listener = js.run { ContractCore.listenFromJS(points) { heard += it } }
+    host.points.set(2.0)
+    js.run { listener.remove() }
+    assertEquals(emptyList<Double>(), heard)
+  }
+
+  /** React of the old runtime mounts one more screen after the next runtime said hello. */
+  @Test fun aProviderOfARuntimeThatEnded_comesTooLate() {
+    val next = FakeScript()
+    next.run {
+      next.connect()
+      val line = ContractCore.scriptThread()
+      ContractCore.provideFromJS(Orders, Orders.hash, ordersFunctions { ContractCore.callJS(line, Orders, "showOrder") { true } }, null, true)
+    }
+    provideReact { false }
+    assertTrue("the old runtime answered", Contracts.consume(Orders).showOrder("A"))
+    assertEquals(1, h.runtime.linesOf("Orders").size)
+  }
+
+  /** React removes its providers when an old runtime closes its screens. */
+  @Test fun theHandleOfARuntimeThatWentAway_doesNothing() {
+    val provision = provideReact { true }
+    ContractIntegration.runtimeWillEnd()
+    js.run { ContractCore.setEnabled(provision, false); ContractCore.withdraw(provision) }
+  }
+
+  // A synchronous event of React Native: it runs JavaScript on main while the script thread waits.
+
+  private fun <R> inEvent(body: () -> R): R {
+    val parked = js.block()
+    val start = System.nanoTime()
+    try { return body() } finally {
+      parked.countDown()
+      assertTrue("main waited for the thread that waits for it", System.nanoTime() - start < TimeUnit.SECONDS.toNanos(1))
+    }
+  }
+
+  @Test fun event_aCallRunsAtOnce_afterWhatTheScriptThreadSentBefore() {
+    provideHost()
+    val sent = CountDownLatch(1)
+    js.async { ContractCore.sendFromJS(Orders, "showOrder") { log += "void" }; sent.countDown() }
+    sent.await()
+    assertTrue(inEvent { fromJS("A") })
+    assertEquals(listOf("void", "host:A"), log)
+  }
+
+  @Test fun event_aHostThatCallsReactBack_isAnsweredOnMain() {
+    var ranOnMain: Boolean? = null
+    js.run {
+      val line = ContractCore.scriptThread()
+      val functions = ordersFunctions { ContractCore.callJS(line, Orders, "showOrder") { ranOnMain = h.main.isMainThread(); true } }
+      ContractCore.provideFromJS(Orders, Orders.hash, functions, "s", true)
+    }
+    val named = Contracts.consume(Orders, surface = "s")
+    named.showOrder("A")
+    assertEquals(false, ranOnMain)
+    inEvent { fromJS("A", named) }
+    assertEquals(true, ranOnMain)
+  }
+
+  @Test fun event_aProviderWithAValue_doesNotWait_andAnswersLater() {
+    inEvent {
+      val points = ContractCore.jsValue(ContractCore.scriptThread(), Loyalty, "points", { 7.0 }, { { } })
+      ContractCore.provideFromJS(Loyalty, Loyalty.hash, loyaltyFunctions(points), null, true)
+    }
+    assertEquals(7.0, Contracts.consume(Loyalty).points.current, 0.0)
+  }
+
+  @Test fun event_aListenerIsRemovedLaterFromTheScriptThread() {
+    val host = HostLoyalty(1.0)
+    Contracts.provide(Loyalty, host)
+    val points = Contracts.consume(Loyalty).points
+    val heard = ArrayList<Double>()
+    val listener = inEvent { ContractCore.listenFromJS(points) { heard += it } }
+    host.points.set(2.0)
+    js.run { listener.remove() }
+    host.points.set(3.0)
+    assertEquals(listOf(2.0), heard)
+  }
+
+  @Test fun aProviderFromASynchronousEvent_stillRunsOnTheScriptThread() {
+    val parked = js.block()
+    val line = ContractCore.scriptThread()
+    val functions = ordersFunctions { ContractCore.callJS(line, Orders, "showOrder") { js.isCurrent } }
+    ContractCore.provideFromJS(Orders, Orders.hash, functions, null, true)
+    parked.countDown()
+    assertTrue("a React provider ran off the script thread", Contracts.consume(Orders).showOrder("A"))
   }
 }

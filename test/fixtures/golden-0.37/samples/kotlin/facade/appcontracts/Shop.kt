@@ -72,7 +72,7 @@ class ShopConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Shop` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class ShopFunctions internal constructor(
+class ShopFunctions @InternalContractsApi constructor(
   internal val translate: (String) -> String,
   internal val getAccessToken: suspend () -> String,
   internal val openCheckout: suspend (Order) -> Outcome,

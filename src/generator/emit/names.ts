@@ -75,6 +75,9 @@ export function nitroConfig(names: ModuleNames = moduleNames(), environment: Nit
   }
 }
 
+/** A name for something of the generated code that nothing in `taken`, the names the contract gives, has already. */
+export const freeName = (name: string, taken: readonly string[]): string => (taken.includes(name) ? freeName(`${name}_`, taken) : name)
+
 export const capitalize = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 
 /** Names inside the Nitro specs and the JS module nitrogen builds from them. Internal: no app code names them. */
@@ -113,6 +116,9 @@ export const SPEC = {
   /** The struct that carries a long value of a React-provided value member, with the same one field. */
   valueStruct: (contract: string, member: string) => `${contract}${capitalize(member)}Value`,
   resultField: 'value',
+  /** The struct that carries the Promise of a React-provided member, on the line whose functions cannot return one. */
+  promiseStruct: (contract: string, member: string) => `${contract}${capitalize(member)}Promise`,
+  promiseField: 'promise',
   /** Implementation class names nitrogen binds the specs to (one concrete class per contract). */
   implementation: (hybridClass: string) => `Hybrid${hybridClass}`,
   specFile: (contract: string) => `${contract}.nitro.ts`,
@@ -286,7 +292,7 @@ export const FIXED_RUNTIME = {
  * The runtime's other public types. The app sees them next to the generated ones, so a contract or a contract type may
  * not take their names. `test/generator/runtime-names.test.ts` scans the runtime's sources against this list.
  */
-export const NATIVE_RUNTIME_NAMES: readonly string[] = ['ContractIntegration', 'InternalContractsApi', 'JSListener', 'JSRuntime', 'ValueChanges']
+export const NATIVE_RUNTIME_NAMES: readonly string[] = ['ContractIntegration', 'InternalContractsApi', 'JSAnswer', 'JSListener', 'JSRuntime', 'ValueChanges']
 
 export const SWIFT_FIXED = Object.keys(FIXED_RUNTIME.swift)
 export const KOTLIN_FIXED = Object.keys(FIXED_RUNTIME.kotlin)
@@ -328,7 +334,7 @@ export function contractDerivedNames(contract: string): string[] {
  * whether a member is packed never decides whether a name collides.
  */
 export function memberDerivedNames(contract: string, member: string, isValue: boolean): string[] {
-  return isValue ? [SPEC.valueStruct(contract, member)] : [SPEC.argumentStruct(contract, member), SPEC.resultStruct(contract, member)]
+  return isValue ? [SPEC.valueStruct(contract, member)] : [SPEC.argumentStruct(contract, member), SPEC.resultStruct(contract, member), SPEC.promiseStruct(contract, member)]
 }
 
 /** Fixed names the emitters declare (nitrogen classes) or reference unqualified (fixed runtime). */

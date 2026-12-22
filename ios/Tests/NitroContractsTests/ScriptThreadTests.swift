@@ -420,12 +420,15 @@ final class FakeScript: @unchecked Sendable {
   private var queue: [() -> Void] = []
   private var stopped = false
   private(set) var log: [String] = []
+  private var thread: Thread!
 
   init() {
-    let thread = Thread { [self] in loop() }
+    thread = Thread { [self] in loop() }
     thread.name = "fake.js"
     thread.start()
   }
+
+  var isCurrent: Bool { Thread.current === thread }
 
   private func loop() {
     while true {

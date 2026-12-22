@@ -43,6 +43,60 @@ final class CallInFlightTests: XCTestCase {
     let host = try await env.any.fetch()
     XCTAssertEqual(host, 1)
   }
+
+  /// Main's queue holds the call and then the end of the runtime: React must not be asked after the caller was told.
+  func test_aCallThatHadNotStarted_whenItsRuntimeEnds_neverReachesReact() async throws {
+    let env = Env()
+    let gate = PromiseGate()
+    _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: gate.functions(), scope: nil, enabled: true)
+    let call = Task { @MainActor in await reasonOf { _ = try await env.any.fetch() } }
+    DispatchQueue.main.async { MainActor.assumeIsolated { env.lifecycle.fireEnd() } }
+    let reason = await call.value
+    XCTAssertEqual(reason, .runtimeGone)
+    try await Task.sleep(nanoseconds: 20_000_000)
+    XCTAssertEqual(gate.calls, 0)
+    gate.settle(1)
+  }
+
+  // MARK: Cancellation
+
+  private func assertCancelled(_ call: Task<Int, any Error>, file: StaticString = #filePath, line: UInt = #line) async {
+    let result = await call.result
+    XCTAssertThrowsError(try result.get(), file: file, line: line) { XCTAssertTrue($0 is CancellationError, "\($0)", file: file, line: line) }
+  }
+
+  /// A screen that goes away stops waiting for React, whatever React does later.
+  func test_cancellingTheCaller_endsItsWait_andTheLateAnswerIsDropped() async throws {
+    let env = Env()
+    let gate = PromiseGate()
+    _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: gate.functions(), scope: nil, enabled: true)
+    let call = Task { @MainActor in try await env.any.fetch() }
+    try await waitUntil { gate.calls == 1 }
+    call.cancel()
+    await assertCancelled(call)
+    XCTAssertEqual(env.runtime.pendingReactCallCount, 0)
+    gate.settle(1)
+  }
+
+  func test_aCallCancelledBeforeItStarts_neverReachesReact() async throws {
+    let env = Env()
+    let gate = PromiseGate()
+    _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: gate.functions(), scope: nil, enabled: true)
+    let call = Task { @MainActor in try await env.any.fetch() }
+    call.cancel()
+    await assertCancelled(call)
+    XCTAssertEqual(gate.calls, 0)
+  }
+
+  func test_cancellingTheCaller_cancelsTheHostProvidersOwnWork() async throws {
+    let env = Env()
+    let host = SlowGreeter()
+    Contracts.provide(Greeter.self, host)
+    let call = Task { @MainActor in try await env.any.fetch() }
+    try await waitUntil { host.isWorking }
+    call.cancel()
+    await assertCancelled(call)
+  }
 }
 
 // MARK: - Helpers
@@ -77,6 +131,20 @@ final class PromiseGate {
       ping: {},
       count: FakeJSValue(0).source()
     )
+  }
+}
+
+@MainActor
+final class SlowGreeter: GreeterProvider {
+  let count = ProvidedValue<Double>(0)
+  private(set) var isWorking = false
+
+  func greet(name: String) -> String { "" }
+  func ping() {}
+  func fetch() async throws -> Int {
+    isWorking = true
+    try await Task.sleep(nanoseconds: 10_000_000_000)
+    return 1
   }
 }
 

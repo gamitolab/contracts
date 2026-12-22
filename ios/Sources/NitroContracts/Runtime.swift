@@ -66,8 +66,16 @@ final class ContractRuntime {
   /// Contracts (and scopes) whose React lines a runtime loss removed; failures read `runtimeGone` until ready.
   private var goneLines: [(contract: String, scope: String?)] = []
   private var relays: [RelayKey: Relay] = [:]
-  /// Host calls awaiting a React Promise member, by call id: the generation of the line and how to fail the call.
-  private var pendingReactCalls: [UInt64: (generation: UInt64, fail: @MainActor () -> Void)] = [:]
+  /// A host call awaiting a React Promise member, and how to end the wait.
+  private struct PendingReactCall {
+    let generation: UInt64
+    let contract: String
+    let member: String
+    let fail: @MainActor (any Error) -> Void
+  }
+
+  /// By call id.
+  private var pendingReactCalls: [UInt64: PendingReactCall] = [:]
   private var nextCallId: UInt64 = 1
 
   var pendingReactCallCount: Int { pendingReactCalls.count }
@@ -106,20 +114,21 @@ final class ContractRuntime {
 
   /// A React provider. A module-level one replaces the previous module-level React line of the contract; a refused
   /// one replaces the refused line of the same contract and scope, as on Android.
-  /// `generation`: of the runtime that provides, when it is known (`ScriptThread`); by default the current one.
+  /// `generation`: of the runtime that provides, when it is known (`ScriptThread`); by default the current one. Nil
+  /// when that runtime has ended: its line comes too late.
   func addReactLine(
     contract: String, functions: Any, scope: String?, enabled: Bool, state: LineState, generation: UInt64? = nil
-  ) -> Line {
-    let generation = generation ?? self.generation
+  ) -> Line? {
+    guard generation == nil || generation == self.generation else { return nil }
     switch state {
     case .provided where scope == nil:
-      removeLines(reattach: false) { $0.contract == contract && $0.isReact && $0.scope == nil && $0.isProvided && $0.generation == generation }
+      removeLines(reattach: false) { $0.contract == contract && $0.isReact && $0.scope == nil && $0.isProvided }
     case .refused:
       removeLines(reattach: false) { $0.contract == contract && $0.scope == scope && !$0.isProvided }
     case .provided:
       break
     }
-    return append(contract: contract, scope: scope, enabled: enabled, origin: .react(functions, generation: generation), state: state)
+    return append(contract: contract, scope: scope, enabled: enabled, origin: .react(functions, generation: self.generation), state: state)
   }
 
   private func append(contract: String, scope: String?, enabled: Bool, origin: Origin, state: LineState) -> Line {
@@ -217,28 +226,39 @@ final class ContractRuntime {
   // MARK: Calls in flight to React
 
   /// Runs `body` (a host call awaiting a React Promise member of `generation`) so that the end of that generation
-  /// fails it with `.runtimeGone`. The caller resumes exactly once: with the body's result, or with the failure,
-  /// whichever comes first; a later settle is dropped.
+  /// fails it with `.runtimeGone`, and cancelling the caller's task with `CancellationError`. The caller resumes exactly
+  /// once, with whatever comes first; React is not asked after that, and a later answer is dropped.
   func trackReactCall<R: Sendable>(
     generation: UInt64, contract: String, member: String, _ body: @escaping @MainActor () async throws -> R
   ) async throws -> R {
+    try Task.checkCancellation()
     let id = nextCallId
     nextCallId += 1
     let once = ResumeOnce<R>()
-    return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<R, any Error>) in
-      MainActor.assumeIsolated {
-        once.continuation = continuation
-        pendingReactCalls[id] = (generation, {
-          once.resume(with: .failure(ContractError(contract: contract, member: member, reason: .runtimeGone)))
-        })
-        Task { @MainActor [weak self] in
-          let result: Result<R, any Error>
-          do { result = .success(try await body()) } catch { result = .failure(error) }
-          self?.pendingReactCalls[id] = nil
-          once.resume(with: result)
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<R, any Error>) in
+        MainActor.assumeIsolated {
+          once.continuation = continuation
+          let call = Task { @MainActor [weak self] in
+            guard !Task.isCancelled else { return }
+            let result: Result<R, any Error>
+            do { result = .success(try await body()) } catch { result = .failure(error) }
+            self?.pendingReactCalls[id] = nil
+            once.resume(with: result)
+          }
+          pendingReactCalls[id] = PendingReactCall(generation: generation, contract: contract, member: member) { error in
+            call.cancel()
+            once.resume(with: .failure(error))
+          }
         }
       }
+    } onCancel: {
+      DispatchQueue.main.async { MainActor.assumeIsolated { self.endReactCall(id, with: CancellationError()) } }
     }
+  }
+
+  private func endReactCall(_ id: UInt64, with error: any Error) {
+    pendingReactCalls.removeValue(forKey: id)?.fail(error)
   }
 
   /// Resumes a continuation once; later results are dropped.
@@ -254,10 +274,9 @@ final class ContractRuntime {
   }
 
   private func failPendingReactCalls(of generation: UInt64) {
-    let failing = pendingReactCalls.filter { $0.value.generation <= generation }
-    for (id, call) in failing.sorted(by: { $0.key < $1.key }) {
-      pendingReactCalls[id] = nil
-      call.fail()
+    for id in pendingReactCalls.filter({ $0.value.generation <= generation }).keys.sorted() {
+      guard let call = pendingReactCalls[id] else { continue }
+      endReactCall(id, with: ContractError(contract: call.contract, member: call.member, reason: .runtimeGone))
     }
   }
 

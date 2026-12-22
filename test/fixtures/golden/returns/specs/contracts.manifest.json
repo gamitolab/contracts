@@ -26,15 +26,15 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "1354dbd9ac90792614569971f34eba46ab645a2835631093c3e8180779f9d109"
+      "sha256": "f237a78edea497d21e4cc0b3039971fc8076e72f937ecd9ff25f7918ece354db"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridReturns.kt",
-      "sha256": "27b5176f9bc4f576fd38f142095bd6e109f92561ba6fa92fd3beb92970c3587e"
+      "sha256": "62f023316c3aacd696e64186b9c6aefdf129de43949489e23da9484ef7451830"
     },
     {
       "path": "../kotlin/facade/appcontracts/Returns.kt",
-      "sha256": "2f61e72104a4a5f68925257bd3069ece9200d2815308e9e4cb12ead331411a97"
+      "sha256": "963444a9edb2cf708662f2e8c0151f0ed55b57ed5b8b30550148b7405b652438"
     },
     {
       "path": "../swift/core/HybridContracts.swift",
@@ -42,7 +42,7 @@
     },
     {
       "path": "../swift/core/HybridReturns.swift",
-      "sha256": "b2656d9875a37a45e1c283d098127332e034a343776d3373358ee64de07329a5"
+      "sha256": "a8e7a02c1189bae4522f0a6cd7e9d331bb6df78bb5abbfd852af464cb71d3b74"
     },
     {
       "path": "../swift/facade/Exports.swift",

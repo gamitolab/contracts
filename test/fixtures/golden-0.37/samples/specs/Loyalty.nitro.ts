@@ -11,6 +11,10 @@ export type LoyaltyRedeemArguments = {
   code: string
 }
 
+export type LoyaltyRedeemPromise = {
+  promise: Promise<void>
+}
+
 /** `Loyalty`, for JavaScript: every call goes to whoever provides it. */
 export interface Loyalty extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   getPoints(): number
@@ -21,5 +25,5 @@ export interface Loyalty extends HybridObject<{ ios: 'swift'; android: 'kotlin' 
 /** The functions a React provider of `Loyalty` hands to native. */
 export type LoyaltyProvider = {
   getPoints: Sync<() => LoyaltyPointsValue>
-  redeem: (args: LoyaltyRedeemArguments) => Promise<void>
+  redeem: Sync<(args: LoyaltyRedeemArguments) => LoyaltyRedeemPromise>
 }

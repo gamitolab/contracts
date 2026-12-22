@@ -55,6 +55,14 @@ export type ShopSessionValue = {
   error?: string
 }
 
+export type ShopGetAccessTokenPromise = {
+  promise: Promise<ShopGetAccessTokenResult>
+}
+
+export type ShopOpenCheckoutPromise = {
+  promise: Promise<ShopOpenCheckoutResult>
+}
+
 /** `Shop`, for JavaScript: every call goes to whoever provides it. */
 export interface Shop extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   translate(key: string): string
@@ -68,8 +76,8 @@ export interface Shop extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> 
 /** The functions a React provider of `Shop` hands to native. */
 export type ShopProvider = {
   translate: Sync<(args: ShopTranslateArguments) => ShopTranslateResult>
-  getAccessToken: () => Promise<ShopGetAccessTokenResult>
-  openCheckout: (args: ShopOpenCheckoutArguments) => Promise<ShopOpenCheckoutResult>
+  getAccessToken: Sync<() => ShopGetAccessTokenPromise>
+  openCheckout: Sync<(args: ShopOpenCheckoutArguments) => ShopOpenCheckoutPromise>
   trackEvent: Sync<(args: ShopTrackEventArguments) => string | undefined>
   getSession: Sync<() => ShopSessionValue>
 }

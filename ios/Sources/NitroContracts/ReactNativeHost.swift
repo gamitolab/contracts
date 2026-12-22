@@ -6,7 +6,7 @@ import UIKit
 @objc(GamitolabContractsReactNativeHost)
 final class ReactNativeHost: NSObject {
   /// On the JavaScript thread, right after it said hello.
-  @objc static func connected() -> NSNumber { NSNumber(value: JSRuntime.current?.generation ?? 0) }
+  @objc static func connected() -> NSNumber { NSNumber(value: JSRuntime.caller?.generation ?? 0) }
 
   /// React Native's own way to wait, from its Objective-C++ side.
   @objc(coordinateWithPark:askMain:)

@@ -29,7 +29,7 @@ export const Loyalty: $Token<$source0.Loyalty, $Loyalty.Loyalty, {
   provide: (hash, provider, scope, enabled) => {
     const registration = $registry().provideLoyalty(hash, {
       getPoints: () => $answer(() => provider.getPoints()),
-      redeem: (args) => provider.redeem(args.code),
+      redeem: (args) => ({ promise: (async () => { await provider.redeem(args.code) })() }),
     }, scope, enabled)
     provider.addOnPointsChangedListener(() => registration.changed('points'))
     return registration

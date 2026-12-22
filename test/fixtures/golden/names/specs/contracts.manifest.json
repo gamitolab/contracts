@@ -1,0 +1,64 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Names",
+      "source": "../../../names/names.contract.ts",
+      "hash": "b333f6b5aa347e01bf2856db94af88bf4a0d4fc8bd930730e087ed1828858a13"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/names.contract.generated.ts",
+      "sha256": "fa1f4364f5d75644d8b3403683423fd0382ea9ec4d5425782e251a7fb1ac5cae"
+    },
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "a19c9a2a7ae5198f8043ee81096b60938dadff1426363d6b553e06338095b942"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "67a0b06bce14c7143ce165eeb0bbedd237c5a02a3555ef3c03b7a7854c88f966"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "c170b6416d1092ec67a0e7fd0e23f2e19252631b4d5336bdc740728a5e7b6236"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridNames.kt",
+      "sha256": "0e29fa5a274514fc5efc42b2cdded97802ba56400ddc91a450cb93efacc0acdd"
+    },
+    {
+      "path": "../kotlin/facade/appcontracts/Names.kt",
+      "sha256": "f9ef49d3b7c27e39341c4e5b833184f3fcd9a4f6de98a804ba10c4cf79b7dd41"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "9faeb0c613594721d32afc0cd2176990374f80dce4f4b4c62201afa36c18a628"
+    },
+    {
+      "path": "../swift/core/HybridNames.swift",
+      "sha256": "0bc8e69c6ef640be33db6bcf1b7505368ca19e68db62238f5655c8df8d874c8e"
+    },
+    {
+      "path": "../swift/facade/Exports.swift",
+      "sha256": "2231e8d7c1e2434c292afe94fdda2367f075f3f7d5ceded2eb695af6de10ca5d"
+    },
+    {
+      "path": "../swift/facade/Names.swift",
+      "sha256": "a0ef74ebacfa7c32438e130fd063dd3468bb8038a19aae8cb9fe60890bc8b89a"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "350abed67cc1a47fa880808d9a80e0105cfdc941ea40e92195102fac7a230288"
+    },
+    {
+      "path": "Names.nitro.ts",
+      "sha256": "3115bd7f25b5660a635274cb49a7a8f9b6ee2a3f0c969c72ac99143e420f22ed"
+    }
+  ]
+}

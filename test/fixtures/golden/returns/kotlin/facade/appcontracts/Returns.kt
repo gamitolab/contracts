@@ -72,7 +72,7 @@ class ReturnsConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Returns` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class ReturnsFunctions internal constructor(
+class ReturnsFunctions @InternalContractsApi constructor(
   internal val deep: () -> Map<String, List<Item>>?,
   internal val later: suspend () -> Map<String, List<Item>>?,
   internal val lonely: (Map<String, List<Kind>>?) -> Unit,

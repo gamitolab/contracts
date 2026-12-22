@@ -47,7 +47,11 @@ final class HybridLoyalty: HybridLoyaltySpec {
         return try ContractCore.unwrap(answer.value, error: answer.error)
       },
       redeem: { code in
-        do { try await provider.redeem(LoyaltyRedeemArguments(code: code)).await().await() } catch { throw ContractCore.providerFailed(AppContracts.Loyalty.self, member: "redeem", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Loyalty.self, member: "redeem") { answer in
+          let promise = provider.redeem(LoyaltyRedeemArguments(code: code)).promise
+          promise.then { answer.resolve {} }
+          promise.catch { error in answer.reject(error) }
+        }
       }
     )
     let provision = try ContractCore.provideFromJS(AppContracts.Loyalty.self, bundleHash: hash, functions: functions, scope: scope, enabled: enabled)

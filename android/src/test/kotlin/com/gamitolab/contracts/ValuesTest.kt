@@ -253,4 +253,24 @@ class ValuesTest {
     Contracts.provide(Loyalty, HostLoyalty(1.0))
     assertSame(ConsumedValue::class.java, points().javaClass)
   }
+
+  /** A listener that changes the value again: nobody is left with the value in between. */
+  @Test fun providedValue_setAgainByAListener_everyListenerEndsWithTheLastValue() {
+    val host = HostLoyalty(0.0)
+    Contracts.provide(Loyalty, host)
+    val last = DoubleArray(4)
+    repeat(4) { i -> points().addListener { last[i] = it; if (it > 10.0) host.points.set(10.0) } }
+    host.points.set(11.0)
+    assertEquals(List(4) { 10.0 }, last.toList())
+  }
+
+  @Test fun listener_removedByAnotherOne_hearsNothingAfterRemove() {
+    val host = HostLoyalty(0.0)
+    Contracts.provide(Loyalty, host)
+    val subscriptions = ArrayList<ValueSubscription>()
+    points().addListener { subscriptions.forEach { it.remove() } }
+    subscriptions += points().addListener { seen += it }
+    host.points.set(1.0)
+    assertEquals(emptyList<Double>(), seen)
+  }
 }

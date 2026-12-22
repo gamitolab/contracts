@@ -2,6 +2,44 @@
 
 package com.gamitolab.contracts
 
+/** Who hears the changes of one value, in the order they were added. Main thread only. */
+internal class Listeners<T> {
+  private class Entry<T>(val javaScript: Boolean, val call: (T) -> Unit)
+
+  private val entries = LinkedHashMap<Long, Entry<T>>()
+  private var nextToken = 0L
+  private var changes = 0L
+
+  val isEmpty: Boolean get() = entries.isEmpty()
+
+  /** [javaScript] null counts both kinds. */
+  fun count(javaScript: Boolean? = null): Int = entries.values.count { javaScript == null || it.javaScript == javaScript }
+
+  fun add(javaScript: Boolean = false, listener: (T) -> Unit): Long = nextToken++.also { entries[it] = Entry(javaScript, listener) }
+
+  fun remove(token: Long) {
+    entries.remove(token)
+  }
+
+  fun removeJavaScript() {
+    entries.values.removeAll { it.javaScript }
+  }
+
+  fun clear() = entries.clear()
+
+  /**
+   * Tells everyone about a change. One that is removed meanwhile hears nothing. One of them can change the value again:
+   * everyone has heard the newer value when that returns, so nobody hears this one after it.
+   */
+  fun tell(value: T) {
+    val change = ++changes
+    for ((token, entry) in entries.toList()) {
+      if (change != changes) return
+      if (token in entries) entry.call(value)
+    }
+  }
+}
+
 /**
  * A value the host owns and changes, exposed by a host provider for a `Value<T>` member.
  * Consumers on either side see each change once; an equal value notifies nobody.
@@ -11,8 +49,7 @@ class ProvidedValue<T>(initial: T) {
   var value: T = initial
     private set
 
-  private val listeners = LinkedHashMap<Long, (T) -> Unit>()
-  private var nextToken = 0L
+  private val listeners = Listeners<T>()
 
   /**
    * Changes the value and notifies every listener once. Main thread only (`WrongThread` otherwise).
@@ -23,17 +60,16 @@ class ProvidedValue<T>(initial: T) {
     }
     val changed = !valuesEqual(this.value, value)
     this.value = value
-    if (changed) listeners.values.toList().forEach { it(value) }
+    if (changed) listeners.tell(value)
   }
 
   /** Library use: registers a listener and returns what removes it. */
   internal fun addListener(listener: (T) -> Unit): () -> Unit {
-    val token = nextToken++
-    listeners[token] = listener
+    val token = listeners.add(listener = listener)
     return { listeners.remove(token) }
   }
 
-  internal val listenerCount: Int get() = listeners.size
+  internal val listenerCount: Int get() = listeners.count()
 }
 
 /**
@@ -111,8 +147,7 @@ class JSValueSource<T>(
   private var hasLast = false
   private var last: T? = null
   private var upstream: (() -> Unit)? = null
-  private val listeners = LinkedHashMap<Long, (T) -> Unit>()
-  private var nextToken = 0L
+  private val listeners = Listeners<T>()
 
   @Suppress("UNCHECKED_CAST")
   fun current(): T {
@@ -122,8 +157,7 @@ class JSValueSource<T>(
 
   fun addListener(listener: (T) -> Unit): () -> Unit {
     attach()
-    val token = nextToken++
-    listeners[token] = listener
+    val token = listeners.add(listener = listener)
     return { listeners.remove(token) }
   }
 
@@ -159,7 +193,7 @@ class JSValueSource<T>(
     if (hasLast && valuesEqual(last, value)) return
     hasLast = true
     last = value
-    listeners.values.toList().forEach { it(value) }
+    listeners.tell(value)
   }
 }
 

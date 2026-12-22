@@ -4,3 +4,4 @@ def here = buildscript.sourceFile.parentFile
 
 android.sourceSets.main.java.srcDirs += [new File(here, "src/main/kotlin"), new File(here, "src/android/kotlin")]
 android.defaultConfig.consumerProguardFiles new File(here, "consumer-rules.pro")
+dependencies.add("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")

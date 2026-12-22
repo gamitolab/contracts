@@ -6,7 +6,6 @@ package com.margelo.nitro.appcontracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
-import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore
@@ -27,7 +26,8 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
   }
 
   override fun trackEvent(event: AnalyticsEvent) {
-    ContractCore.sendFromJS(appcontracts.Shop, "trackEvent") { consumer.trackEvent(toFacadeAnalyticsEvent(event)) }
+    val eventArg = toFacadeAnalyticsEvent(event)
+    ContractCore.sendFromJS(appcontracts.Shop, "trackEvent") { consumer.trackEvent(eventArg) }
   }
 
   override fun getSession(): Session =
@@ -53,10 +53,18 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
           ContractCore.callJS(js, appcontracts.Shop, "translate") { provider.translate.callSync(key) }
         },
         getAccessToken = {
-          try { provider.getAccessToken.callAsync().await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "getAccessToken", error) }
+          ContractCore.awaitJS(js, appcontracts.Shop, "getAccessToken") { answer ->
+            provider.getAccessToken.callSync()
+              .then { value -> answer.resolve { value } }
+              .catch(answer::reject)
+          }
         },
         openCheckout = { order ->
-          try { toFacadeOutcome(provider.openCheckout.callAsync(toWireOrder(order)).await().await()) } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "openCheckout", error) }
+          ContractCore.awaitJS(js, appcontracts.Shop, "openCheckout") { answer ->
+            provider.openCheckout.callSync(toWireOrder(order))
+              .then { value -> answer.resolve { toFacadeOutcome(value) } }
+              .catch(answer::reject)
+          }
         },
         trackEvent = { event ->
           ContractCore.sendToJS(js, appcontracts.Shop, "trackEvent") { provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }

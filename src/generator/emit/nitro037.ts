@@ -6,6 +6,8 @@
  * - A class is an interface, it has no static functions, and the one JavaScript creates is found by a name of its own.
  * - A synchronous callback is marked `Sync<…>` and must return something. In Swift nothing may leave it as an error:
  *   the process would stop. So its answer carries the failure as text, and a call without an answer returns it.
+ * - A function that returns a Promise runs on a later turn, whatever its type says. So a synchronous one returns the
+ *   Promise inside a struct, and calls keep their order.
  * - JavaScript cannot be handed a native listener, so it says that a value changed and native reads it.
  */
 import type { ContractModel, Member, StructType, TypeRef } from '../model'
@@ -13,8 +15,8 @@ import type { ProvidedShape } from './filenames'
 import { KOTLIN, SPEC, SWIFT, type ModuleNames } from './names'
 import type { NitroEmitters } from './nitro'
 import { hostMemberLines, specImports, typeDeclaration } from './spec'
-import { kotlinFile, kotlinHostMember, type KotlinNitro } from './kotlin'
-import { swiftHostMember, type SwiftNitro } from './swift'
+import { kotlinFile, kotlinHostMember, kotlinPromise, type KotlinNitro } from './kotlin'
+import { closureNames, consumerField, swiftHostMember, type SwiftNitro } from './swift'
 import { HelperSet, fieldPosition, kotlinConvert, kotlinHelpers, swiftConvert, swiftHelpers } from './types'
 import { shapeStructs } from './wire'
 
@@ -58,14 +60,14 @@ function shapeOf(contract: string, m: Member): ProvidedShape {
 
 const HYBRID = "HybridObject<{ ios: 'swift'; android: 'kotlin' }>"
 
-function providerField(m: Member, shape: ProvidedShape): string {
+function providerField(contract: string, m: Member, shape: ProvidedShape): string {
   if (m.kind === 'value') return `${SPEC.valueGetter(m.name)}: Sync<() => ${shape.value!.name}>`
   const args = shape.arguments === undefined ? '' : `${SPEC.argumentParameter}: ${shape.arguments.name}`
   switch (m.kind) {
     case 'syncCall':
       return `${m.name}: Sync<(${args}) => ${shape.result!.name}>`
     case 'promiseCall':
-      return `${m.name}: (${args}) => Promise<${shape.result?.name ?? 'void'}>`
+      return `${m.name}: Sync<(${args}) => ${SPEC.promiseStruct(contract, m.name)}>`
     case 'voidCall':
       return `${m.name}: Sync<(${args}) => string | undefined>`
   }
@@ -94,19 +96,25 @@ function swiftFunction(contract: string, m: Member, helpers: HelperSet, shape: P
   if (m.kind === 'value') {
     return [`${m.name}: ${enter('jsValue')}, changes: changes) {`, `  let answer = provider.${SPEC.valueGetter(m.name)}()`, ...indent(swiftAnswer(m.type, helpers)), '}']
   }
-  const head = m.parameters.length === 0 ? '{' : `{ ${m.parameters.map((x) => x.name).join(', ')} in`
-  const args = shape.arguments === undefined ? '' : `${shape.arguments.name}(${m.parameters.map((x) => `${x.name}: ${swiftConvert(x.type, x.name, 'toWire', helpers, fieldPosition(x))}`).join(', ')})`
+  const names = closureNames(m)
+  const head = names.length === 0 ? '{' : `{ ${names.join(', ')} in`
+  const args = shape.arguments === undefined ? '' : `${shape.arguments.name}(${m.parameters.map((x, i) => `${x.name}: ${swiftConvert(x.type, names[i]!, 'toWire', helpers, fieldPosition(x))}`).join(', ')})`
   const call = `provider.${m.name}(${args})`
   switch (m.kind) {
     case 'syncCall':
       return [`${m.name}: ${head}`, `  try ${enter('callJS')}) {`, `    let answer = ${args.includes('try ') ? 'try ' : ''}${call}`, ...indent(swiftAnswer(m.result, helpers), '    '), '  }', '}']
     case 'voidCall':
       return [`${m.name}: ${head}`, `  try ${enter('sendToJS')}) { try ContractCore.check(${call}) }`, '}']
-    case 'promiseCall': {
-      const awaited = `try await ${call}.await().await()`
-      const body = m.result.kind === 'void' ? awaited : `return ${swiftConvert(m.result, `${awaited}.${SPEC.resultField}`, 'toFacade', helpers, 'field')}`
-      return [`${m.name}: ${head}`, `  do { ${body} } catch { throw ContractCore.providerFailed(${token}, member: ${JSON.stringify(m.name)}, error) }`, '}']
-    }
+    case 'promiseCall':
+      return [
+        `${m.name}: ${head}`,
+        `  try await ${enter('awaitJS')}) { answer in`,
+        `    let promise = ${args.includes('try ') ? 'try ' : ''}${call}.${SPEC.promiseField}`,
+        m.result.kind === 'void' ? '    promise.then { answer.resolve {} }' : `    promise.then { value in answer.resolve { ${swiftConvert(m.result, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field')} } }`,
+        '    promise.catch { error in answer.reject(error) }',
+        '  }',
+        '}',
+      ]
   }
 }
 
@@ -133,19 +141,17 @@ function kotlinFunction(contract: string, m: Member, helpers: HelperSet, shape: 
   if (m.kind === 'value') {
     return [`${m.name} = ${enter('jsValue')}, changes) {`, `  val answer = provider.${SPEC.valueGetter(m.name)}()`, ...indent(kotlinAnswer(m.type, helpers)), '}']
   }
-  const head = m.parameters.length === 0 ? '{' : `{ ${m.parameters.map((x) => x.name).join(', ')} ->`
-  const args = shape.arguments === undefined ? '' : `${shape.arguments.name}(${m.parameters.map((x) => kotlinConvert(x.type, x.name, 'toWire', helpers, fieldPosition(x))).join(', ')})`
+  const names = closureNames(m)
+  const head = names.length === 0 ? '{' : `{ ${names.join(', ')} ->`
+  const args = shape.arguments === undefined ? '' : `${shape.arguments.name}(${m.parameters.map((x, i) => kotlinConvert(x.type, names[i]!, 'toWire', helpers, fieldPosition(x))).join(', ')})`
   const call = `provider.${m.name}(${args})`
   switch (m.kind) {
     case 'syncCall':
       return [`${m.name} = ${head}`, `  ${enter('callJS')}) {`, `    val answer = ${call}`, ...indent(kotlinAnswer(m.result, helpers), '    '), '  }', '}']
     case 'voidCall':
       return [`${m.name} = ${head}`, `  ${enter('sendToJS')}) { ContractCore.check(${call}) }`, '}']
-    case 'promiseCall': {
-      const awaited = `${call}.await().await()`
-      const body = m.result.kind === 'void' ? awaited : kotlinConvert(m.result, `${awaited}.${SPEC.resultField}`, 'toFacade', helpers, 'field')
-      return [`${m.name} = ${head}`, `  try { ${body} } catch (error: Throwable) { throw ContractCore.providerFailed(${token}, ${JSON.stringify(m.name)}, error) }`, '}']
-    }
+    case 'promiseCall':
+      return kotlinPromise(m, head, `${enter('awaitJS')})`, `${call}.${SPEC.promiseField}`, m.result.kind === 'void' ? '' : kotlinConvert(m.result, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field'))
   }
 }
 
@@ -181,6 +187,7 @@ export const nitro037: NitroEmitters = {
       '',
       ...own.flatMap((t) => [...typeDeclaration(t), '']),
       ...shapeStructs(ctx.shapes).flatMap((t) => [...typeDeclaration(t), '']),
+      ...c.members.flatMap((m, i) => (m.kind === 'promiseCall' ? [`export type ${SPEC.promiseStruct(c.name, m.name)} = {`, `  ${SPEC.promiseField}: Promise<${shapes[i]!.result?.name ?? 'void'}>`, '}', ''] : [])),
       `/** \`${c.name}\`, for JavaScript: every call goes to whoever provides it. */`,
       `export interface ${SPEC.hostClass(c.name)} extends ${HYBRID} {`,
       ...indent(c.members.flatMap(hostMemberLines)),
@@ -188,7 +195,7 @@ export const nitro037: NitroEmitters = {
       '',
       `/** The functions a React provider of \`${c.name}\` hands to native. */`,
       `export type ${SPEC.providerStruct(c.name)} = {`,
-      ...indent(c.members.map((m, i) => providerField(m, shapes[i]!))),
+      ...indent(c.members.map((m, i) => providerField(c.name, m, shapes[i]!))),
       '}',
       '',
     ].join('\n')
@@ -273,7 +280,7 @@ export const nitro037: NitroEmitters = {
         case 'voidCall':
           return `${m.name}: ${head} => $refusal(() => ${call}),`
         case 'promiseCall':
-          return shapes.get(m.name)?.result === undefined ? `${m.name}: ${head} => ${call},` : `${m.name}: async ${head} => ({ ${SPEC.resultField}: await ${call} }),`
+          return `${m.name}: ${head} => ({ ${SPEC.promiseField}: (async () => ${shapes.get(m.name)?.result === undefined ? `{ await ${call} }` : `({ ${SPEC.resultField}: await ${call} })`})() }),`
       }
     })
     const values = c.members.filter((m) => m.kind === 'value')
@@ -293,7 +300,8 @@ export const nitro037: NitroEmitters = {
     const F = names.swift
     const hybrid = SPEC.implementation(SPEC.hostClass(c.name))
     const helpers = new HelperSet('swift', types, F)
-    const members = c.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...swiftHostMember(m, types, helpers, `${F}.${c.name}.self`, swift)])
+    const field = consumerField(c)
+    const members = c.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...swiftHostMember(m, types, helpers, `${F}.${c.name}.self`, field, swift)])
     const functions = list(c.members.map((m) => swiftFunction(c.name, m, helpers, shapes.get(m.name)!)))
     const helperLines = swiftHelpers(helpers)
     return [
@@ -302,10 +310,10 @@ export const nitro037: NitroEmitters = {
       '',
       `/// \`${c.name}\` as JS sees it: every call goes through \`${F}.${SWIFT.consumer(c.name)}\`, so it reaches whoever provides \`${c.name}\` now.`,
       `final class ${hybrid}: ${hybrid}Spec {`,
-      `  private let consumer: ${F}.${SWIFT.consumer(c.name)}`,
+      `  private let ${field}: ${F}.${SWIFT.consumer(c.name)}`,
       '',
       `  init(consumer: ${F}.${SWIFT.consumer(c.name)}) {`,
-      '    self.consumer = consumer',
+      `    self.${field} = consumer`,
       '    super.init()',
       '  }',
       '',
@@ -383,12 +391,13 @@ export const nitro037: NitroEmitters = {
     const F = names.kotlin
     const hybrid = SPEC.implementation(SPEC.hostClass(c.name))
     const helpers = new HelperSet('kotlin', types, F)
-    const members = c.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...kotlinHostMember(c.name, m, types, helpers, kotlin)])
+    const field = consumerField(c)
+    const members = c.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...kotlinHostMember(c.name, m, types, helpers, field, kotlin)])
     const functions = list(c.members.map((m) => kotlinFunction(c.name, m, helpers, shapes.get(m.name)!)))
     const helperLines = kotlinHelpers(helpers)
     const text = [
       `/** \`${c.name}\` as JS sees it: every call goes through \`${KOTLIN.consumer(c.name)}\`, so it reaches whoever provides \`${c.name}\` now. */`,
-      `class ${hybrid} internal constructor(private val consumer: ${F}.${KOTLIN.consumer(c.name)}) : ${hybrid}Spec() {`,
+      `class ${hybrid} internal constructor(private val ${field}: ${F}.${KOTLIN.consumer(c.name)}) : ${hybrid}Spec() {`,
       ...indent(members),
       '',
       '  companion object {',
@@ -428,7 +437,7 @@ export const nitro037: NitroEmitters = {
       ...['ContractCore', KOTLIN.optIn, 'Provision', 'ValueChanges'].map((name) => `import ${KOTLIN.runtimePackage}.${name}`),
       '',
       '/** The handle JS keeps for a provider it registered. */',
-      `class ${registration} internal constructor(private val provision: Provision, private val changes: ValueChanges?) : ${registration}Spec() {`,
+      `class ${registration} @${KOTLIN.optIn} constructor(private val provision: Provision, private val changes: ValueChanges?) : ${registration}Spec() {`,
       `  override fun ${SPEC.registrationMethods.setEnabled}(enabled: Boolean) = ContractCore.setEnabled(provision, enabled)`,
       '',
       `  override fun ${SPEC.registrationMethods.withdraw}() = ContractCore.withdraw(provision)`,

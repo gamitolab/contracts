@@ -26,15 +26,15 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "55d22754ae104f529b83cbc3e62d207b6148e6b33ac0ca2899235b4cb70b8f33"
+      "sha256": "0ee05f323e4e754db70dc8b9477bdc28bd6b891245f81435590ddf008fcf057a"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLengthy.kt",
-      "sha256": "d6331707c1d718431263ca0bca889f769cd79b0a72014345735dc766ed34a189"
+      "sha256": "3ec74dcb4a9328efb567f4babf3c7606203a1f8c8fd14bedd642bc1353f77d30"
     },
     {
       "path": "../kotlin/facade/appcontracts/Lengthy.kt",
-      "sha256": "b21428ac7a93eeeedb6aa6950840144fdf35e3f28e88aa2c0e2a37b059d65d74"
+      "sha256": "1c803fdc155ce3ac4936ab10a248ae91034ed5315240878d0ee52b2440cf5727"
     },
     {
       "path": "../swift/core/HybridContracts.swift",

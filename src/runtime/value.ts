@@ -7,12 +7,12 @@
 import { useRef, useSyncExternalStore } from 'react'
 import { sameValue } from './equality'
 import { ContractError } from './errors'
-import { REASONS } from './names'
+import { REASONS, type ContractFailureReason } from './names'
 import { runtimeState } from './state'
 import { useSurface, type SurfaceActivity } from './surface'
 import type { ValueRef } from './types'
 
-/** The current value of `ref`, `undefined` while nobody provides it. Re-renders on change, never while covered. */
+/** The current value of `ref`, `undefined` until somebody provides it. Re-renders on change, never while covered. */
 export function useValue<T>(ref: ValueRef<T>): T | undefined {
   const surfaceId = useSurface().id
   const holder = useRef<GatedStore<T> | undefined>(undefined)
@@ -24,6 +24,9 @@ export function useValue<T>(ref: ValueRef<T>): T | undefined {
   return useSyncExternalStore(store.subscribe, store.getSnapshot)
 }
 
+/** Nobody provides the value yet, or this JavaScript runtime has ended and hears of nobody any more. */
+const WITHOUT_VALUE: ReadonlySet<ContractFailureReason> = new Set([REASONS.noProvider, REASONS.notProvidedHere, REASONS.runtimeGone])
+
 interface GatedStore<T> {
   readonly ref: ValueRef<T>
   readonly surfaceId: string
@@ -32,12 +35,12 @@ interface GatedStore<T> {
 }
 
 function gatedStore<T>(ref: ValueRef<T>, surfaceId: string, activity: SurfaceActivity): GatedStore<T> {
-  /** Nobody provides yet is not an error here; every other failure is. */
+  /** To be without a value is not an error here; every other failure is. */
   const read = (): T | undefined => {
     try {
       return ref.get()
     } catch (error) {
-      if (error instanceof ContractError && (error.reason === REASONS.noProvider || error.reason === REASONS.notProvidedHere)) return undefined
+      if (error instanceof ContractError && WITHOUT_VALUE.has(error.reason)) return undefined
       throw error
     }
   }

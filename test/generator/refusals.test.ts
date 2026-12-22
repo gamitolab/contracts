@@ -211,6 +211,8 @@ const cases: Case[] = [
   { name: 'rule 9: a member named delete (C++)', body: 'export interface A extends Contract { delete(): void }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'delete' },
   { name: 'rule 9: a member named like a Kotlin keyword', body: 'export interface A extends Contract { val(): number }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'val', says: 'Kotlin' },
   { name: 'rule 9: a member named like a Swift keyword', body: 'export interface A extends Contract { func(): void }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'func', says: 'Swift' },
+  { name: 'rule 9: a parameter named like a variable of the C++ Swift writes for Nitro', body: 'export interface A extends Contract { send(result: string): void }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'send', says: 'Nitro' },
+  { name: 'rule 9: a field named like one', body: 'export type B = { storage: string }\nexport interface A extends Contract { b(): B }\n', code: 'RESERVED_NAME', line: 2, says: 'Nitro' },
   { name: 'rule 9: a value named like a keyword', body: 'export interface A extends Contract { object: Value<string> }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'object' },
   { name: 'rule 9: a parameter named like a keyword', body: 'export interface A extends Contract { a(val: string): void }\n', code: 'RESERVED_NAME', line: 2, contract: 'A', member: 'a', says: 'parameter' },
   { name: 'rule 9: a struct field named like a keyword', body: 'export type S = { in: string }\nexport interface A extends Contract { a(s: S): void }\n', code: 'RESERVED_NAME', line: 2, says: 'field' },

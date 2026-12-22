@@ -2,9 +2,13 @@
  * Kotlin output, the same split as Swift: per contract an app-facing file in the facade package and an adapter file
  * in nitrogen's package; per module the registry class and the registration handle. Promise members are
  * `suspend fun` on the app side. The app-facing file names no Nitro or JNI type.
+ *
+ * What one file uses of another is never `internal`: the app reaches the module through a link, and when only some of
+ * its files changed, the Kotlin compiler takes the rest for another module. It is behind the opt-in marker instead.
  */
 import type { ContractModel, Member, NamedType, Parameter, TypeRef } from '../model'
-import { KOTLIN, SPEC, enumEntryName, type ModuleNames } from './names'
+import { KOTLIN, SPEC, enumEntryName, freeName, type ModuleNames } from './names'
+import { closureNames, consumerField } from './swift'
 import type { ProvidedShape } from './wire'
 import { HelperSet, fieldPosition, paramPosition, kotlinConvert, kotlinFacade, kotlinHelpers, kotlinWire, type Types } from './types'
 
@@ -62,16 +66,19 @@ function functionFieldType(m: Member): string {
   }
 }
 
-function consumerMember(contract: string, m: Member): string[] {
-  const args = (m.kind === 'value' ? [] : m.parameters).map((p) => p.name).join(', ')
-  const call = (kind: string) => `ContractCall.${kind}(${contract}, ${JSON.stringify(m.name)}, target,`
+function consumerMember(contract: string, m: Member, target: string): string[] {
+  const names = (m.kind === 'value' ? [] : m.parameters).map((p) => p.name)
+  const own = names.includes(target) ? `this.${target}` : target
+  const call = (kind: string) => `ContractCall.${kind}(${contract}, ${JSON.stringify(m.name)}, ${own},`
+  const to = freeName('it', names)
+  const ask = `{ ${to === 'it' ? '' : `${to} -> `}${to}.${m.name}(${names.join(', ')}) }`
   switch (m.kind) {
     case 'syncCall':
-      return [`fun ${m.name}(${facadeParams(m.parameters)}): ${kotlinFacade(m.result)} =`, `  ${call('sync')} { it.${m.name}(${args}) }, { it.${m.name}(${args}) })`]
+      return [`fun ${m.name}(${facadeParams(m.parameters)}): ${kotlinFacade(m.result)} =`, `  ${call('sync')} ${ask}, ${ask})`]
     case 'promiseCall':
-      return [`suspend fun ${m.name}(${facadeParams(m.parameters)})${m.result.kind === 'void' ? '' : `: ${kotlinFacade(m.result)}`} =`, `  ${call('promise')} { it.${m.name}(${args}) }, { it.${m.name}(${args}) })`]
+      return [`suspend fun ${m.name}(${facadeParams(m.parameters)})${m.result.kind === 'void' ? '' : `: ${kotlinFacade(m.result)}`} =`, `  ${call('promise')} ${ask}, ${ask})`]
     case 'voidCall':
-      return [`fun ${m.name}(${facadeParams(m.parameters)}): Unit =`, `  ${call('void')} { it.${m.name}(${args}) }, { it.${m.name}(${args}) })`]
+      return [`fun ${m.name}(${facadeParams(m.parameters)}): Unit =`, `  ${call('void')} ${ask}, ${ask})`]
     case 'value':
       return [`val ${m.name}: ConsumedValue<${kotlinFacade(m.type)}>`, `  get() = ${call('value')} { it.${m.name} }, { it.${m.name} })`]
   }
@@ -86,6 +93,7 @@ function facadeImports(contract: ContractModel): string[] {
 
 export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes: readonly NamedType[], header: string, names: ModuleNames): string {
   const c = contract.name
+  const target = freeName('target', contract.members.map((m) => m.name))
   const lines = [
     header,
     `@file:OptIn(${KOTLIN.optIn}::class)`,
@@ -110,14 +118,14 @@ export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes
     '}',
     '',
     `/** What \`${KOTLIN.entryPoint}.consume(${c})\` returns. Each call goes to whoever provides \`${c}\` when it is made. */`,
-    `class ${KOTLIN.consumer(c)} internal constructor(private val target: ConsumerTarget) {`,
+    `class ${KOTLIN.consumer(c)} internal constructor(private val ${target}: ConsumerTarget) {`,
   )
-  contract.members.forEach((m, i) => lines.push(...(i === 0 ? [] : ['']), ...indent(consumerMember(c, m))))
+  contract.members.forEach((m, i) => lines.push(...(i === 0 ? [] : ['']), ...indent(consumerMember(c, m, target))))
   lines.push(
     '}',
     '',
     `/** The functions of \`${c}\` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */`,
-    `class ${KOTLIN.functions(c)} internal constructor(`,
+    `class ${KOTLIN.functions(c)} @${KOTLIN.optIn} constructor(`,
     ...indent(contract.members.map((m) => `internal val ${m.name}: ${functionFieldType(m)},`)),
     ')',
     '',
@@ -146,40 +154,54 @@ const NITRO_1: KotlinNitro = {
 }
 
 /** One member of the class JavaScript consumes, for whoever provides it now. */
-export function kotlinHostMember(contract: string, m: Member, types: Types, helpers: HelperSet, nitro: KotlinNitro = NITRO_1): string[] {
+export function kotlinHostMember(contract: string, m: Member, types: Types, helpers: HelperSet, field: string, nitro: KotlinNitro = NITRO_1): string[] {
   const entry = (call: string) => `ContractCore.${call}(${helpers.facade}.${contract}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     return [
       `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types, 'result')} =`,
-      `  ${kotlinConvert(m.type, `ContractCore.readFromJS(consumer.${m.name})`, 'toWire', helpers, 'result')}`,
+      `  ${kotlinConvert(m.type, `ContractCore.readFromJS(${field}.${m.name})`, 'toWire', helpers, 'result')}`,
       '',
       `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, kotlinWire(m.type, types, 'callbackParam'))}): ${SPEC.valueSubscription} {`,
-      `  val subscription = ContractCore.listenFromJS(consumer.${m.name}) { value -> ${nitro.notify(SPEC.listenerParameter, kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam'))} }`,
+      `  val subscription = ContractCore.listenFromJS(${field}.${m.name}) { value -> ${nitro.notify(SPEC.listenerParameter, kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam'))} }`,
       `  return ${SPEC.valueSubscription}(${nitro.native('subscription.remove()')})`,
       '}',
     ]
   }
-  const args = m.parameters.map((p) => kotlinConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p))).join(', ')
+  // Converted before the call leaves JavaScript's thread, the only one that may read a buffer of JavaScript.
+  const names = m.parameters.map((p) => p.name)
+  const args = m.parameters.map((p) => {
+    const value = kotlinConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p))
+    return { name: value === p.name ? p.name : freeName(`${p.name}Arg`, names), value }
+  })
+  const prepared = args.flatMap(({ name, value }) => (value === name ? [] : [`val ${name} = ${value}`]))
+  const call = `${names.includes(field) ? 'this.' : ''}${field}.${m.name}(${args.map(({ name }) => name).join(', ')})`
+  const signature = `override fun ${m.name}(${wireParams(m.parameters, types)})`
   switch (m.kind) {
-    case 'syncCall':
-      return [
-        `override fun ${m.name}(${wireParams(m.parameters, types)}): ${kotlinWire(m.result, types, 'result')} =`,
-        `  ${kotlinConvert(m.result, `${entry('fromJS')} { consumer.${m.name}(${args}) }`, 'toWire', helpers, 'result')}`,
-      ]
+    case 'syncCall': {
+      const answer = kotlinConvert(m.result, `${entry('fromJS')} { ${call} }`, 'toWire', helpers, 'result')
+      const resultType = kotlinWire(m.result, types, 'result')
+      return prepared.length === 0 ? [`${signature}: ${resultType} =`, `  ${answer}`] : [`${signature}: ${resultType} {`, ...indent(prepared), `  return ${answer}`, '}']
+    }
     case 'promiseCall': {
       const resultType = m.result.kind === 'void' ? 'Unit' : kotlinWire(m.result, types, 'promiseResult')
-      const prepared = m.parameters.flatMap((p) => {
-        const expr = kotlinConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p))
-        return expr === p.name ? [] : [`val ${p.name}Arg = ${expr}`]
-      })
-      const callArgs = m.parameters.map((p) => (kotlinConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p)) === p.name ? p.name : `${p.name}Arg`)).join(', ')
-      const body = m.result.kind === 'void' ? `consumer.${m.name}(${callArgs})` : kotlinConvert(m.result, `consumer.${m.name}(${callArgs})`, 'toWire', helpers, 'promiseResult')
-      return [`override fun ${m.name}(${wireParams(m.parameters, types)}): Promise<${resultType}> {`, ...indent(prepared), `  return Promise.async { ${body} }`, '}']
+      const body = m.result.kind === 'void' ? call : kotlinConvert(m.result, call, 'toWire', helpers, 'promiseResult')
+      return [`${signature}: Promise<${resultType}> {`, ...indent(prepared), `  return Promise.async { ${body} }`, '}']
     }
     case 'voidCall':
-      return [`override fun ${m.name}(${wireParams(m.parameters, types)}) {`, `  ${entry('sendFromJS')} { consumer.${m.name}(${args}) }`, '}']
+      return [`${signature} {`, ...indent(prepared), `  ${entry('sendFromJS')} { ${call} }`, '}']
   }
 }
+
+/** A Promise member of React: `call` gives the promise, `value` converts what it settles with; empty when that is nothing. */
+export const kotlinPromise = (m: Member, head: string, awaitJS: string, call: string, value: string): string[] => [
+  `${m.name} = ${head}`,
+  `  ${awaitJS} { answer ->`,
+  `    ${call}`,
+  value === '' ? '      .then { answer.resolve { } }' : `      .then { value -> answer.resolve { ${value} } }`,
+  '      .catch(answer::reject)',
+  '  }',
+  '}',
+]
 
 /** One lambda of `<C>Functions` over a stored JS function of the provider struct, packing the generated structs. */
 function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSet, shape: ProvidedShape = {}): string[] {
@@ -208,21 +230,18 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
       ')',
     ]
   }
-  const names = m.parameters.map((p) => p.name)
+  const names = closureNames(m)
   const wireArgs = shape.arguments
-    ? `${shape.arguments.name}(${m.parameters.map((p) => kotlinConvert(p.type, p.name, 'toWire', helpers, fieldPosition(p))).join(', ')})`
-    : m.parameters.map((p) => kotlinConvert(p.type, p.name, 'toWire', helpers, 'callbackParam')).join(', ')
+    ? `${shape.arguments.name}(${m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers, fieldPosition(p))).join(', ')})`
+    : m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers, 'callbackParam')).join(', ')
   const head = names.length === 0 ? '{' : `{ ${names.join(', ')} ->`
   // With a result struct the stored function returns it: unpack `.value` (a field).
   const result = (t: TypeRef, call: string) => (shape.result ? kotlinConvert(t, `${call}.${SPEC.resultField}`, 'toFacade', helpers, 'field') : kotlinConvert(t, call, 'toFacade', helpers, 'callbackResult'))
   switch (m.kind) {
     case 'syncCall':
       return [`${m.name} = ${head}`, `  ${enter('callJS')} { ${result(m.result, `provider.${m.name}.callSync(${wireArgs})`)} }`, '}']
-    case 'promiseCall': {
-      const call = `provider.${m.name}.callAsync(${wireArgs}).await().await()`
-      const body = m.result.kind === 'void' ? call : result(m.result, call)
-      return [`${m.name} = ${head}`, `  try { ${body} } catch (error: Throwable) { throw ContractCore.providerFailed(${facadeToken}, ${JSON.stringify(m.name)}, error) }`, '}']
-    }
+    case 'promiseCall':
+      return kotlinPromise(m, head, enter('awaitJS'), `provider.${m.name}.callSync(${wireArgs})`, m.result.kind === 'void' ? '' : result(m.result, 'value'))
     case 'voidCall':
       return [`${m.name} = ${head}`, `  ${enter('sendToJS')} { provider.${m.name}.callSync(${wireArgs}) }`, '}']
   }
@@ -232,7 +251,8 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
   const c = contract.name
   const hybrid = SPEC.implementation(SPEC.hostClass(c))
   const helpers = new HelperSet('kotlin', types, names.kotlin)
-  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...kotlinHostMember(c, m, types, helpers)])
+  const field = consumerField(contract)
+  const members = contract.members.flatMap((m, i) => [...(i === 0 ? [] : ['']), ...kotlinHostMember(c, m, types, helpers, field)])
   const functionArgs = contract.members.flatMap((m, i) => {
     const block = jsFunction(c, m, types, helpers, shapes.get(m.name))
     if (i < contract.members.length - 1) block[block.length - 1] += ','
@@ -243,7 +263,7 @@ export function kotlinAdapterFile(contract: ContractModel, types: Types, header:
   const helperLines = kotlinHelpers(helpers)
   const body = [
     `/** \`${c}\` as JS sees it: every call goes through \`${KOTLIN.consumer(c)}\`, so it reaches whoever provides \`${c}\` now. */`,
-    `class ${hybrid} internal constructor(private val consumer: ${F}.${KOTLIN.consumer(c)}) : ${hybrid}Spec() {`,
+    `class ${hybrid} internal constructor(private val ${field}: ${F}.${KOTLIN.consumer(c)}) : ${hybrid}Spec() {`,
     ...indent(members),
     '',
     `  companion object : ${hybrid}Spec.Companion {`,
@@ -301,7 +321,7 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     `import ${KOTLIN.runtimePackage}.Provision`,
     '',
     '/** The handle JS keeps for a provider it registered. */',
-    `class ${registration} internal constructor(private val provision: Provision) : ${registration}Spec() {`,
+    `class ${registration} @${KOTLIN.optIn} constructor(private val provision: Provision) : ${registration}Spec() {`,
     `  override fun ${SPEC.registrationMethods.setEnabled}(enabled: Boolean) = ContractCore.setEnabled(provision, enabled)`,
     '',
     `  override fun ${SPEC.registrationMethods.withdraw}() = ContractCore.withdraw(provision)`,

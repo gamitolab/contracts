@@ -33,7 +33,7 @@
     },
     {
       "path": "../js/loyalty.contract.generated.ts",
-      "sha256": "25c52366117e2a1d7d89bb3e184c655543b3fbdd4733040d1eae367b07d37ce1"
+      "sha256": "c89c201b8ea4e79fe440e202eec223c7f375806206cf53a85778a825f91ecef1"
     },
     {
       "path": "../js/orders.contract.generated.ts",
@@ -49,11 +49,11 @@
     },
     {
       "path": "../js/shop.contract.generated.ts",
-      "sha256": "6b6251027626d6b9df14f906d638366cb393a484b7fc3000c6dfa25709542e21"
+      "sha256": "6eed85b26f5b2afa36bc94a0b5c89893b78055ba3a9feff683e05ab92b32ee40"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridAppContractsRegistry.kt",
-      "sha256": "8f72997e74cba17f4fef8576d53262d4ae496a613062f1fba93da6d8aa65ca00"
+      "sha256": "bbd76fc49a9f6d1eac934c1348ef57987721e9827d9163d0053ec38deb5da4cf"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridBackHandler.kt",
@@ -61,7 +61,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLoyalty.kt",
-      "sha256": "acfda69a0a0b061600242d6760c01bec4fd8cba4a96d4ffad250a340fccaecbd"
+      "sha256": "8f6a6e0cbbf6de88ce73f00b062ae2d0287e9efdec8708659e7cdd39d0d61e1c"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridOrders.kt",
@@ -69,23 +69,23 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",
-      "sha256": "a690319e41485964abd2df2aceb25122244020f5efc22d86828ee6e480d404a4"
+      "sha256": "106e5ff05cf309bf8a9d595b2983292942ee40c6bad7c55df2cd801acd5694c1"
     },
     {
       "path": "../kotlin/facade/appcontracts/BackHandler.kt",
-      "sha256": "5bdfc4d64d6efd0c88402e7a7db60edf3b6395549b1281e59dc5aabc0ca9d3db"
+      "sha256": "6cca2e2e31992566c69c884f99924e1d045e6db59d34086e166b39e3b5a09bdc"
     },
     {
       "path": "../kotlin/facade/appcontracts/Loyalty.kt",
-      "sha256": "ac720ff2367c0b51e7faf96d4c1bd4afd7c182f9e19f5ee9022bdb97acc9b3d4"
+      "sha256": "8e8cb2625afacec5509f6454b9e8304990ba9cd694acdf74d757b66b2f48368a"
     },
     {
       "path": "../kotlin/facade/appcontracts/Orders.kt",
-      "sha256": "58308763ecc22e094e834a50695869cd1b680046cff5e24f7bdb863f7bd04960"
+      "sha256": "0768d06fb7d32d0b7df74170693d20f0be83898eb9492ee854f8b2e03701bb50"
     },
     {
       "path": "../kotlin/facade/appcontracts/Shop.kt",
-      "sha256": "98fb7d9974f37885e9dc626fca1d64bb51e00ee21ab82aaec6026ee6595c4ccb"
+      "sha256": "5b921fc9d4b470c8bd3ed299172f1bf3ec601e37770f39774f98d1a2d75ed8be"
     },
     {
       "path": "../swift/core/HybridAppContractsRegistry.swift",
@@ -97,7 +97,7 @@
     },
     {
       "path": "../swift/core/HybridLoyalty.swift",
-      "sha256": "ba94b390da5447861adcf545d3a101c90db9f90d2a4538267db83654b361aeff"
+      "sha256": "fd1683c60c30963b65809dfa842e2460987e68887a90a2af59613d81b200edfa"
     },
     {
       "path": "../swift/core/HybridOrders.swift",
@@ -105,7 +105,7 @@
     },
     {
       "path": "../swift/core/HybridShop.swift",
-      "sha256": "07fb3a04383867ead138dd7c0e13dff8e19dcc820516b81480c2e6799c1c6bfc"
+      "sha256": "515cc4a4256744c8c276a023c6bb31e1a22a4312d115e31a04f244dc1113ed47"
     },
     {
       "path": "../swift/facade/BackHandler.swift",
@@ -137,7 +137,7 @@
     },
     {
       "path": "Loyalty.nitro.ts",
-      "sha256": "ab23bd7102e0d8340a20d00322f117bac008c82b080780083723b7bf2bd0e0e4"
+      "sha256": "013b4f24bb259eb3cc78d253bba6178540817a2555e18c0970c4c132ae575eef"
     },
     {
       "path": "Orders.nitro.ts",
@@ -145,7 +145,7 @@
     },
     {
       "path": "Shop.nitro.ts",
-      "sha256": "767b561c1861e9a6dc4c7ffcf6d4c98735139d870f20fcf311b392f1f9866ff7"
+      "sha256": "1118e58c95bd660ac46cb4561fa11cf3c644f0bde4030ad6c47f3e40ec92df85"
     }
   ]
 }

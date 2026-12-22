@@ -77,8 +77,9 @@ function buildConsumer<Shape>(token: AnyToken<Shape>, hybrid: Hybrid): Consumer<
         const ref: ValueRef<unknown> = {
           get: () => call(() => hybrid[d.get]!()),
           addListener: (listener) => {
-            const sub = call(() => hybrid[d.listen]!(listener)) as WireSubscription
             let removed = false
+            // A change can already be on its way, in JavaScript's queue, when the listener is removed.
+            const sub = call(() => hybrid[d.listen]!((value: unknown) => void (removed || listener(value)))) as WireSubscription
             return {
               remove: () => {
                 if (removed) return

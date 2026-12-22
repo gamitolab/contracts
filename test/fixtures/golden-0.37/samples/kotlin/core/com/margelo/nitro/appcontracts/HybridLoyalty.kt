@@ -40,7 +40,11 @@ class HybridLoyalty internal constructor(private val consumer: appcontracts.Loya
           ContractCore.unwrap(answer.value, answer.error)
         },
         redeem = { code ->
-          try { provider.redeem(LoyaltyRedeemArguments(code)).await().await() } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Loyalty, "redeem", error) }
+          ContractCore.awaitJS(js, appcontracts.Loyalty, "redeem") { answer ->
+            provider.redeem(LoyaltyRedeemArguments(code)).promise
+              .then { answer.resolve { } }
+              .catch(answer::reject)
+          }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(appcontracts.Loyalty, hash, functions, scope, enabled), changes)

@@ -21,7 +21,11 @@ object Contracts {
 }
 
 /** The handle of a provider: [withdraw] removes it; [setEnabled] stops or resumes its answers. Main thread only. */
-class Provision internal constructor(internal val contract: String) {
+class Provision internal constructor(
+  internal val contract: String,
+  /** The runtime that provides it, when JavaScript has a thread of its own. */
+  internal val js: JSRuntime? = null,
+) {
   /**
    * Null until the line is in the list: a provider registered from JavaScript's own thread joins it on a later turn,
    * before any call made through this handle.

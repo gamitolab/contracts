@@ -16,6 +16,7 @@ export const SETS = {
   long: [join(PKG, 'test', 'fixtures', 'long', 'long.contract.ts')],
   returns: [join(PKG, 'test', 'fixtures', 'returns', 'returns.contract.ts')],
   accents: [join(PKG, 'test', 'fixtures', 'accents', 'accents.contract.ts')],
+  names: [join(PKG, 'test', 'fixtures', 'names', 'names.contract.ts')],
 } as const
 
 export type SetName = keyof typeof SETS

@@ -42,7 +42,11 @@ final class HybridAccents: HybridAccentsSpec {
         try ContractCore.callJS(js, AppContracts.Accents.self, member: "pick") { toFacadeMode(try provider.pick.callSync(toWireMode(mode))) }
       },
       later: { mode in
-        do { return toFacadeMode(try await provider.later.callAsync(toWireMode(mode)).await().await()) } catch { throw ContractCore.providerFailed(AppContracts.Accents.self, member: "later", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Accents.self, member: "later") { answer in
+          let promise = try provider.later.callSync(toWireMode(mode))
+          promise.addOnResolvedListener { value in answer.resolve { toFacadeMode(value) } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       }
     )
     let provision = try ContractCore.provideFromJS(AppContracts.Accents.self, bundleHash: hash, functions: functions, scope: scope, enabled: enabled)

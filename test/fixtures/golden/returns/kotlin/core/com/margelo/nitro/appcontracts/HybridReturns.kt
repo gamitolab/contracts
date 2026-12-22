@@ -6,7 +6,6 @@ package com.margelo.nitro.appcontracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
-import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ConsumerTarget
 import com.gamitolab.contracts.ContractCore
@@ -22,7 +21,8 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
   }
 
   override fun lonely(byKind: Map<String, Array<Kind>>?) {
-    ContractCore.sendFromJS(appcontracts.Returns, "lonely") { consumer.lonely(byKind?.let { it.mapValues { it.value.map { toFacadeKind(it) } } }) }
+    val byKindArg = byKind?.let { it.mapValues { it.value.map { toFacadeKind(it) } } }
+    ContractCore.sendFromJS(appcontracts.Returns, "lonely") { consumer.lonely(byKindArg) }
   }
 
   override fun pick(note: String): Amount? =
@@ -40,8 +40,11 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
     return Promise.async { consumer.nested().mapValues { it.value.map { it.mapValues { it.value.map { toWireItem(it) }.toTypedArray() } }.toTypedArray() } }
   }
 
-  override fun grid(rows: Array<Array<Item>>, kinds: Array<Array<Kind>>): Array<Array<Item>> =
-    ContractCore.fromJS(appcontracts.Returns, "grid") { consumer.grid(rows.map { it.map { toFacadeItem(it) } }, kinds.map { it.map { toFacadeKind(it) } }) }.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray()
+  override fun grid(rows: Array<Array<Item>>, kinds: Array<Array<Kind>>): Array<Array<Item>> {
+    val rowsArg = rows.map { it.map { toFacadeItem(it) } }
+    val kindsArg = kinds.map { it.map { toFacadeKind(it) } }
+    return ContractCore.fromJS(appcontracts.Returns, "grid") { consumer.grid(rowsArg, kindsArg) }.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray()
+  }
 
   override fun sparse(): Promise<Array<Array<Item>>?> {
     return Promise.async { consumer.sparse()?.let { it.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray() } }
@@ -62,7 +65,11 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
           ContractCore.callJS(js, appcontracts.Returns, "deep") { provider.deep.callSync().value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } }
         },
         later = {
-          try { provider.later.callAsync().await().await().value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Returns, "later", error) }
+          ContractCore.awaitJS(js, appcontracts.Returns, "later") { answer ->
+            provider.later.callSync()
+              .then { value -> answer.resolve { value.value?.let { it.mapValues { it.value.map { toFacadeItem(it) } } } } }
+              .catch(answer::reject)
+          }
         },
         lonely = { byKind ->
           ContractCore.sendToJS(js, appcontracts.Returns, "lonely") { provider.lonely.callSync(ReturnsLonelyArguments(byKind?.let { it.mapValues { it.value.map { toWireKind(it) }.toTypedArray() } })) }
@@ -83,13 +90,21 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
           },
         ),
         nested = {
-          try { provider.nested.callAsync().await().await().value.mapValues { it.value.map { it.mapValues { it.value.map { toFacadeItem(it) } } } } } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Returns, "nested", error) }
+          ContractCore.awaitJS(js, appcontracts.Returns, "nested") { answer ->
+            provider.nested.callSync()
+              .then { value -> answer.resolve { value.value.mapValues { it.value.map { it.mapValues { it.value.map { toFacadeItem(it) } } } } } }
+              .catch(answer::reject)
+          }
         },
         grid = { rows, kinds ->
           ContractCore.callJS(js, appcontracts.Returns, "grid") { provider.grid.callSync(ReturnsGridArguments(rows.map { it.map { toWireItem(it) }.toTypedArray() }.toTypedArray(), kinds.map { it.map { toWireKind(it) }.toTypedArray() }.toTypedArray())).value.map { it.map { toFacadeItem(it) } } }
         },
         sparse = {
-          try { provider.sparse.callAsync().await().await()?.let { it.map { it.map { toFacadeItem(it) } } } } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Returns, "sparse", error) }
+          ContractCore.awaitJS(js, appcontracts.Returns, "sparse") { answer ->
+            provider.sparse.callSync()
+              .then { value -> answer.resolve { value?.let { it.map { it.map { toFacadeItem(it) } } } } }
+              .catch(answer::reject)
+          }
         }
       )
       return HybridRegistration(ContractCore.provideFromJS(appcontracts.Returns, hash, functions, scope, enabled))

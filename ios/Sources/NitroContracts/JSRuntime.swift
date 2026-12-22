@@ -10,7 +10,8 @@ import Foundation
 /// A thread that waits for the other one serves the calls the other makes to it meanwhile. So a host call that React
 /// answers by calling the host again works like a plain nested call, and two calls started at the same moment from
 /// both sides cannot block each other. Main never waits without a limit: a call React has not answered in time fails
-/// with `.timedOut`, and if React had not started it, it never runs.
+/// with `.timedOut`, and if React had not started it, it never runs. The time React itself waits for main does not
+/// count.
 @_spi(Generated) public final class JSRuntime: @unchecked Sendable {
   // MARK: The connected runtime
 
@@ -29,6 +30,15 @@ import Foundation
   /// The runtime that connected last and has not ended.
   static var current: JSRuntime? { registry.withLock { connected } }
 
+  private static let ownKey = "com.gamitolab.contracts.runtime"
+
+  /// The runtime whose JavaScript is calling. Off main it is the one that said hello on this thread, also after it
+  /// ended. On main it is the connected one: it lives there, or React Native runs it there for a synchronous event,
+  /// while its own thread waits.
+  static var caller: JSRuntime? {
+    Thread.isMainThread ? current : Thread.current.threadDictionary[ownKey] as? JSRuntime
+  }
+
   /// JavaScript of a new runtime says hello from its thread. `wake` makes that thread call `drain`, later and in
   /// order; `tellJS` reports a surface to it. The runtime before it, if it is still open, ends.
   @discardableResult
@@ -40,6 +50,7 @@ import Foundation
       connected = runtime
       return (runtime, previous)
     }
+    if runtime.hasOwnThread { Thread.current.threadDictionary[ownKey] = runtime }
     previous?.close()
     let tellJS = UncheckedBox(tellJS)
     runtime.onMainInOrder { ContractRuntime.shared.runtimeStarted(runtime.generation, tellJS: tellJS.value) }
@@ -70,19 +81,28 @@ import Foundation
   let generation: UInt64
   private let wake: () -> Void
   private let owner = Thread.current
+  /// Whether JavaScript has a thread of its own. Otherwise it lives on main.
+  let hasOwnThread = !Thread.isMainThread
+  /// Calls that JavaScript makes from main during a synchronous event, one inside another. Main only.
+  private var callsInEvent = 0
 
   private init(generation: UInt64, wake: @escaping () -> Void) {
     self.generation = generation
     self.wake = wake
   }
 
-  /// Whether the caller runs on this runtime's thread.
-  var isCurrent: Bool { Thread.current === owner }
+  /// Whether this runtime's JavaScript can run on the calling thread now.
+  var isCurrent: Bool { Thread.current === owner || (Thread.isMainThread && callsInEvent > 0) }
 
   // MARK: Other code that blocks on main
 
-  /// Set in a React Native app, whose own code also makes one of the two threads wait for the other.
-  nonisolated(unsafe) static var coordinator: MainCoordinator?
+  /// Set in a React Native app, whose own code also makes one of the two threads wait for the other. The next runtime
+  /// sets it again from its thread, maybe while main waits for this one.
+  static var coordinator: MainCoordinator? {
+    get { registry.withLock { installedCoordinator } }
+    set { registry.withLock { installedCoordinator = newValue } }
+  }
+  private nonisolated(unsafe) static var installedCoordinator: MainCoordinator?
   /// A wait involves the framework only after this long: most calls are answered in a fraction of it.
   static let defaultPlainWait: TimeInterval = 0.004
   nonisolated(unsafe) static var plainWait = defaultPlainWait
@@ -95,8 +115,14 @@ import Foundation
   private final class Call {
     enum State { case waiting, running, done }
     var state = State.waiting
+    /// Whether the thread that made it waits for its end.
+    let isAwaited: Bool
     let run: () -> Void
-    init(_ run: @escaping () -> Void) { self.run = run }
+
+    init(isAwaited: Bool = false, _ run: @escaping () -> Void) {
+      self.isAwaited = isAwaited
+      self.run = run
+    }
   }
 
   private enum Side { case main, script }
@@ -114,14 +140,25 @@ import Foundation
 
   // MARK: Crossing
 
-  /// Runs `body` on main and waits for its result. Called on the JavaScript thread.
+  /// Runs `body` on main and waits for its result. Called by JavaScript.
   func onMain<R>(_ body: @escaping @MainActor () throws -> R) throws -> R {
-    try cross(to: .main, patience: Self.scriptPatience, waitsForEnd: true) { try MainActor.assumeIsolated { UncheckedBox(try body()) }.value }
+    let body = { try MainActor.assumeIsolated { UncheckedBox(try body()) }.value }
+    if Thread.isMainThread { return try inEvent(body) }
+    return try cross(to: .main, patience: Self.scriptPatience, waitsForEnd: true, body)
   }
 
   /// Runs `body` on main on a later turn, in order with the other calls of this thread.
   func postToMain(_ body: @escaping @MainActor () -> Void) {
+    if Thread.isMainThread { return inEvent { MainActor.assumeIsolated(body) } }
     enqueue(Call { MainActor.assumeIsolated(body) }, for: .main)
+  }
+
+  /// JavaScript of a synchronous event calls from main itself: at once, after what its thread sent before the event.
+  private func inEvent<R>(_ body: () throws -> R) rethrows -> R {
+    drainMain()
+    callsInEvent += 1
+    defer { callsInEvent -= 1 }
+    return try body()
   }
 
   /// Runs `body` on the JavaScript thread and waits for its result. Called on main.
@@ -135,9 +172,7 @@ import Foundation
   }
 
   /// Runs what main asked for. On the JavaScript thread, when `wake` made it call back.
-  func drain() {
-    while let call = take(for: .script) { finish(call) }
-  }
+  func drain() { serve(.script) }
 
   private func close() {
     monitor.lock()
@@ -147,9 +182,22 @@ import Foundation
     monitor.unlock()
   }
 
-  private func drainMain() {
-    while let call = take(for: .main) { finish(call) }
+  private func drainMain() { serve(.main) }
+
+  /// Runs what the other side has asked for until now. Each call asks for a turn of its own, so what comes meanwhile
+  /// has one, and a flood of calls does not keep this thread.
+  private func serve(_ side: Side) {
+    monitor.lock()
+    var left = count(side)
+    monitor.unlock()
+    while left > 0, let call = take(for: side) {
+      finish(call)
+      left -= 1
+    }
   }
+
+  /// With the monitor held.
+  private func count(_ side: Side) -> Int { side == .main ? forMain.count : forScript.count }
 
   /// Something a waiting thread looks at has changed. With the monitor held.
   private func signal() {
@@ -200,45 +248,60 @@ import Foundation
     monitor.unlock()
   }
 
+  /// Seconds that no change of the clock moves.
+  private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+  /// With the monitor held. False when nothing changed until `moment`.
+  private func wait(until moment: TimeInterval) -> Bool {
+    monitor.wait(until: Date(timeIntervalSinceNow: moment - Self.now))
+  }
+
   /// Hands `body` to the other side and waits, serving this side's own queue. `waitsForEnd`: once the call runs, wait
-  /// for it without a limit (host code on main); otherwise the limit covers the whole call.
+  /// for it without a limit (host code on main); otherwise the limit covers the whole wait.
   private func cross<R>(to side: Side, patience: TimeInterval, waitsForEnd: Bool, _ body: @escaping () throws -> R) throws -> R {
     var result: Result<R, any Error>?
-    let call = Call { result = Result { try body() } }
+    let call = Call(isAwaited: true) { result = Result { try body() } }
     enqueue(call, for: side)
     let mine: Side = side == .main ? .script : .main
-    var deadline = Date().addingTimeInterval(patience)
-
+    var deadline = Self.now + patience
+    var isLong = false
     var asked = false
+
     monitor.lock()
+    defer { monitor.unlock() }
     while call.state != .done {
-      if let next = pop(mine) {
-        monitor.unlock()
-        finish(next)
-        monitor.lock()
-        deadline = Date().addingTimeInterval(patience)
-        continue
-      }
       // Host code that already runs is waited for; nothing else is worth waiting for once the runtime goes away.
       if closed, side == .script || call.state == .waiting {
         withdraw(call, from: side)
-        monitor.unlock()
         throw Interruption.closed
       }
-      if waitsForEnd, call.state == .running {
+      let isRunning = waitsForEnd && call.state == .running
+      guard isRunning || deadline > Self.now else {
+        withdraw(call, from: side)
+        throw Interruption.timedOut
+      }
+      if let next = pop(mine) {
+        let start = Self.now
+        monitor.unlock()
+        finish(next)
+        monitor.lock()
+        if next.isAwaited { deadline += Self.now - start } // the other side waited for this one meanwhile
+        isLong = false
+        continue
+      }
+      if isRunning {
         monitor.wait()
         continue
       }
-      guard deadline > Date() else {
-        withdraw(call, from: side)
-        monitor.unlock()
-        throw Interruption.timedOut
-      }
       guard let coordinator = Self.coordinator, !asked else {
-        monitor.wait(until: deadline)
+        _ = wait(until: deadline)
         continue
       }
-      if monitor.wait(until: min(deadline, Date().addingTimeInterval(Self.plainWait))) { continue }
+      guard isLong else {
+        // Then everything above is looked at again: the answer can come in the instant this wait ends.
+        isLong = !wait(until: min(deadline, Self.now + Self.plainWait))
+        continue
+      }
       switch side {
       case .script: park(coordinator, until: deadline)
       case .main:
@@ -248,18 +311,25 @@ import Foundation
         monitor.lock()
       }
     }
-    monitor.unlock()
+    // What was sent before the answer comes before the answer, as when both sides share a thread.
+    var earlier = count(mine)
+    while earlier > 0, let next = pop(mine) {
+      earlier -= 1
+      monitor.unlock()
+      finish(next)
+      monitor.lock()
+    }
     return try result!.get()
   }
 
   /// Main waits for the next `signal` the way the framework does, so what its own code asks of main still runs. With
   /// the monitor held, before and after.
-  private func park(_ coordinator: MainCoordinator, until deadline: Date) {
+  private func park(_ coordinator: MainCoordinator, until deadline: TimeInterval) {
     let waker = Waker()
     wakers.append(waker)
     monitor.unlock()
     let timeout = DispatchWorkItem { waker.fire() }
-    Waker.queue.asyncAfter(deadline: .now() + max(0, deadline.timeIntervalSinceNow), execute: timeout)
+    Waker.queue.asyncAfter(deadline: .now() + max(0, deadline - Self.now), execute: timeout)
     coordinator.park { waker.arm($0) }
     timeout.cancel()
     monitor.lock()

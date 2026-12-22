@@ -162,3 +162,16 @@ describe('every generated Swift enum is frozen', () => {
     }
   }
 })
+
+describe('an argument of JavaScript is converted on its thread', () => {
+  // Only the JavaScript thread may read a buffer of JavaScript: on another one Nitro 0.37 throws, and Nitro 1.0 reads
+  // memory the engine may be moving. What is in the closure of `fromJS` and `sendFromJS` runs on main.
+  for (const line of ['1.0', '0.37'] as const) {
+    test(`Kotlin, Nitro ${line}: nothing is converted inside a call to main`, () => {
+      const adapter = emitSet('wide', undefined, undefined, line).find((f) => f.role === 'kotlin-core' && f.path.endsWith('/HybridWide.kt'))!.contents
+      const calls = adapter.split('\n').filter((l) => /ContractCore\.(fromJS|sendFromJS)\(/.test(l))
+      expect(calls.length).toBeGreaterThan(0)
+      expect(calls.filter((l) => /\{ consumer\..*(toFacade|toByteArray)/.test(l))).toEqual([])
+    })
+  }
+})

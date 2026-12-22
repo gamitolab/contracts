@@ -49,7 +49,11 @@ final class HybridLoyalty: HybridLoyaltySpec {
           return { subscription.remove.callAndForget() }
         }),
       redeem: { code in
-        do { try await provider.redeem.callAsync(code).await().await() } catch { throw ContractCore.providerFailed(AppContracts.Loyalty.self, member: "redeem", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Loyalty.self, member: "redeem") { answer in
+          let promise = try provider.redeem.callSync(code)
+          promise.addOnResolvedListener { answer.resolve {} }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       }
     )
     let provision = try ContractCore.provideFromJS(AppContracts.Loyalty.self, bundleHash: hash, functions: functions, scope: scope, enabled: enabled)

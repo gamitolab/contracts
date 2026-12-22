@@ -25,7 +25,8 @@ public enum ContractCall {
 
   /// A Promise member: `async throws`, resolved on the main actor; a failure (no provider included) is thrown from
   /// the `async` call, never trapped. A React provider's call starts on the next main-actor turn and fails with
-  /// `.runtimeGone` when its runtime is destroyed before it settles.
+  /// `.runtimeGone` when its runtime is destroyed before it settles. Cancelling the task ends the wait with
+  /// `CancellationError`.
   public static func promise<C: Contract, R: Sendable>(
     _ contract: C.Type, member: String, _ target: ConsumerTarget,
     host: @MainActor (C.Provider) async throws -> R,
@@ -35,7 +36,10 @@ public enum ContractCall {
     switch line.origin {
     case let .host(provider):
       guard let provider = provider as? C.Provider else { throw mismatchedLine(C.self, member) }
-      do { return try await host(provider) } catch { throw ContractCore.hostFailed(error, C.self, member: member) }
+      do { return try await host(provider) } catch {
+        if Task.isCancelled, error is CancellationError { throw error }
+        throw ContractCore.hostFailed(error, C.self, member: member)
+      }
     case let .react(functions, generation):
       guard let functions = functions as? C.Functions else { throw mismatchedLine(C.self, member) }
       // Tracked per runtime generation, so will-destroy fails it with `.runtimeGone` instead of leaving the host's

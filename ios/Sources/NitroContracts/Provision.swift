@@ -7,15 +7,19 @@ public final class Provision: Sendable {
   private(set) var lineId: UInt64?
   /// The contract the line provides (for errors raised off the main thread).
   nonisolated let contract: String
+  /// The runtime that provides it, when JavaScript has a thread of its own.
+  nonisolated let script: JSRuntime?
 
   init(runtime: ContractRuntime, lineId: UInt64, contract: String) {
     self.runtime = runtime
     self.lineId = lineId
     self.contract = contract
+    script = nil
   }
 
-  nonisolated init(contract: String) {
+  nonisolated init(contract: String, script: JSRuntime?) {
     self.contract = contract
+    self.script = script
   }
 
   func attach(to runtime: ContractRuntime, lineId: UInt64) {

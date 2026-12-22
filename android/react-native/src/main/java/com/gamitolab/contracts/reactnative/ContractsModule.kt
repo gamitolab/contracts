@@ -18,7 +18,7 @@ class ContractsModule(context: ReactApplicationContext) : NativeGamitolabContrac
 
   /** On the JavaScript thread, right after it said hello. */
   override fun connected(): Double {
-    generation = JSRuntime.current?.generation ?: 0L
+    generation = JSRuntime.caller?.generation ?: 0L
     return generation.toDouble()
   }
 

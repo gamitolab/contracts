@@ -24,7 +24,8 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
   }
 
   override fun trackEvent(event: AnalyticsEvent) {
-    ContractCore.sendFromJS(appcontracts.Shop, "trackEvent") { consumer.trackEvent(toFacadeAnalyticsEvent(event)) }
+    val eventArg = toFacadeAnalyticsEvent(event)
+    ContractCore.sendFromJS(appcontracts.Shop, "trackEvent") { consumer.trackEvent(eventArg) }
   }
 
   override fun getSession(): Session =
@@ -54,10 +55,18 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
           }
         },
         getAccessToken = {
-          try { provider.getAccessToken().await().await().value } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "getAccessToken", error) }
+          ContractCore.awaitJS(js, appcontracts.Shop, "getAccessToken") { answer ->
+            provider.getAccessToken().promise
+              .then { value -> answer.resolve { value.value } }
+              .catch(answer::reject)
+          }
         },
         openCheckout = { order ->
-          try { toFacadeOutcome(provider.openCheckout(ShopOpenCheckoutArguments(toWireOrder(order))).await().await().value) } catch (error: Throwable) { throw ContractCore.providerFailed(appcontracts.Shop, "openCheckout", error) }
+          ContractCore.awaitJS(js, appcontracts.Shop, "openCheckout") { answer ->
+            provider.openCheckout(ShopOpenCheckoutArguments(toWireOrder(order))).promise
+              .then { value -> answer.resolve { toFacadeOutcome(value.value) } }
+              .catch(answer::reject)
+          }
         },
         trackEvent = { event ->
           ContractCore.sendToJS(js, appcontracts.Shop, "trackEvent") { ContractCore.check(provider.trackEvent(ShopTrackEventArguments(toWireAnalyticsEvent(event)))) }

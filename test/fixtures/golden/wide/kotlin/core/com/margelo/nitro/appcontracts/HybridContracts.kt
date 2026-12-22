@@ -11,7 +11,7 @@ import com.gamitolab.contracts.InternalContractsApi
 import com.gamitolab.contracts.Provision
 
 /** The handle JS keeps for a provider it registered. */
-class HybridRegistration internal constructor(private val provision: Provision) : HybridRegistrationSpec() {
+class HybridRegistration @InternalContractsApi constructor(private val provision: Provision) : HybridRegistrationSpec() {
   override fun setEnabled(enabled: Boolean) = ContractCore.setEnabled(provision, enabled)
 
   override fun withdraw() = ContractCore.withdraw(provision)

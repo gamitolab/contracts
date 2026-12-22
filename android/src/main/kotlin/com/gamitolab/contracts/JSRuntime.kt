@@ -17,7 +17,7 @@ import kotlin.concurrent.withLock
  * A thread that waits for the other one serves the calls the other makes to it meanwhile. So a host call that React
  * answers by calling the host again works like a plain nested call, and two calls started at the same moment from both
  * sides cannot block each other. Main never waits without a limit: a call React has not answered in time fails with
- * `TimedOut`, and if React had not started it, it never runs.
+ * `TimedOut`, and if React had not started it, it never runs. The time React itself waits for main does not count.
  */
 @InternalContractsApi
 class JSRuntime private constructor(internal val generation: Long, private val wake: () -> Unit) {
@@ -25,11 +25,19 @@ class JSRuntime private constructor(internal val generation: Long, private val w
 
   private enum class State { WAITING, RUNNING, DONE }
 
-  private class Call(val run: () -> Unit) {
+  /** [isAwaited]: whether the thread that made it waits for its end. */
+  private class Call(val isAwaited: Boolean = false, val run: () -> Unit) {
     var state = State.WAITING
   }
 
   private val owner: Thread = Thread.currentThread()
+
+  /** Whether JavaScript has a thread of its own. Otherwise it lives on main. */
+  internal val hasOwnThread = !MainThread.isCurrent()
+
+  /** Calls that JavaScript makes from main during a synchronous event, one inside another. Main only. */
+  private var callsInEvent = 0
+
   private val monitor = ReentrantLock()
   private val changed = monitor.newCondition()
   private val forMain = ArrayDeque<Call>()
@@ -38,25 +46,37 @@ class JSRuntime private constructor(internal val generation: Long, private val w
 
   internal val isClosed: Boolean get() = monitor.withLock { closed }
 
-  /** Whether the caller runs on this runtime's thread. */
-  internal val isCurrent: Boolean get() = Thread.currentThread() === owner
+  /** Whether this runtime's JavaScript can run on the calling thread now. */
+  internal val isCurrent: Boolean get() = Thread.currentThread() === owner || (MainThread.isCurrent() && callsInEvent > 0)
 
-  /** Runs [body] on main and waits for its result. Called on the JavaScript thread. */
-  internal fun <R> onMain(body: () -> R): R = cross(Side.MAIN, scriptPatience, waitsForEnd = true, body)
+  /** Runs [body] on main and waits for its result. Called by JavaScript. */
+  internal fun <R> onMain(body: () -> R): R =
+    if (MainThread.isCurrent()) inEvent(body) else cross(Side.MAIN, scriptPatience, waitsForEnd = true, body)
 
-  /** Runs [body] on main on a later turn, in order with the other calls of this thread. */
-  internal fun postToMain(body: () -> Unit) = enqueue(Call(body), Side.MAIN)
+  /**
+   * Runs [body] on main on a later turn, in order with the other calls of this thread. What it throws is a failure of the
+   * app, on a turn of its own, and never the answer of a call that main waits for.
+   */
+  internal fun postToMain(body: () -> Unit) {
+    if (MainThread.isCurrent()) return inEvent(body)
+    enqueue(Call(run = { try { body() } catch (error: Throwable) { MainThread.post { throw error } } }), Side.MAIN)
+  }
+
+  /** JavaScript of a synchronous event calls from main itself: at once, after what its thread sent before the event. */
+  private inline fun <R> inEvent(body: () -> R): R {
+    drainMain()
+    callsInEvent += 1
+    try { return body() } finally { callsInEvent -= 1 }
+  }
 
   /** Runs [body] on the JavaScript thread and waits for its result. Called on main. */
   internal fun <R> onScript(body: () -> R): R = cross(Side.SCRIPT, hostPatience, waitsForEnd = false, body)
 
   /** Runs [body] on the JavaScript thread on a later turn, in order with main's other calls. */
-  internal fun postToScript(body: () -> Unit) = enqueue(Call(body), Side.SCRIPT)
+  internal fun postToScript(body: () -> Unit) = enqueue(Call(run = body), Side.SCRIPT)
 
   /** Runs what main asked for. On the JavaScript thread, when [wake] made it call back. */
-  internal fun drain() {
-    while (true) finish(take(Side.SCRIPT) ?: return)
-  }
+  internal fun drain() = serve(Side.SCRIPT)
 
   /** The runtime is going away: waits for it fail, nothing queued for it runs, and its lines leave the list. */
   internal fun end() {
@@ -83,9 +103,19 @@ class JSRuntime private constructor(internal val generation: Long, private val w
       changed.signalAll() // the other thread may be waiting for this one, and serves its calls then
     }
     when (side) {
-      Side.MAIN -> MainThread.post { while (true) finish(take(Side.MAIN) ?: break) }
+      Side.MAIN -> MainThread.post(::drainMain)
       Side.SCRIPT -> wake()
     }
+  }
+
+  private fun drainMain() = serve(Side.MAIN)
+
+  /**
+   * Runs what the other side has asked for until now. Each call asks for a turn of its own, so what comes meanwhile has
+   * one, and a flood of calls does not keep this thread.
+   */
+  private fun serve(side: Side) {
+    repeat(monitor.withLock { queue(side).size }) { finish(take(side) ?: return) }
   }
 
   private fun take(side: Side): Call? = monitor.withLock { queue(side).removeFirstOrNull()?.also { it.state = State.RUNNING } }
@@ -100,42 +130,50 @@ class JSRuntime private constructor(internal val generation: Long, private val w
 
   /**
    * Hands [body] to the other side and waits, serving this side's own queue. [waitsForEnd]: once the call runs, wait
-   * for it without a limit (host code on main); otherwise the limit covers the whole call.
+   * for it without a limit (host code on main); otherwise the limit covers the whole wait.
    */
   private fun <R> cross(side: Side, patience: Long, waitsForEnd: Boolean, body: () -> R): R {
     var result: Result<R>? = null
-    val call = Call { result = runCatching(body) }
+    val call = Call(isAwaited = true) { result = runCatching(body) }
     enqueue(call, side)
     val mine = if (side == Side.MAIN) Side.SCRIPT else Side.MAIN
-    var left = TimeUnit.MILLISECONDS.toNanos(patience)
+    var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(patience)
     monitor.lock()
     try {
       while (call.state != State.DONE) {
-        val next = take(mine)
-        if (next != null) {
-          monitor.unlock()
-          try { finish(next) } finally { monitor.lock() }
-          left = TimeUnit.MILLISECONDS.toNanos(patience)
-          continue
-        }
         // Host code that already runs is waited for; nothing else is worth waiting for once the runtime goes away.
         if (closed && (side == Side.SCRIPT || call.state == State.WAITING)) {
           queue(side).remove(call)
           throw Interruption(ContractFailureReason.RuntimeGone)
         }
-        if (waitsForEnd && call.state == State.RUNNING) {
-          changed.await()
-        } else if (left <= 0) {
+        val isRunning = waitsForEnd && call.state == State.RUNNING
+        if (!isRunning && deadline - System.nanoTime() <= 0) {
           queue(side).remove(call)
           throw Interruption(ContractFailureReason.TimedOut)
-        } else {
-          left = changed.awaitNanos(left)
+        }
+        val next = take(mine)
+        when {
+          next != null -> {
+            val start = System.nanoTime()
+            finishUnlocked(next)
+            if (next.isAwaited) deadline += System.nanoTime() - start // the other side waited for this one meanwhile
+          }
+          isRunning -> changed.await()
+          else -> changed.awaitNanos(deadline - System.nanoTime())
         }
       }
+      // What was sent before the answer comes before the answer, as when both sides share a thread.
+      repeat(queue(mine).size) { finishUnlocked(take(mine) ?: return@repeat) }
+      return result!!.getOrThrow()
     } finally {
       monitor.unlock()
     }
-    return result!!.getOrThrow()
+  }
+
+  /** Runs [call] without the monitor, which this thread holds before and after. */
+  private fun finishUnlocked(call: Call) {
+    monitor.unlock()
+    try { finish(call) } finally { monitor.lock() }
   }
 
   /** Why a wait ended without an answer; [ContractCore] names the contract and member. */
@@ -169,6 +207,15 @@ class JSRuntime private constructor(internal val generation: Long, private val w
     /** The runtime that connected last and has not ended. */
     internal val current: JSRuntime? get() = synchronized(this) { connected }
 
+    private val own = ThreadLocal<JSRuntime>()
+
+    /**
+     * The runtime whose JavaScript is calling. Off main it is the one that said hello on this thread, also after it
+     * ended. On main it is the connected one: it lives there, or React Native runs it there for a synchronous event,
+     * while its own thread waits.
+     */
+    val caller: JSRuntime? get() = if (MainThread.isCurrent()) current else own.get()
+
     /**
      * JavaScript of a new runtime says hello from its thread. [wake] makes that thread call [drain], later and in
      * order; [tellJS] reports a surface to it. The runtime before it, if it is still open, ends.
@@ -182,6 +229,7 @@ class JSRuntime private constructor(internal val generation: Long, private val w
         previous = connected
         connected = runtime
       }
+      if (runtime.hasOwnThread) own.set(runtime)
       previous?.close()
       runtime.onMainInOrder { ContractRuntime.shared.runtimeStarted(runtime.generation, tellJS) }
       return runtime

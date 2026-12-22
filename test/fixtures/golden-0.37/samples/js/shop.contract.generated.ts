@@ -37,8 +37,8 @@ export const Shop: $Token<$source0.Shop, $Shop.Shop, {
   provide: (hash, provider, scope, enabled) => {
     const registration = $registry().provideShop(hash, {
       translate: (args) => $answer(() => provider.translate(args.key)),
-      getAccessToken: async () => ({ value: await provider.getAccessToken() }),
-      openCheckout: async (args) => ({ value: await provider.openCheckout(args.order) }),
+      getAccessToken: () => ({ promise: (async () => ({ value: await provider.getAccessToken() }))() }),
+      openCheckout: (args) => ({ promise: (async () => ({ value: await provider.openCheckout(args.order) }))() }),
       trackEvent: (args) => $refusal(() => provider.trackEvent(args.event)),
       getSession: () => $answer(() => provider.getSession()),
     }, scope, enabled)

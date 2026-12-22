@@ -10,7 +10,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.startCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * What the generated consumers call (`FIXED_RUNTIME` in `src/generator/emit/names.ts`). Each call resolves the line at the time of the call
@@ -37,11 +37,12 @@ object ContractCall {
   }
 
   /**
-   * A Promise member as a `suspend` call, with `kotlin.coroutines` only. Any thread: resolution and the
+   * A Promise member as a `suspend` call. Any thread: resolution and the
    * provider run on the main thread, whatever dispatcher the caller has (React's calls arrive through nitro-core's
    * `Promise.async`, on a worker); the caller resumes on its own dispatcher. Off the main thread the call is posted
    * to it, and never waits for it.
-   * A failure resumes the caller with the exception, never a synchronous throw.
+   * A failure resumes the caller with the exception, never a synchronous throw. Cancelling the caller (`withTimeout`, a
+   * scope that ends) ends its wait at once, and a host provider's own work with it; what React answers later is dropped.
    */
   suspend fun <P, C, F, R> promise(
     contract: Contract<P, C, F>,
@@ -49,8 +50,9 @@ object ContractCall {
     target: ConsumerTarget,
     host: suspend (P) -> R,
     js: suspend (F) -> R,
-  ): R = suspendCoroutine { caller ->
+  ): R = suspendCancellableCoroutine { caller ->
     val start = start@{
+      if (!caller.isActive) return@start // cancelled before main got to it: nobody is asked
       val call: suspend () -> R = try {
         val runtime = ContractRuntime.onMain(contract.name, member)
         val line = runtime.resolve(contract.name, member, target)
@@ -100,7 +102,7 @@ object ContractCall {
    * runtime settles afterwards is ignored. Exactly one outcome reaches the caller.
    */
   private suspend fun <R> (suspend () -> R).resumeOnNextTurn(runtime: ContractRuntime, contract: String, member: String): R =
-    suspendCoroutine { outer ->
+    suspendCancellableCoroutine { outer ->
       val answered = AtomicBoolean(false)
       fun answer(result: Result<R>) {
         if (answered.compareAndSet(false, true)) MainThread.post { outer.resumeWith(result) }
@@ -108,6 +110,7 @@ object ContractCall {
       val tracked = runtime.trackReactCall {
         answer(Result.failure(ContractException(contract, member, ContractFailureReason.RuntimeGone)))
       }
+      outer.invokeOnCancellation { MainThread.post { runtime.untrackReactCall(tracked) } }
       startCoroutine(Continuation(outer.context) { result ->
         if (MainThread.isCurrent()) runtime.untrackReactCall(tracked) else MainThread.post { runtime.untrackReactCall(tracked) }
         answer(result)

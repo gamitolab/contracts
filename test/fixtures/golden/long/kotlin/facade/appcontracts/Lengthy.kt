@@ -45,7 +45,7 @@ class LengthyConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Lengthy` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class LengthyFunctions internal constructor(
+class LengthyFunctions @InternalContractsApi constructor(
   internal val options: (String?, Amount?, Kind?) -> Kind?,
   internal val everything: (Item, List<Item>, Map<String, Item>) -> Item,
 )

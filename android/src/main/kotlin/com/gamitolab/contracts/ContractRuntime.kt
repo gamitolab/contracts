@@ -115,7 +115,7 @@ internal class ContractRuntime {
   }
 
   /** React: a module-level provide replaces the module-level React line of that contract. */
-  fun addReact(contract: String, functions: Any?, scope: String?, enabled: Boolean, generation: Long): Line {
+  fun addReact(contract: String, functions: Any?, scope: String?, enabled: Boolean): Line {
     if (scope == null) {
       lines.filter { it.contract == contract && it.scope == null && it.provider is LineProvider.React }.forEach { drop(it) }
     }
@@ -123,7 +123,7 @@ internal class ContractRuntime {
   }
 
   /** A refused React registration. One per (contract, scope); it replaces an earlier one. */
-  fun addRefused(contract: String, functions: Any?, scope: String?, refusal: ContractFailureReason.ContractMismatch, generation: Long): Line {
+  fun addRefused(contract: String, functions: Any?, scope: String?, refusal: ContractFailureReason.ContractMismatch): Line {
     lines.filter { it.contract == contract && it.scope == scope && it.refusal != null }.forEach { drop(it) }
     return add(Line(nextLineId++, contract, LineProvider.React(functions), scope, true, generation, refusal))
   }
@@ -215,13 +215,13 @@ internal class ContractRuntime {
     relays.getOrPut(key) { Relay(key, access, this).also { it.reattach() } } as Relay<T>
 
   fun <T> addRelayListener(key: RelayKey, access: ValueAccess<T>, listener: (T) -> Unit, javaScript: Boolean): Long =
-    relay(key, access).add(listener, javaScript)
+    relay(key, access).listeners.add(javaScript, listener)
 
   fun <T> followRelay(key: RelayKey, access: ValueAccess<T>, follower: (Result<T>) -> Unit) = relay(key, access).follow(follower)
 
   fun removeRelayListener(key: RelayKey, token: Long) {
     val relay = relays[key] ?: return
-    relay.remove(token)
+    relay.listeners.remove(token)
     if (relay.isEmpty) {
       relay.detach()
       relays.remove(key)
@@ -231,7 +231,7 @@ internal class ContractRuntime {
   val relayCount: Int get() = relays.size
 
   /** Listener count over every relay; [javaScript] null counts both kinds. */
-  fun relayListenerCount(javaScript: Boolean?): Int = relays.values.sumOf { it.count(javaScript) }
+  fun relayListenerCount(javaScript: Boolean?): Int = relays.values.sumOf { it.listeners.count(javaScript) }
 
   private fun reattach(contract: String) {
     relays.values.filter { it.key.contract == contract }.forEach { it.reattach() }
@@ -290,37 +290,22 @@ internal class ContractRuntime {
 
 /** One relay: follows the line [key] resolves to and fans its value out to listeners. */
 internal class Relay<T>(val key: RelayKey, private val access: ValueAccess<T>, private val runtime: ContractRuntime) {
-  private class Listener<T>(val call: (T) -> Unit, val javaScript: Boolean)
-
-  private val listeners = LinkedHashMap<Long, Listener<T>>()
-  private var nextToken = 0L
+  val listeners = Listeners<T>()
   private var current: Line? = null
   private var upstream: (() -> Unit)? = null
   private var hasLast = false
   private var last: T? = null
   private val followers = ArrayList<(Result<T>) -> Unit>()
 
-  val isEmpty: Boolean get() = listeners.isEmpty() && followers.isEmpty()
+  val isEmpty: Boolean get() = listeners.isEmpty && followers.isEmpty()
 
   /** Adds a follower of JavaScript's: told of every resolution, successful or not, and of every value. */
   fun follow(follower: (Result<T>) -> Unit) {
     followers += follower
   }
 
-  fun add(listener: (T) -> Unit, javaScript: Boolean): Long {
-    val token = nextToken++
-    listeners[token] = Listener(listener, javaScript)
-    return token
-  }
-
-  fun remove(token: Long) {
-    listeners.remove(token)
-  }
-
-  fun count(javaScript: Boolean?): Int = listeners.values.count { javaScript == null || it.javaScript == javaScript }
-
   fun dropJavaScriptListeners() {
-    listeners.entries.removeAll { it.value.javaScript }
+    listeners.removeJavaScript()
     followers.clear()
   }
 
@@ -373,6 +358,6 @@ internal class Relay<T>(val key: RelayKey, private val access: ValueAccess<T>, p
     if (hasLast && valuesEqual(last, value)) return
     hasLast = true
     last = value
-    listeners.values.toList().forEach { it.call(value) }
+    listeners.tell(value)
   }
 }

@@ -3,6 +3,9 @@
 package com.gamitolab.contracts
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.suspendCoroutine
 
 /** What the generated Nitro adapters call. JavaScript reaches these from its own thread, which may be main. */
 @InternalContractsApi
@@ -19,14 +22,18 @@ object ContractCore {
 
   /** JavaScript runs what main asked of it. */
   fun drain() {
-    JSRuntime.current?.takeIf { it.isCurrent }?.drain()
+    JSRuntime.caller?.drain()
   }
 
-  /** The thread the caller's JavaScript runs on, for the calls a provider will get. Null on main. */
-  fun scriptThread(): JSRuntime? = if (MainThread.isCurrent()) null else JSRuntime.current?.takeIf { it.isCurrent }
+  /** The runtime whose JavaScript is calling, for the calls its provider will get. Null when it lives on main. */
+  fun scriptThread(): JSRuntime? = JSRuntime.caller?.takeIf { it.hasOwnThread }
 
-  private fun requireScript(contract: String, member: String?): JSRuntime =
-    scriptThread() ?: throw ContractException(contract, member, ContractFailureReason.WrongThread)
+  /** [scriptThread] for a call, which names itself when no JavaScript runs on this thread. */
+  private fun script(contract: String, member: String?): JSRuntime? {
+    val js = scriptThread()
+    if (js == null && !MainThread.isCurrent()) throw ContractException(contract, member, ContractFailureReason.WrongThread)
+    return js
+  }
 
   private inline fun <R> interruptible(contract: String, member: String?, body: () -> R): R = try {
     body()
@@ -41,8 +48,8 @@ object ContractCore {
 
   /** A JavaScript call that waits for its answer: [body] runs on main. On main already, directly. */
   fun <R> fromJS(contract: Contract<*, *, *>, member: String?, body: () -> R): R {
-    if (MainThread.isCurrent()) return body()
-    return interruptible(contract.name, member) { requireScript(contract.name, member).onMain(body) }
+    val js = script(contract.name, member) ?: return body()
+    return interruptible(contract.name, member) { js.onMain(body) }
   }
 
   /**
@@ -50,28 +57,30 @@ object ContractCore {
    * it is posted to main in order, and a failure is reported, since nobody waits for it.
    */
   fun sendFromJS(contract: Contract<*, *, *>, member: String, body: () -> Unit) {
-    if (MainThread.isCurrent()) return body()
-    requireScript(contract.name, member).postToMain { reporting(contract, member, body) }
+    val js = script(contract.name, member) ?: return body()
+    js.postToMain { reporting(contract, member, body) }
   }
 
   /** A value read by JavaScript: directly on main, from the runtime's mirror on JavaScript's own thread. */
-  fun <T> readFromJS(value: ConsumedValue<T>): T = if (MainThread.isCurrent()) value.current else mirror(value).read()
+  fun <T> readFromJS(value: ConsumedValue<T>): T {
+    val js = script(value.key.contract, value.key.member) ?: return value.current
+    return mirror(value, js).read()
+  }
 
   /**
    * A value listener of JavaScript, dropped when the runtime goes away. From JavaScript's own thread it hears every
    * change after this returns; JavaScript reads the value after it registers, so no change is lost in between.
    */
   fun <T> listenFromJS(value: ConsumedValue<T>, listener: (T) -> Unit): JSListener {
-    if (MainThread.isCurrent()) return JSListener(value.addJavaScriptListener(listener)::remove)
-    val mirror = mirror(value)
+    val js = script(value.key.contract, value.key.member) ?: return JSListener(value.addJavaScriptListener(listener)::remove)
+    if (js.isClosed) return JSListener { } // nothing changes any more for a runtime that ended
+    val mirror = mirror(value, js)
     val token = mirror.add(listener)
     return JSListener { mirror.remove(token) }
   }
 
-  private fun <T> mirror(value: ConsumedValue<T>): ValueMirror<T> {
-    val (contract, member) = value.key
-    return interruptible(contract, member) { requireScript(contract, member).mirror(value) }
-  }
+  private fun <T> mirror(value: ConsumedValue<T>, js: JSRuntime): ValueMirror<T> =
+    interruptible(value.key.contract, value.key.member) { js.mirror(value) }
 
   // Native to JavaScript.
 
@@ -89,6 +98,20 @@ object ContractCore {
   fun sendToJS(js: JSRuntime?, contract: Contract<*, *, *>, member: String, body: () -> Unit) {
     if (js == null || js.isCurrent) return callJS(null, contract, member, body)
     js.postToScript { reporting(contract, member, body) }
+  }
+
+  /**
+   * A call into a JavaScript function that returns a Promise. [start] runs on JavaScript's thread and calls it; so does
+   * what it then hands to the [JSAnswer], because only that thread may read a buffer of JavaScript.
+   */
+  suspend fun <R> awaitJS(js: JSRuntime?, contract: Contract<*, *, *>, member: String, start: (JSAnswer<R>) -> Unit): R = try {
+    suspendCoroutine { caller ->
+      val answer = JSAnswer(caller)
+      val begin = { try { start(answer) } catch (error: Throwable) { answer.reject(error) } }
+      if (js == null || js.isCurrent) begin() else js.postToScript(begin)
+    }
+  } catch (error: Throwable) {
+    throw providerFailed(contract, member, error)
   }
 
   private fun reporting(contract: Contract<*, *, *>, member: String, body: () -> Unit) {
@@ -116,13 +139,15 @@ object ContractCore {
    */
   fun <F> provideFromJS(contract: Contract<*, *, F>, bundleHash: String, functions: F, scope: String?, enabled: Boolean): Provision {
     val refusal = if (bundleHash == contract.hash) null else ContractFailureReason.ContractMismatch(bundleHash, contract.hash)
-    val js = if (MainThread.isCurrent()) null else requireScript(contract.name, null)
-    val provision = Provision(contract.name)
+    val js = script(contract.name, null)
+    val provision = Provision(contract.name, js)
     val add = {
       val runtime = ContractRuntime.shared
-      val generation = js?.generation ?: runtime.generation
-      val line = if (refusal != null) runtime.addRefused(contract.name, functions, scope, refusal, generation) else runtime.addReact(contract.name, functions, scope, enabled, generation)
-      provision.attach(runtime, line.id)
+      // The line of a runtime that has ended comes too late.
+      if (js == null || js.generation == runtime.generation) {
+        val line = if (refusal != null) runtime.addRefused(contract.name, functions, scope, refusal) else runtime.addReact(contract.name, functions, scope, enabled)
+        provision.attach(runtime, line.id)
+      }
     }
     if (js == null) add() else js.postToMain(add)
     if (refusal != null) throw mismatch(contract, bundleHash)
@@ -135,15 +160,21 @@ object ContractCore {
   /** JavaScript withdraws its provider, from its thread. */
   fun withdraw(provision: Provision) = onRegistration(provision, "withdraw") { provision.withdraw() }
 
-  /** In order with the call that provided it. A handle of a runtime that went away has no line left: nothing happens. */
+  /** In order with the call that provided it. A runtime that ended took its lines with it: nothing is left to do. */
   private fun onRegistration(provision: Provision, member: String, body: () -> Unit) {
-    if (MainThread.isCurrent()) body() else requireScript(provision.contract, member).postToMain(body)
+    val js = provision.js
+    if (js != null) {
+      if (!js.isClosed) js.postToMain(body)
+    } else if (script(provision.contract, member) == null) {
+      body()
+    }
   }
 
   /**
    * A value member provided from JavaScript: [read] is the getter, [subscribe] registers the one listener and returns
    * its remover; both run on JavaScript's thread. With a thread of its own ([js]), JavaScript starts the value here,
-   * while it provides, so the host reads a cached value and never waits for it.
+   * while it provides, so the host reads a cached value and never waits for it. In a synchronous event that thread waits
+   * for main, so the host's first read starts it.
    */
   fun <T> jsValue(js: JSRuntime?, contract: Contract<*, *, *>, member: String, read: () -> T, subscribe: ((T) -> Unit) -> () -> Unit): JSValueSource<T> {
     val source = JSValueSource(
@@ -154,7 +185,7 @@ object ContractCore {
       subscribe = { onChange -> callJS(js, contract, member) { subscribe(onChange) } },
     )
     // A provider whose first value cannot be read yet starts at the host's first read, as on main.
-    if (js != null) runCatching { source.current() }
+    if (js != null && !MainThread.isCurrent()) runCatching { source.current() }
     return source
   }
 
@@ -210,6 +241,21 @@ class ValueChanges {
 
   fun changed(member: String) {
     listeners[member]?.invoke()
+  }
+}
+
+/** What a React provider's Promise settles with: the first outcome counts, on whatever thread it comes. */
+@InternalContractsApi
+class JSAnswer<R> internal constructor(private val caller: Continuation<R>) {
+  private val settled = AtomicBoolean()
+
+  /** [value] turns what JavaScript settled with into the app's type, here and now. */
+  fun resolve(value: () -> R) = settle(runCatching(value))
+
+  fun reject(error: Throwable) = settle(Result.failure(error))
+
+  private fun settle(outcome: Result<R>) {
+    if (settled.compareAndSet(false, true)) caller.resumeWith(outcome)
   }
 }
 

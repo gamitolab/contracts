@@ -32,6 +32,6 @@ class ExtraConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Extra` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class ExtraFunctions internal constructor(
+class ExtraFunctions @InternalContractsApi constructor(
   internal val price: () -> Money,
 )

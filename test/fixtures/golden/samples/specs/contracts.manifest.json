@@ -57,11 +57,11 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "9dcd5a3f8d7a5c6f288aca1aa2f878ee211798d8ae0c0677636fe2f50af9e470"
+      "sha256": "05df1ad9bab7d023bd6630d2e86419047327a7d9527dfd5732a92f3ed42c0b3a"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLoyalty.kt",
-      "sha256": "14adc5933cd9d63783ab714eac5dcf5fd6a7f582d1e406b246cc04a80235423d"
+      "sha256": "2009bd9492d5a46c7403213d57d8eb5e7673b23426ae435fae067fbeae5c0ee9"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridOrders.kt",
@@ -69,23 +69,23 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",
-      "sha256": "954d61a2987170d1ff858646e4c6d8b155b83506523bc82a9ce26a1d1f50aeec"
+      "sha256": "4e80663cb8568343f9f6d7b85df0a1287f88a405500633da3c4ce9127b9b9225"
     },
     {
       "path": "../kotlin/facade/appcontracts/BackHandler.kt",
-      "sha256": "5bdfc4d64d6efd0c88402e7a7db60edf3b6395549b1281e59dc5aabc0ca9d3db"
+      "sha256": "6cca2e2e31992566c69c884f99924e1d045e6db59d34086e166b39e3b5a09bdc"
     },
     {
       "path": "../kotlin/facade/appcontracts/Loyalty.kt",
-      "sha256": "ac720ff2367c0b51e7faf96d4c1bd4afd7c182f9e19f5ee9022bdb97acc9b3d4"
+      "sha256": "8e8cb2625afacec5509f6454b9e8304990ba9cd694acdf74d757b66b2f48368a"
     },
     {
       "path": "../kotlin/facade/appcontracts/Orders.kt",
-      "sha256": "58308763ecc22e094e834a50695869cd1b680046cff5e24f7bdb863f7bd04960"
+      "sha256": "0768d06fb7d32d0b7df74170693d20f0be83898eb9492ee854f8b2e03701bb50"
     },
     {
       "path": "../kotlin/facade/appcontracts/Shop.kt",
-      "sha256": "98fb7d9974f37885e9dc626fca1d64bb51e00ee21ab82aaec6026ee6595c4ccb"
+      "sha256": "5b921fc9d4b470c8bd3ed299172f1bf3ec601e37770f39774f98d1a2d75ed8be"
     },
     {
       "path": "../swift/core/HybridBackHandler.swift",
@@ -97,7 +97,7 @@
     },
     {
       "path": "../swift/core/HybridLoyalty.swift",
-      "sha256": "e71a6ac0d0b27307fdf6cdb0b9c32e60c1b14b79b0b78da70be6913adde7d599"
+      "sha256": "5c7a22e9bc148246c3c2e0d5729e6219dab626a4fbb2120861c492aa53aaddb9"
     },
     {
       "path": "../swift/core/HybridOrders.swift",
@@ -105,7 +105,7 @@
     },
     {
       "path": "../swift/core/HybridShop.swift",
-      "sha256": "50bb90981f0de29edcd5c64587ea4f9f68e907bd9e80a2942d14194f594ecaad"
+      "sha256": "74d3eb133eb1d2fca703d974bb6ad17e700251deb61c745dd5e3cdd83837c540"
     },
     {
       "path": "../swift/facade/BackHandler.swift",

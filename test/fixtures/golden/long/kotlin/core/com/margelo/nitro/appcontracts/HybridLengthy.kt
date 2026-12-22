@@ -10,11 +10,18 @@ import com.gamitolab.contracts.InternalContractsApi
 
 /** `Lengthy` as JS sees it: every call goes through `LengthyConsumer`, so it reaches whoever provides `Lengthy` now. */
 class HybridLengthy internal constructor(private val consumer: appcontracts.LengthyConsumer) : HybridLengthySpec() {
-  override fun options(note: String?, amount: Variant_String_Double?, kind: Kind?): Kind? =
-    ContractCore.fromJS(appcontracts.Lengthy, "options") { consumer.options(note, amount?.let { toFacadeAmountVariant(it) }, kind?.let { toFacadeKind(it) }) }?.let { toWireKind(it) }
+  override fun options(note: String?, amount: Variant_String_Double?, kind: Kind?): Kind? {
+    val amountArg = amount?.let { toFacadeAmountVariant(it) }
+    val kindArg = kind?.let { toFacadeKind(it) }
+    return ContractCore.fromJS(appcontracts.Lengthy, "options") { consumer.options(note, amountArg, kindArg) }?.let { toWireKind(it) }
+  }
 
-  override fun everything(item: Item, items: Array<Item>, byName: Map<String, Item>): Item =
-    toWireItem(ContractCore.fromJS(appcontracts.Lengthy, "everything") { consumer.everything(toFacadeItem(item), items.map { toFacadeItem(it) }, byName.mapValues { toFacadeItem(it.value) }) })
+  override fun everything(item: Item, items: Array<Item>, byName: Map<String, Item>): Item {
+    val itemArg = toFacadeItem(item)
+    val itemsArg = items.map { toFacadeItem(it) }
+    val byNameArg = byName.mapValues { toFacadeItem(it.value) }
+    return toWireItem(ContractCore.fromJS(appcontracts.Lengthy, "everything") { consumer.everything(itemArg, itemsArg, byNameArg) })
+  }
 
   companion object : HybridLengthySpec.Companion {
     /** `Contracts.consumeLengthy`: checks the JS hash, then returns an object that follows the provider. */

@@ -179,13 +179,25 @@ final class HybridWide: HybridWideSpec {
         try ContractCore.callJS(js, AppContracts.Wide.self, member: "numbers") { try provider.numbers.callSync(WideNumbersArguments(a: a, b: b, c: c)) }
       },
       later: { level in
-        do { return try await provider.later.callAsync(WideLaterArguments(level: toWireLevel(level))).await().await().value.map { toFacadeAmount($0) } } catch { throw ContractCore.providerFailed(AppContracts.Wide.self, member: "later", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Wide.self, member: "later") { answer in
+          let promise = try provider.later.callSync(WideLaterArguments(level: toWireLevel(level)))
+          promise.addOnResolvedListener { value in answer.resolve { value.value.map { toFacadeAmount($0) } } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       laterItems: {
-        do { return try await provider.laterItems.callAsync().await().await().map { toFacadeItem($0) } } catch { throw ContractCore.providerFailed(AppContracts.Wide.self, member: "laterItems", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Wide.self, member: "laterItems") { answer in
+          let promise = try provider.laterItems.callSync()
+          promise.addOnResolvedListener { value in answer.resolve { value.map { toFacadeItem($0) } } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       nothing: {
-        do { try await provider.nothing.callAsync().await().await() } catch { throw ContractCore.providerFailed(AppContracts.Wide.self, member: "nothing", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Wide.self, member: "nothing") { answer in
+          let promise = try provider.nothing.callSync()
+          promise.addOnResolvedListener { answer.resolve {} }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       fire: { flag, amount in
         try ContractCore.sendToJS(js, AppContracts.Wide.self, member: "fire") { try provider.fire.callSync(WideFireArguments(flag: toWireFlag(flag), amount: amount.map { toWireAmount($0) })) }

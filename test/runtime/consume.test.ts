@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { createElement as h } from 'react'
 import { ContractError, consume, useContract } from '../../src/index'
-import { createTestRoot } from './support/renderer'
+import { createTestRoot, settle } from './support/renderer'
 import { Boundary, hostShop, setup, SHOP, type ShopShape } from './support/setup'
 import { teardown } from './support/setup'
 
@@ -172,6 +172,27 @@ describe('consume', () => {
     sub.remove()
     sub.remove()
     expect(native.log.filter((l) => l.startsWith('remove listener'))).toEqual(['remove listener Shop.session'])
+  })
+
+  test('a listener that was removed does not hear a change that was already on its way', async () => {
+    const { native, shop } = setup()
+    const host = hostShop()
+    native.provideHost('Shop', host)
+    // With a JavaScript thread of its own, native's call of a listener waits in JavaScript's queue.
+    const queued = {
+      ...shop,
+      consume: (hash: string) => {
+        const hybrid = shop.consume(hash) as Record<string, (...args: unknown[]) => unknown>
+        const listen = (listener: (value: unknown) => void) => hybrid.addOnSessionChangedListener!((value: unknown) => setTimeout(() => listener(value), 0))
+        return { ...hybrid, addOnSessionChangedListener: listen } as never
+      },
+    }
+    const seen: unknown[] = []
+    const sub = consume(queued).session.addListener((value) => seen.push(value))
+    host.session.set({ userId: 'u2', signedIn: true })
+    sub.remove()
+    await settle()
+    expect(seen).toEqual([])
   })
 
   test('the value reference throws no-provider from get() while nobody provides', () => {

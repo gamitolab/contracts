@@ -37,7 +37,7 @@ class AccentsConsumer internal constructor(private val target: ConsumerTarget) {
 }
 
 /** The functions of `Accents` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class AccentsFunctions internal constructor(
+class AccentsFunctions @InternalContractsApi constructor(
   internal val pick: (Mode) -> Mode,
   internal val later: suspend (Mode) -> Mode,
 )

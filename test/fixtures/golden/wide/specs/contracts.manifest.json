@@ -35,7 +35,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "c59278868c5bd24de510d5dd23ae836ef49eefeffef3ca25da6ccbde4d317fbd"
+      "sha256": "2bb1b1c55d1a1089796e523c37973fb8786deb91ae325c6504f80f86c954cf0d"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridExtra.kt",
@@ -43,15 +43,15 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridWide.kt",
-      "sha256": "04c11a756e9be1ada3e88695a0cd41ade017c80435c113c4cb0b2cba4068be85"
+      "sha256": "6b19ac40961bfdfd700363bd4d7cd7fbdfdedee013054b27d2d1765164d8c8b6"
     },
     {
       "path": "../kotlin/facade/appcontracts/Extra.kt",
-      "sha256": "3b625b53122dd81d4a4204e0f9b54032d8c1c428cd37f3b7c1224158c8446261"
+      "sha256": "ace9e06c5506b42a6eceac5ede7d2c730934e2e033baf1d45d770cba4f0a0c74"
     },
     {
       "path": "../kotlin/facade/appcontracts/Wide.kt",
-      "sha256": "6a69ec4fcb73eb4afb072aeac74d8ef8b9a827ab8724d7a9688e29a1e7140d5b"
+      "sha256": "a8b68013162b69323f05b6da8701dc4951104339e77978eabd06b504e2ff9815"
     },
     {
       "path": "../swift/core/HybridContracts.swift",
@@ -63,7 +63,7 @@
     },
     {
       "path": "../swift/core/HybridWide.swift",
-      "sha256": "1f420064cdd41ba8aac241a08bd919e896b53f541aa5d800310c72dd47c2cecd"
+      "sha256": "225b0f390b89300cdb5d1f38a966b74ed50cc6e657e620c763be8a248f12ca32"
     },
     {
       "path": "../swift/facade/Exports.swift",

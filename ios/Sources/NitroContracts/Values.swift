@@ -3,6 +3,61 @@ import Foundation
 /// Ends a subscription.
 typealias Cancel = @MainActor () -> Void
 
+// MARK: - Listeners
+
+/// Who hears the changes of one value, in the order they were added.
+@MainActor
+final class Listeners<T> {
+  private final class Entry {
+    let token: UInt64
+    let owner: ListenerOwner
+    let call: @MainActor (T) -> Void
+    var isRemoved = false
+
+    init(token: UInt64, owner: ListenerOwner, call: @escaping @MainActor (T) -> Void) {
+      self.token = token
+      self.owner = owner
+      self.call = call
+    }
+  }
+
+  private var entries: [Entry] = []
+  private var nextToken: UInt64 = 0
+  private var changes: UInt64 = 0
+
+  nonisolated init() {}
+
+  var isEmpty: Bool { entries.isEmpty }
+  var count: Int { entries.count }
+  func count(of owner: ListenerOwner) -> Int { entries.filter { $0.owner == owner }.count }
+
+  func add(owner: ListenerOwner = .native, _ call: @escaping @MainActor (T) -> Void) -> UInt64 {
+    nextToken += 1
+    entries.append(Entry(token: nextToken, owner: owner, call: call))
+    return nextToken
+  }
+
+  func remove(_ token: UInt64) { remove { $0.token == token } }
+  func removeAll() { remove { _ in true } }
+  func removeAll(of owner: ListenerOwner) { remove { $0.owner == owner } }
+
+  private func remove(where matches: (Entry) -> Bool) {
+    for entry in entries where matches(entry) { entry.isRemoved = true }
+    entries.removeAll { $0.isRemoved }
+  }
+
+  /// Tells everyone about a change. One that is removed meanwhile hears nothing. One of them can change the value again:
+  /// everyone has heard the newer value when that returns, so nobody hears this one after it.
+  func tell(_ value: T) {
+    changes += 1
+    let change = changes
+    for entry in entries where !entry.isRemoved {
+      guard change == changes else { return }
+      entry.call(value)
+    }
+  }
+}
+
 // MARK: - Provided value (host side)
 
 /// A value the host owns and sets. Listeners are told on the main thread when it changes; setting an equal value
@@ -11,8 +66,7 @@ typealias Cancel = @MainActor () -> Void
 public final class ProvidedValue<T: Sendable> {
   /// The current value.
   public private(set) var value: T
-  private var observers: [UInt64: @MainActor (T) -> Void] = [:]
-  private var nextToken: UInt64 = 0
+  private let listeners = Listeners<T>()
 
   public nonisolated init(_ value: T) {
     self.value = value
@@ -22,20 +76,12 @@ public final class ProvidedValue<T: Sendable> {
   public func set(_ newValue: T) {
     if valuesEqual(value, newValue) { return }
     value = newValue
-    for observer in observers.values { observer(newValue) }
+    listeners.tell(newValue)
   }
 
-  func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 {
-    nextToken += 1
-    observers[nextToken] = observer
-    return nextToken
-  }
-
-  func removeObserver(_ token: UInt64) {
-    observers[token] = nil
-  }
-
-  var observerCount: Int { observers.count }
+  func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 { listeners.add(observer) }
+  func removeObserver(_ token: UInt64) { listeners.remove(token) }
+  var observerCount: Int { listeners.count }
 }
 
 // MARK: - Subscription
@@ -179,8 +225,7 @@ public final class JSValueSource<T: Sendable>: @unchecked Sendable {
   // Main thread only.
   private var cache: T?
   private var unsubscribe: (() -> Void)?
-  private var observers: [UInt64: @MainActor (T) -> Void] = [:]
-  private var nextToken: UInt64 = 0
+  private let listeners = Listeners<T>()
 
   init(script: JSRuntime?, read: @escaping () throws -> T, subscribe: @escaping (@escaping (T) -> Void) throws -> () -> Void) {
     self.script = script
@@ -222,18 +267,11 @@ public final class JSValueSource<T: Sendable>: @unchecked Sendable {
     guard unsubscribe != nil else { return }
     if let cache, valuesEqual(cache, value) { return }
     cache = value
-    for observer in observers.values { observer(value) }
+    listeners.tell(value)
   }
 
-  @MainActor func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 {
-    nextToken += 1
-    observers[nextToken] = observer
-    return nextToken
-  }
-
-  @MainActor func removeObserver(_ token: UInt64) {
-    observers[token] = nil
-  }
+  @MainActor func observe(_ observer: @escaping @MainActor (T) -> Void) -> UInt64 { listeners.add(observer) }
+  @MainActor func removeObserver(_ token: UInt64) { listeners.remove(token) }
 }
 
 extension JSValueSource: StartedSource {
@@ -241,7 +279,7 @@ extension JSValueSource: StartedSource {
     let remove = unsubscribe
     unsubscribe = nil
     cache = nil
-    observers = [:]
+    listeners.removeAll()
     if callingJS { remove?() }
   }
 }
@@ -267,8 +305,7 @@ final class Relay {
   private weak var runtime: ContractRuntime?
   private let read: @MainActor (ContractRuntime.Line) throws -> Any
   private let subscribe: @MainActor (ContractRuntime.Line, @escaping @MainActor (Any) -> Void) -> Cancel
-  private var listeners: [UInt64: (owner: ListenerOwner, call: @MainActor (Any) -> Void)] = [:]
-  private var nextToken: UInt64 = 0
+  private let listeners = Listeners<Any>()
   private var attachedLineId: UInt64?
   private var upstream: Cancel?
   private var last: Any?
@@ -288,19 +325,16 @@ final class Relay {
 
   var isEmpty: Bool { listeners.isEmpty && followers.isEmpty }
   var hasUpstream: Bool { upstream != nil }
-  func listenerCount(_ owner: ListenerOwner) -> Int { listeners.values.filter { $0.owner == owner }.count }
+  func listenerCount(_ owner: ListenerOwner) -> Int { listeners.count(of: owner) }
 
   func add(owner: ListenerOwner, _ call: @escaping @MainActor (Any) -> Void) -> UInt64 {
     let first = isEmpty
-    nextToken += 1
-    listeners[nextToken] = (owner, call)
+    let token = listeners.add(owner: owner, call)
     if first { reattach(notify: false) }
-    return nextToken
+    return token
   }
 
-  func remove(_ token: UInt64) {
-    listeners[token] = nil
-  }
+  func remove(_ token: UInt64) { listeners.remove(token) }
 
   /// Adds a follower of JavaScript's: told of every resolution, successful or not, and of every value.
   func follow(_ follower: @escaping @MainActor (Result<Any, any Error>) -> Void) {
@@ -310,7 +344,7 @@ final class Relay {
   }
 
   func dropJSListeners() {
-    listeners = listeners.filter { $0.value.owner != .js }
+    listeners.removeAll(of: .js)
     followers = []
   }
 
@@ -329,7 +363,11 @@ final class Relay {
     guard let line else { return }
     upstream = subscribe(line) { [weak self] value in self?.deliver(value) }
     let value: Any
-    do { value = try read(line) } catch { return tellFollowers(.failure(error)) }
+    do { value = try read(line) } catch {
+      // The provider could not give its first value: stay unattached, so the next change of the lines tries again.
+      detach()
+      return tellFollowers(.failure(error))
+    }
     if notify { deliver(value) } else { tellFollowers(.success(value)); last = value }
   }
 
@@ -347,7 +385,7 @@ final class Relay {
     tellFollowers(.success(value))
     if let last, valuesEqual(last, value) { return }
     last = value
-    for listener in listeners.values { listener.call(value) }
+    listeners.tell(value)
   }
 }
 

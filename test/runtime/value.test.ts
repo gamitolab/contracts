@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { createElement as h, memo, useLayoutEffect, useState } from 'react'
 import { ContractSurface, useContract, useValue } from '../../src/index'
 import { createTestRoot, settle } from './support/renderer'
+import { markedMessage } from './support/fakes'
 import { HostValue, hostShop, setup, type Session } from './support/setup'
 import { teardown } from './support/setup'
 
@@ -136,6 +137,21 @@ describe('useValue', () => {
     env.native.provideHost('Shop', hostShop())
     await settle()
     expect(renders).toEqual([undefined, 'u1'])
+  })
+
+  /** React of a runtime that ended can still render once while it is taken down. */
+  test('useValue returns undefined in a runtime that has ended, instead of failing the render', () => {
+    const env = setup()
+    const gone = () => {
+      throw new Error(markedMessage('ios', 'getSession', { reason: 'runtime-gone', contract: 'Shop', member: 'session' }))
+    }
+    const ended = { ...env.shop, consume: () => ({ getSession: gone, addOnSessionChangedListener: () => ({ remove() {} }) }) as never }
+    function Reader() {
+      return h('text', null, useValue(useContract(ended).session)?.userId ?? 'none')
+    }
+    const root = createTestRoot()
+    root.render(env.integration.inside('s1', h(Reader)))
+    expect(root.text()).toBe('none')
   })
 
   test('useValue follows a provider change', async () => {

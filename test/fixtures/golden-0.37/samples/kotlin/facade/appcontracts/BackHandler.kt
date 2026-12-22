@@ -27,6 +27,6 @@ class BackHandlerConsumer internal constructor(private val target: ConsumerTarge
 }
 
 /** The functions of `BackHandler` provided from JavaScript, as Kotlin functions. Built by the library; not for app code. */
-class BackHandlerFunctions internal constructor(
+class BackHandlerFunctions @InternalContractsApi constructor(
   internal val handleBack: () -> Boolean,
 )

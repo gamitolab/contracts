@@ -67,10 +67,18 @@ final class HybridShop: HybridShopSpec {
         try ContractCore.callJS(js, AppContracts.Shop.self, member: "translate") { try provider.translate.callSync(key) }
       },
       getAccessToken: {
-        do { return try await provider.getAccessToken.callAsync().await().await() } catch { throw ContractCore.providerFailed(AppContracts.Shop.self, member: "getAccessToken", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Shop.self, member: "getAccessToken") { answer in
+          let promise = try provider.getAccessToken.callSync()
+          promise.addOnResolvedListener { value in answer.resolve { value } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       openCheckout: { order in
-        do { return toFacadeOutcome(try await provider.openCheckout.callAsync(toWireOrder(order)).await().await()) } catch { throw ContractCore.providerFailed(AppContracts.Shop.self, member: "openCheckout", error) }
+        try await ContractCore.awaitJS(js, AppContracts.Shop.self, member: "openCheckout") { answer in
+          let promise = try provider.openCheckout.callSync(toWireOrder(order))
+          promise.addOnResolvedListener { value in answer.resolve { toFacadeOutcome(value) } }
+          promise.addOnRejectedListener { error in answer.reject(error) }
+        }
       },
       trackEvent: { event in
         try ContractCore.sendToJS(js, AppContracts.Shop.self, member: "trackEvent") { try provider.trackEvent.callSync(toWireAnalyticsEvent(event)) }

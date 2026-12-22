@@ -41,8 +41,13 @@ export const KEYWORDS: Readonly<Record<KeywordTarget, readonly string[]>> = {
     'implements', 'interface', 'let', 'package', 'private', 'protected', 'public', 'static', 'yield', 'await',
     'arguments', 'eval',
   ],
-  // Members of every hybrid object; a spec member with one of these names is refused by nitrogen or by tsc.
-  Nitro: ['equals', 'dispose', 'toString'],
+  Nitro: [
+    // Members of every hybrid object; a spec member with one of these names is refused by nitrogen or by tsc.
+    'equals', 'dispose', 'toString',
+    // What the C++ header Swift writes for Nitro's bridge calls its own variables, next to the names of the contract: on
+    // iOS a parameter or a field with one of these does not compile.
+    'result', 'returnValue', 'storage', 'storageObjectPtr',
+  ],
 }
 
 /** The targets in which `name` is reserved, in a fixed order; empty when the name is free. */
