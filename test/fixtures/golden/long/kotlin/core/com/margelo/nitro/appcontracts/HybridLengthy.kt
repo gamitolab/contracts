@@ -51,10 +51,16 @@ private fun toFacadeAmountVariant(value: Variant_String_Double): appcontracts.Am
     is Variant_String_Double.Second -> appcontracts.Amount.NumberValue(value.value)
   }
 private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label)
-private fun toFacadeKind(value: Kind): appcontracts.Kind = appcontracts.Kind.values().first { it.value == value.stringValue }
+private fun toFacadeKind(value: Kind): appcontracts.Kind = when (value) {
+    Kind.IN_STORE -> appcontracts.Kind.IN_STORE
+    Kind.HOME -> appcontracts.Kind.HOME
+  }
 private fun toWireAmountVariant(value: appcontracts.Amount): Variant_String_Double = when (value) {
     is appcontracts.Amount.StringValue -> Variant_String_Double.First(value.value)
     is appcontracts.Amount.NumberValue -> Variant_String_Double.Second(value.value)
   }
 private fun toWireItem(value: appcontracts.Item): Item = Item(value.label)
-private fun toWireKind(value: appcontracts.Kind): Kind = Kind.fromString(value.value)!!
+private fun toWireKind(value: appcontracts.Kind): Kind = when (value) {
+    appcontracts.Kind.IN_STORE -> Kind.IN_STORE
+    appcontracts.Kind.HOME -> Kind.HOME
+  }

@@ -231,7 +231,12 @@ private fun toFacadeFlag(value: Flag): appcontracts.Flag = when (value) {
     is Flag.Second -> appcontracts.Flag.Int64Value(value.value)
   }
 private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label, value.count, value.big, value.ubig, value.flags.toList(), value.bigs.toList(), value.ubigs.toList(), value.scores.mapValues { it.value.toList() }, toFacadeKind(value.kind), toFacadeLevel(value.level), toFacadeAmount(value.amount), value.maybeAmount?.let { toFacadeAmountVariant(it) }, value.maybeKind?.let { toFacadeKind(it) }, value.amountOrNothing?.let { toFacadeAmount(it) }, toFacadeBlob(value.blob), toFacadeMoney(value.price), value.nested.map { toFacadeBlob(it) })
-private fun toFacadeKind(value: Kind): appcontracts.Kind = appcontracts.Kind.values().first { it.value == value.stringValue }
+private fun toFacadeKind(value: Kind): appcontracts.Kind = when (value) {
+    Kind.IN_STORE -> appcontracts.Kind.IN_STORE
+    Kind.HOME_DELIVERY -> appcontracts.Kind.HOME_DELIVERY
+    Kind._3D -> appcontracts.Kind._3D
+    Kind.CLASS -> appcontracts.Kind.CLASS
+  }
 private fun toFacadeLevel(value: Level): appcontracts.Level = appcontracts.Level.values().first { it.value == value.value }
 private fun toFacadeMoney(value: Money): appcontracts.Money = appcontracts.Money(value.amount, value.currency)
 private fun toWireAmount(value: appcontracts.Amount): Amount = when (value) {
@@ -248,6 +253,11 @@ private fun toWireFlag(value: appcontracts.Flag): Flag = when (value) {
     is appcontracts.Flag.Int64Value -> Flag.Second(value.value)
   }
 private fun toWireItem(value: appcontracts.Item): Item = Item(value.label, value.count, value.big, value.ubig, value.flags.toBooleanArray(), value.bigs.toLongArray(), value.ubigs.toTypedArray(), value.scores.mapValues { it.value.toDoubleArray() }, toWireKind(value.kind), toWireLevel(value.level), toWireAmount(value.amount), value.maybeAmount?.let { toWireAmountVariant(it) }, value.maybeKind?.let { toWireKind(it) }, value.amountOrNothing?.let { toWireAmount(it) }, toWireBlob(value.blob), toWireMoney(value.price), value.nested.map { toWireBlob(it) }.toTypedArray())
-private fun toWireKind(value: appcontracts.Kind): Kind = Kind.fromString(value.value)!!
+private fun toWireKind(value: appcontracts.Kind): Kind = when (value) {
+    appcontracts.Kind.IN_STORE -> Kind.IN_STORE
+    appcontracts.Kind.HOME_DELIVERY -> Kind.HOME_DELIVERY
+    appcontracts.Kind._3D -> Kind._3D
+    appcontracts.Kind.CLASS -> Kind.CLASS
+  }
 private fun toWireLevel(value: appcontracts.Level): Level = Level.values().first { it.value == value.value }
 private fun toWireMoney(value: appcontracts.Money): Money = Money(value.amount, value.currency)

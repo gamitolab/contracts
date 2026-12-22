@@ -84,10 +84,16 @@ class HybridShop internal constructor(private val consumer: appcontracts.ShopCon
 private fun toFacadeAnalyticsEvent(value: AnalyticsEvent): appcontracts.AnalyticsEvent = appcontracts.AnalyticsEvent(value.name, value.value)
 private fun toFacadeOrder(value: Order): appcontracts.Order = appcontracts.Order(value.id, value.total, value.items.toList())
 private fun toFacadeOutcome(value: Outcome): appcontracts.Outcome = appcontracts.Outcome(toFacadeOutcomeStatus(value.status), value.reference)
-private fun toFacadeOutcomeStatus(value: OutcomeStatus): appcontracts.OutcomeStatus = appcontracts.OutcomeStatus.values().first { it.value == value.stringValue }
+private fun toFacadeOutcomeStatus(value: OutcomeStatus): appcontracts.OutcomeStatus = when (value) {
+    OutcomeStatus.PAID -> appcontracts.OutcomeStatus.PAID
+    OutcomeStatus.CANCELLED -> appcontracts.OutcomeStatus.CANCELLED
+  }
 private fun toFacadeSession(value: Session): appcontracts.Session = appcontracts.Session(value.userId, value.signedIn)
 private fun toWireAnalyticsEvent(value: appcontracts.AnalyticsEvent): AnalyticsEvent = AnalyticsEvent(value.name, value.value)
 private fun toWireOrder(value: appcontracts.Order): Order = Order(value.id, value.total, value.items.toTypedArray())
 private fun toWireOutcome(value: appcontracts.Outcome): Outcome = Outcome(toWireOutcomeStatus(value.status), value.reference)
-private fun toWireOutcomeStatus(value: appcontracts.OutcomeStatus): OutcomeStatus = OutcomeStatus.fromString(value.value)!!
+private fun toWireOutcomeStatus(value: appcontracts.OutcomeStatus): OutcomeStatus = when (value) {
+    appcontracts.OutcomeStatus.PAID -> OutcomeStatus.PAID
+    appcontracts.OutcomeStatus.CANCELLED -> OutcomeStatus.CANCELLED
+  }
 private fun toWireSession(value: appcontracts.Session): Session = Session(value.userId, value.signedIn)

@@ -69,7 +69,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridShop.kt",
-      "sha256": "106e5ff05cf309bf8a9d595b2983292942ee40c6bad7c55df2cd801acd5694c1"
+      "sha256": "8b973dfcd69d61c873c98f92fa254135f5ba882a45b6a8e7725aa20619453553"
     },
     {
       "path": "../kotlin/facade/appcontracts/BackHandler.kt",

@@ -48,5 +48,13 @@ class HybridAccents internal constructor(private val consumer: appcontracts.Acce
   }
 }
 
-private fun toFacadeMode(value: Mode): appcontracts.Mode = appcontracts.Mode.values().first { it.value == value.stringValue }
-private fun toWireMode(value: appcontracts.Mode): Mode = Mode.fromString(value.value)!!
+private fun toFacadeMode(value: Mode): appcontracts.Mode = when (value) {
+    Mode.CAF_ -> appcontracts.Mode.CAF_
+    Mode.OK -> appcontracts.Mode.OK
+    Mode._BER -> appcontracts.Mode._BER
+  }
+private fun toWireMode(value: appcontracts.Mode): Mode = when (value) {
+    appcontracts.Mode.CAF_ -> Mode.CAF_
+    appcontracts.Mode.OK -> Mode.OK
+    appcontracts.Mode._BER -> Mode._BER
+  }

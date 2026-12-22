@@ -99,6 +99,16 @@ for (const set of Object.keys(SETS) as SetName[]) {
       }
     })
 
+    test('the Kotlin adapters take nothing of an enum but its entries, with the names nitrogen gives them', () => {
+      for (const t of [...run.types.values()].filter((t) => t.kind === 'stringEnum')) {
+        const entries = [...kotlin(t.name).matchAll(/^ {2}(\w+)\(\d+\)[,;]/gm)].map((m) => m[1]!)
+        const used = [...adapters('kotlin-core').matchAll(new RegExp(`(?<![\\w.])${t.name}\\.(\\w+)`, 'g'))].map((m) => m[1]!)
+        expect({ name: t.name, used: [...new Set(used)].sort() }).toEqual({ name: t.name, used: entries.sort() })
+      }
+      // Only the enums of Nitro 1.0 have these two.
+      expect(adapters('kotlin-core')).not.toMatch(/\.stringValue|\.fromString\(/)
+    })
+
     test('no generated file name is longer than a file system takes', () => {
       expect(Math.max(...walk(join(run.module, 'nitrogen')).map((name) => Buffer.byteLength(name)))).toBeLessThanOrEqual(230)
     })

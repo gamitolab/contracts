@@ -4,7 +4,7 @@
  * file.
  */
 import type { NamedType, PrimitiveKind, TypeRef } from '../model'
-import { KOTLIN, SPEC, SWIFT } from './names'
+import { enumEntryName, KOTLIN, SPEC, SWIFT } from './names'
 import type { NitroLine } from './nitro'
 
 /** The named types of a module, by name, as the line of Nitro it is written for sees them (1.0 when it says none). */
@@ -421,7 +421,8 @@ export function kotlinHelpers(helpers: HelperSet): string[] {
         break
       }
       case 'stringEnum':
-        body = h.direction === 'toWire' ? [`${to}.fromString(value.${KOTLIN.enumValue})!!`] : [`${to}.values().first { it.${KOTLIN.enumValue} == value.stringValue }`]
+        // Entry by entry: both enums have the same ones, and only Nitro 1.0 gives its own a text.
+        body = ['when (value) {', ...type.values.map((v) => `  ${from}.${enumEntryName(v)} -> ${to}.${enumEntryName(v)}`), '}']
         break
       case 'numericEnum':
         body = [`${to}.values().first { it.value == value.value }`]
