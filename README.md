@@ -59,12 +59,13 @@ Built on [Nitro](https://nitro.margelo.com). The library needs no brownfield fra
 | --- | --- | --- |
 | Nitro UI | Nitro UI 0.7.0 | 1.0 |
 | React Native, with Swift Package Manager | React Native 0.89.1 | 1.0 |
+| React Native, with CocoaPods | React Native 0.87.1 | 0.37 |
 | Expo Brownfield | `expo-brownfield` 58.0.20, Expo 58, React Native 0.88.2 | 0.37 |
 | React Native Brownfield (Callstack) | `@callstack/react-native-brownfield` 6.2.0, React Native 0.87.1 | 0.37 |
 
-[`examples/`](examples) has one app per row. All of them run the same checks, in both directions, in a Release build on
-an iOS simulator and on an Android emulator with R8. In the last two rows the checks run in a native app that knows
-React Native only as a binary: an XCFramework or an AAR.
+Every row passed the same checks, in both directions, in a Release build on an iOS simulator and on an Android emulator
+with R8. They are the apps in [`examples/`](examples). In the last two rows the checks run in a native app that knows React
+Native only as a binary, an XCFramework or an AAR; the third row is the React Native app of the last one, on its own.
 
 The app's own Nitro decides the third column. What your code imports and calls is the same on both.
 
