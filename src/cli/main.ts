@@ -2,17 +2,18 @@
  * The generator command. `run` writes the module from the contracts, with its I/O injected, so tests call it in process;
  * `bin.ts` wires it to the process and runs nitrogen on the result.
  */
-import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, globSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { formatDiagnostic } from '../generator/diagnostics'
 import { emitModule, manifestHashes, manifestPath, type EmittedFile, type Manifest, type OutputRoots } from '../generator/emit'
 import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNames, PACKAGE_NAME, type NitroEnvironment } from '../generator/emit/names'
 import { readContracts } from '../generator/reader'
 import { SWIFT_PACKAGE_FOLDER, swiftPackage } from '../generator/pods'
 import type { NitroLine } from '../generator/emit/nitro'
+import { replaceFile } from './files'
 import { frameworks, type FrameworksOptions } from './frameworks'
-import { lineOf, locate, unsupported } from './toolchain'
+import { installedFolder, lineOf, locate, unsupported } from './toolchain'
 
 export interface Io {
   cwd: string
@@ -134,13 +135,7 @@ function environmentOf(cwd: string): NitroEnvironment {
 }
 
 /** The installed runtime package as the app in `cwd` sees it, for the paths written into the module. */
-function runtimeOf(cwd: string): string {
-  for (let directory = cwd; ; directory = dirname(directory)) {
-    const candidate = join(directory, 'node_modules', ...PACKAGE_NAME.split('/'))
-    if (existsSync(candidate)) return relative(cwd, candidate).split(sep).join('/')
-    if (dirname(directory) === directory) return `node_modules/${PACKAGE_NAME}`
-  }
-}
+const runtimeOf = (cwd: string) => relative(cwd, installedFolder(PACKAGE_NAME, cwd) ?? join(cwd, 'node_modules', PACKAGE_NAME)).split(sep).join('/')
 
 const isDirectory = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
@@ -181,25 +176,6 @@ function previousOutput(path: string): Map<string, string> {
 
 /** The SHA-256 of a file's content; undefined for a directory, which is never what a previous run wrote. */
 const hashOfFile = (path: string) => (isDirectory(path) ? undefined : createHash('sha256').update(readFileSync(path)).digest('hex'))
-
-/**
- * Writes `contents` to a temporary file in the same folder, then renames it over `path`. The rename replaces the
- * directory entry, so a file that is a hard link or a symbolic link into a store outside the output folders keeps
- * its content: Bun installs a package as clonefile copies on macOS, but with hard links on Linux and Windows (its
- * default backend there), and as symbolic links with `--backend symlink` (bun-types 1.4.4, docs/pm/cli/install.mdx,
- * "Backends"; `bun install --help`), both into its global cache. Writing in place would change the cache, and with
- * it every project installed from it. The temporary name ends in `.tmp`, so no build compiles a leftover one.
- */
-function replaceFile(path: string, contents: string): void {
-  const temporary = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`)
-  try {
-    writeFileSync(temporary, contents)
-    renameSync(temporary, path)
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
-  }
-}
 
 /** The folder of the module `args` name, for what runs after `run`. */
 export function target(args: readonly string[], cwd: string): { root: string; check: boolean } {
@@ -266,7 +242,8 @@ export function run(args: readonly string[], io: Io): number {
     return 1
   }
 
-  const changed = files.filter((f) => !existsSync(f.path) || isDirectory(f.path) || readFileSync(f.path, 'utf8') !== f.contents)
+  const isStale = (f: EmittedFile) => !existsSync(f.path) || isDirectory(f.path) || readFileSync(f.path, 'utf8') !== f.contents
+  const changed = files.filter(isStale)
   const produced = new Set(files.map((f) => f.path))
   // Only files the previous manifest lists, and only inside the module's folder, are ever removed.
   const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path))
@@ -303,11 +280,12 @@ export function run(args: readonly string[], io: Io): number {
   }
 
   try {
-    for (const f of changed) {
+    // First, because on a disk that ignores case the file of a contract that only changed case is still the old one.
+    for (const p of leftOver) rmSync(p)
+    for (const f of files.filter(isStale)) {
       mkdirSync(dirname(f.path), { recursive: true })
       replaceFile(f.path, f.contents)
     }
-    for (const p of leftOver) rmSync(p)
   } catch (error) {
     io.stderr(`${GENERATOR_BIN}: cannot write the output: ${error instanceof Error ? error.message : String(error)}`)
     return 1

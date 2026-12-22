@@ -100,6 +100,18 @@ describe('contracts generate', () => {
     expect(existsSync(join(dir, 'out', 'swift', 'facade', 'Mine.swift'))).toBe(true)
   })
 
+  test('a contract whose name only changes case keeps its files, also on a disk that ignores case', () => {
+    const dir = project()
+    const contract = (name: string) =>
+      writeFileSync(join(dir, 'api.contract.ts'), `import type { Contract } from '@gamitolab/contracts'\nexport interface ${name} extends Contract {\n  show(id: string): boolean\n}\n`)
+    contract('OrdersAPI')
+    cli(dir, 'generate', 'api.contract.ts', ...outputs)
+    contract('OrdersApi')
+    expect(cli(dir, 'generate', 'api.contract.ts', ...outputs).code).toBe(0)
+    expect(filesUnder(join(dir, 'out'))).toContain('specs/OrdersApi.nitro.ts')
+    expect(cli(dir, 'generate', 'api.contract.ts', ...outputs, '--check').stderr).toBe('')
+  })
+
   test('writes the files of a changed contract when no generated file was edited', () => {
     const dir = project()
     cli(dir, 'generate', 'contracts/*.contract.ts', ...outputs)

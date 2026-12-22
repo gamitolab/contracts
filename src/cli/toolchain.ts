@@ -1,5 +1,5 @@
 /** The packages of the Nitro toolchain, as the app has them installed. */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { PACKAGE_NAME } from '../generator/emit/names'
@@ -26,6 +26,13 @@ export function locate(name: string, folder: string): Installed | undefined {
   if (path === undefined) return undefined
   const manifest = JSON.parse(readFileSync(path, 'utf8')) as Installed['manifest'] & { version: string }
   return { directory: dirname(path), version: manifest.version, manifest }
+}
+
+/** The folder of a package in the nearest `node_modules` that has it, from `folder` up. */
+export function installedFolder(name: string, folder: string): string | undefined {
+  const candidate = join(folder, 'node_modules', name)
+  if (existsSync(candidate)) return candidate
+  return dirname(folder) === folder ? undefined : installedFolder(name, dirname(folder))
 }
 
 /** The line of Nitro a version of nitrogen belongs to. Undefined for one this library was not tried with. */
