@@ -103,6 +103,7 @@ it. The first time, it prints how to add that module to the app:
 | Nitro UI | `"workspaces": ["contracts"]` and `"app-contracts": "workspace:*"` in `package.json` |
 
 **4. Build the app** as always (`react-native spm`, `pod install`, `nitro-ui prepare`). Autolinking finds the module.
+With CocoaPods, run `pod install` again after you add or remove a contract: it keeps a list of the files.
 
 If your native app gets React Native as a binary, read [Brownfield](docs/brownfield.md).
 
