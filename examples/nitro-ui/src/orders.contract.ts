@@ -17,6 +17,11 @@ export interface Orders extends Contract {
   hopToMain(): string
   /** How often the screen has rendered. */
   renders(): number
+  /** The bytes 0, 1, 2, … in a buffer of JavaScript. */
+  receipt(size: number): Promise<ArrayBuffer>
+  reversed(bytes: ArrayBuffer): ArrayBuffer
+  /** Tells the app about an event, then answers: the event comes first. */
+  announce(event: string): string
   /** Never answers: the app waits for it when React Native reloads. */
   never(): Promise<string>
   /** Asks the app for `slow` and does not wait. */

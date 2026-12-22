@@ -26,7 +26,7 @@
     },
   },
   "packages": {
-    "@gamitolab/contracts": ["@gamitolab/contracts@../contracts.tgz", { "dependencies": { "@ts-morph/common": "0.29.1" }, "peerDependencies": { "nitro-core": "*", "nitrogen": "*", "react": ">=19", "react-native": "*", "react-native-nitro-modules": "*" }, "optionalPeers": ["nitro-core", "nitrogen", "react-native", "react-native-nitro-modules"], "bin": { "contracts": "dist/cli/bin.js" } }, "sha512-j+bGzpHuZoqokAbjzcwygp/BaSKtVzS4qaorcFXIrtI29leMDYMm8kLJpb+ai/CmAC8czL8gWAzREQ1fOQyVKw=="],
+    "@gamitolab/contracts": ["@gamitolab/contracts@../contracts.tgz", { "dependencies": { "@ts-morph/common": "0.29.1" }, "peerDependencies": { "nitro-core": "*", "nitrogen": "*", "react": ">=19", "react-native": "*", "react-native-nitro-modules": "*" }, "optionalPeers": ["nitro-core", "nitrogen", "react-native", "react-native-nitro-modules"], "bin": { "contracts": "dist/cli/bin.js" } }, "sha512-kr34dOTPdumS8XcEp2LVbpv0vkiQKLIvSsMQAQnIA3CweNSuoS5wh1kessptIDIsCe81I8c7FdnzWFqhWfKxFQ=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.9", "", {}, "sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA=="],
 

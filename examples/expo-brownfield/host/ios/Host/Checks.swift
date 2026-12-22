@@ -24,7 +24,8 @@ final class AppShop: ShopProvider {
   struct Declined: Error, CustomStringConvertible { let description: String }
 
   let session = ProvidedValue(Session(userId: "u-1", signedIn: false))
-  private var events = 0
+  private(set) var events = 0
+  private var bytesReceived = 0.0
   private(set) var slowAnswers = 0
 
   func translate(key: String) -> String { key == "hello" ? "hola" : key }
@@ -41,6 +42,10 @@ final class AppShop: ShopProvider {
     slowAnswers += 1
     return "late"
   }
+  func sum(bytes: Data) -> Double { bytes.reduce(0) { $0 + Double($1) } }
+  func upload(bytes: Data) { bytesReceived += sum(bytes: bytes) }
+  func received() -> Double { bytesReceived }
+  func file(size: Double) async throws -> Data { Data(0..<UInt8(size)) }
 }
 
 /// Runs every kind of call from the app to React once React is ready, and prints one line per check.
@@ -97,6 +102,18 @@ final class Checks: ResultsProvider {
       do { return "answered \(try orders.fail(reason: "sold out"))" } catch let error as ContractError {
         return expect(error.reason, .providerFailed(message: "sold out"))
       }
+    }
+    await check("buffer") { expect(try orders.reversed(bytes: Data([1, 2, 3])), Data([3, 2, 1])) }
+    await check("buffer-from-a-promise") { expect(try await orders.receipt(size: 4), Data([0, 1, 2, 3])) }
+    await check("an-answer-comes-after-what-react-sent-before") {
+      let before = shop.events
+      return try expect(orders.announce(event: "order"), "announced") ?? expect(shop.events, before + 1)
+    }
+    await check("cancelling-ends-the-wait") {
+      let call = Task { try await orders.never() }
+      await settle(0.1)
+      call.cancel()
+      do { return "answered \(try await call.value)" } catch { return error is CancellationError ? nil : "\(error)" }
     }
     await check("value") { expect(try orders.cartCount.current, 3) }
     await check("host-value-reaches-react") {

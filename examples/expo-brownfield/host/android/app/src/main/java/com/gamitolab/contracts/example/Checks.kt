@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // The same file in every example: what the app provides to React, and the checks it makes on it.
 
@@ -43,7 +44,9 @@ interface Host {
 /** What the app provides to React. */
 class AppShop : ShopProvider {
   override val session = ProvidedValue(Session(userId = "u-1", signedIn = false))
-  private var events = 0
+  var events = 0
+    private set
+  private var bytesReceived = 0.0
   var slowAnswers = 0
     private set
 
@@ -69,6 +72,16 @@ class AppShop : ShopProvider {
     slowAnswers += 1
     return "late"
   }
+
+  override fun sum(bytes: ByteArray) = bytes.sum().toDouble()
+
+  override fun upload(bytes: ByteArray) {
+    bytesReceived += sum(bytes)
+  }
+
+  override fun received() = bytesReceived
+
+  override suspend fun file(size: Double) = ByteArray(size.toInt()) { it.toByte() }
 }
 
 /** Runs every kind of call from the app to React once React is ready, and prints one line per check. */
@@ -124,6 +137,13 @@ class Checks(private val scope: CoroutineScope, private val host: Host) : Result
         expect(error.reason, ContractFailureReason.ProviderFailed("sold out"))
       }
     }
+    check("buffer") { expect(orders.reversed(byteArrayOf(1, 2, 3)).toList(), listOf<Byte>(3, 2, 1)) }
+    check("buffer-from-a-promise") { expect(orders.receipt(4.0).toList(), listOf<Byte>(0, 1, 2, 3)) }
+    check("an-answer-comes-after-what-react-sent-before") {
+      val before = shop.events
+      expect(orders.announce("order"), "announced") ?: expect(shop.events, before + 1)
+    }
+    check("cancelling-ends-the-wait") { expect(withTimeoutOrNull(100) { orders.never() }, null) }
     check("value") { expect(orders.cartCount.current, 3.0) }
     check("host-value-reaches-react") {
       val before = orders.renders()

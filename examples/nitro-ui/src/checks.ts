@@ -3,6 +3,8 @@ import { consume, ContractError, type ProviderOf } from '@gamitolab/contracts'
 import { Results, Shop, type Orders } from 'app-contracts'
 import { hopToMain } from './hop-to-main'
 
+const countTo = (size: number) => Uint8Array.from({ length: size }, (_, i) => i)
+
 type Calls = Omit<ProviderOf<Orders>, 'cartCount' | 'renders'>
 
 export function ordersFor(who: string): Calls {
@@ -15,6 +17,12 @@ export function ordersFor(who: string): Calls {
     greet: (key) => `${who} says ${consume(Shop).translate(key)}`,
     fail: (reason) => {
       throw new Error(reason)
+    },
+    receipt: async (size) => countTo(size).buffer,
+    reversed: (bytes) => new Uint8Array(bytes).reverse().buffer,
+    announce: (event) => {
+      consume(Shop).trackEvent(event)
+      return 'announced'
     },
     never: () => new Promise(() => {}),
     askSlow: () => void consume(Shop).slow(),
@@ -49,6 +57,12 @@ export async function checkFromReact(): Promise<void> {
     const before = shop.eventCount()
     for (let i = 0; i < 20; i++) shop.trackEvent(`event ${i}`)
     return shop.eventCount() === before + 20
+  })
+  await run('buffers', async () => {
+    const before = shop.received()
+    shop.upload(countTo(4).buffer)
+    const file = new Uint8Array(await shop.file(4))
+    return shop.sum(countTo(4).buffer) === 6 && shop.received() === before + 6 && file.join() === '0,1,2,3'
   })
   await run('value', () => shop.session.get().userId === 'u-1')
   await run('sync-speed', () => {
