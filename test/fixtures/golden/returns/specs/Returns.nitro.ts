@@ -12,6 +12,8 @@ export type Kind = 'in-store' | 'home'
 
 export type Amount = string | number
 
+export type Variant_Amount = Amount | undefined
+
 /** The argument, result and value structs of members provided from JS. */
 export type ReturnsDeepResult = {
   value: Record<string, Item[]> | undefined
@@ -49,7 +51,7 @@ export declare class Returns extends HybridObject {
   deep(): Record<string, Item[]> | undefined
   later(): Promise<Record<string, Item[]> | undefined>
   lonely(byKind: Record<string, Kind[]> | undefined): void
-  pick(note: string): Amount | undefined
+  pick(note: string): Variant_Amount
   getShelf(): Record<string, Item[]> | undefined
   addOnShelfChangedListener(listener: (shelf: Record<string, Item[]> | undefined) => void): ValueSubscription
   nested(): Promise<Record<string, Record<string, Item[]>[]>>
@@ -62,7 +64,7 @@ export type ReturnsProvider = {
   deep: () => ReturnsDeepResult
   later: () => Promise<ReturnsLaterResult>
   lonely: (args: ReturnsLonelyArguments) => void
-  pick: (note: string) => Amount | undefined
+  pick: (note: string) => Variant_Amount
   getShelf: () => ReturnsShelfValue
   addOnShelfChangedListener: (listener: (shelf: ReturnsShelfValue) => void) => ValueSubscription
   nested: () => Promise<ReturnsNestedResult>

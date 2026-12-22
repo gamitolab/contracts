@@ -75,7 +75,7 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
           ContractCore.sendToJS(js, appcontracts.Returns, "lonely") { provider.lonely.callSync(ReturnsLonelyArguments(byKind?.let { it.mapValues { it.value.map { toWireKind(it) }.toTypedArray() } })) }
         },
         pick = { note ->
-          ContractCore.callJS(js, appcontracts.Returns, "pick") { provider.pick.callSync(note)?.let { toFacadeAmountVariant(it) } }
+          ContractCore.callJS(js, appcontracts.Returns, "pick") { provider.pick.callSync(note)?.let { toFacadeAmount(it) } }
         },
         shelf = ContractCore.jsValue(
           js,
@@ -112,9 +112,9 @@ class HybridReturns internal constructor(private val consumer: appcontracts.Retu
   }
 }
 
-private fun toFacadeAmountVariant(value: Variant_String_Double): appcontracts.Amount = when (value) {
-    is Variant_String_Double.First -> appcontracts.Amount.StringValue(value.value)
-    is Variant_String_Double.Second -> appcontracts.Amount.NumberValue(value.value)
+private fun toFacadeAmount(value: Amount): appcontracts.Amount = when (value) {
+    is Amount.First -> appcontracts.Amount.StringValue(value.value)
+    is Amount.Second -> appcontracts.Amount.NumberValue(value.value)
   }
 private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label)
 private fun toFacadeKind(value: Kind): appcontracts.Kind = when (value) {

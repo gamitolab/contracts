@@ -10,6 +10,7 @@ import { moduleShapes } from './wire'
 const p = SPEC.staticParameters
 
 export const nitro1: NitroEmitters = {
+  refusals: () => [],
   registryClass: () => SPEC.registryClass,
   shapes: moduleShapes,
   config: nitroConfig,

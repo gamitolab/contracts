@@ -7,7 +7,7 @@
 import type { ContractModel, Member, NamedType, Parameter, TypeRef } from '../model'
 import { SPEC, SWIFT, freeName, swiftEnumCaseName as swiftCase, type ModuleNames } from './names'
 import type { ProvidedShape } from './wire'
-import { HelperSet, fieldPosition, paramPosition, swiftCanThrow, swiftConvert, swiftFacade, swiftHelpers, swiftWire, type Types } from './types'
+import { HelperSet, listened, swiftCanThrow, swiftConvert, swiftFacade, swiftHelpers, swiftWire, type Types } from './types'
 
 const indent = (lines: readonly string[], by = '  ') => lines.map((l) => (l === '' ? '' : `${by}${l}`))
 
@@ -197,7 +197,7 @@ export function swiftFacadeFile(contract: ContractModel, hash: string, ownTypes:
 // ---------------------------------------------------------------------------------------------------------------
 // Adapter (core module)
 
-const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${swiftWire(p.type, types, paramPosition(p))}`).join(', ')
+const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${swiftWire(p.type, types)}`).join(', ')
 
 /** What the lines of Nitro write differently in the class JavaScript consumes. */
 export interface SwiftNitro {
@@ -223,14 +223,15 @@ export const consumerField = (contract: ContractModel) => freeName('consumer', c
 export function swiftHostMember(m: Member, types: Types, helpers: HelperSet, contractRef: string, field: string, nitro: SwiftNitro = NITRO_1): string[] {
   const entry = (call: string) => `ContractCore.${call}(${contractRef}, member: ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
-    const toWire = swiftConvert(m.type, 'value', 'toWire', helpers, 'callbackParam')
+    const wire = listened(m.type, types)
+    const toWire = swiftConvert(wire, 'value', 'toWire', helpers)
     return [
-      `func ${SPEC.valueGetter(m.name)}() throws -> ${swiftWire(m.type, types, 'result')} {`,
+      `func ${SPEC.valueGetter(m.name)}() throws -> ${swiftWire(m.type, types)} {`,
       `  let value = try ContractCore.readFromJS(${field}.${m.name})`,
-      `  return ${swiftConvert(m.type, 'value', 'toWire', helpers, 'result')}`,
+      `  return ${swiftConvert(m.type, 'value', 'toWire', helpers)}`,
       '}',
       '',
-      `func ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, swiftWire(m.type, types, 'callbackParam'))}) throws -> ${SPEC.valueSubscription} {`,
+      `func ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, swiftWire(wire, types))}) throws -> ${SPEC.valueSubscription} {`,
       `  let subscription = try ContractCore.listenFromJS(${field}.${m.name}) { value in`,
       // A failed conversion (an ArrayBuffer that cannot be allocated) drops that one update; `try?` would also
       // drop an update to nil, so the value is unwrapped with do/catch.
@@ -246,25 +247,25 @@ export function swiftHostMember(m: Member, types: Types, helpers: HelperSet, con
   const consumer = freeName('consumer', names)
   const args = names.map((name) => `${name}: ${name}`).join(', ')
   const convertArgs = m.parameters.flatMap((p) => {
-    const expr = swiftConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p))
+    const expr = swiftConvert(p.type, p.name, 'toFacade', helpers)
     return expr === p.name ? [] : [`let ${p.name} = ${expr}`]
   })
   switch (m.kind) {
     case 'syncCall':
       return [
-        `func ${m.name}(${wireParams(m.parameters, types)}) throws -> ${swiftWire(m.result, types, 'result')} {`,
+        `func ${m.name}(${wireParams(m.parameters, types)}) throws -> ${swiftWire(m.result, types)} {`,
         ...indent(convertArgs),
         `  let ${consumer} = self.${field}`,
         `  let result = try ${entry('fromJS')} { try ${consumer}.${m.name}(${args}) }`,
-        `  return ${swiftConvert(m.result, 'result', 'toWire', helpers, 'result')}`,
+        `  return ${swiftConvert(m.result, 'result', 'toWire', helpers)}`,
         '}',
       ]
     case 'promiseCall': {
-      const resultType = m.result.kind === 'void' ? 'Void' : swiftWire(m.result, types, 'promiseResult')
+      const resultType = m.result.kind === 'void' ? 'Void' : swiftWire(m.result, types)
       const body =
         m.result.kind === 'void'
           ? [`  try await ${consumer}.${m.name}(${args})`]
-          : [`  let result = try await ${consumer}.${m.name}(${args})`, `  return ${swiftConvert(m.result, 'result', 'toWire', helpers, 'promiseResult')}`]
+          : [`  let result = try await ${consumer}.${m.name}(${args})`, `  return ${swiftConvert(m.result, 'result', 'toWire', helpers)}`]
       return [
         `func ${m.name}(${wireParams(m.parameters, types)}) throws -> ${nitro.promise(resultType)} {`,
         ...indent(convertArgs),
@@ -299,11 +300,10 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
     const getter = SPEC.valueGetter(m.name)
     const listener = SPEC.valueListener(m.name)
     // With a value struct the getter returns it and the listener receives it: unpack `.value` (a field).
-    const read = shape.value
-      ? swiftConvert(m.type, `try provider.${getter}.callSync().${SPEC.resultField}`, 'toFacade', helpers, 'field')
-      : swiftConvert(m.type, `try provider.${getter}.callSync()`, 'toFacade', helpers, 'callbackResult')
-    const listenerWire = shape.value ? shape.value.name : swiftWire(m.type, types, 'callbackParam')
-    const update = shape.value ? swiftConvert(m.type, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field') : swiftConvert(m.type, 'value', 'toFacade', helpers, 'callbackParam')
+    const field = shape.value ? `.${SPEC.resultField}` : ''
+    const read = swiftConvert(m.type, `try provider.${getter}.callSync()${field}`, 'toFacade', helpers)
+    const listenerWire = shape.value ? shape.value.name : swiftWire(m.type, types)
+    const update = swiftConvert(m.type, `value${field}`, 'toFacade', helpers)
     return [
       `${m.name}: ${enter('jsValue')},`,
       `  read: { ${read} },`,
@@ -316,11 +316,11 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   }
   const names = closureNames(m)
   const wireArgs = shape.arguments
-    ? [`${shape.arguments.name}(${m.parameters.map((p, i) => `${p.name}: ${swiftConvert(p.type, names[i]!, 'toWire', helpers, fieldPosition(p))}`).join(', ')})`]
-    : m.parameters.map((p, i) => swiftConvert(p.type, names[i]!, 'toWire', helpers, 'callbackParam'))
+    ? [`${shape.arguments.name}(${m.parameters.map((p, i) => `${p.name}: ${swiftConvert(p.type, names[i]!, 'toWire', helpers)}`).join(', ')})`]
+    : m.parameters.map((p, i) => swiftConvert(p.type, names[i]!, 'toWire', helpers))
   const head = names.length === 0 ? '{' : `{ ${names.join(', ')} in`
   // With a result struct the stored function returns it: unpack `.value` (a field).
-  const result = (t: TypeRef, call: string) => (shape.result ? swiftConvert(t, `${call}.${SPEC.resultField}`, 'toFacade', helpers, 'field') : swiftConvert(t, call, 'toFacade', helpers, 'callbackResult'))
+  const result = (t: TypeRef, call: string) => swiftConvert(t, shape.result ? `${call}.${SPEC.resultField}` : call, 'toFacade', helpers)
   switch (m.kind) {
     case 'syncCall':
       return [`${m.name}: ${head}`, `  try ${enter('callJS')}) { ${result(m.result, `try provider.${m.name}.callSync(${wireArgs.join(', ')})`)} }`, '}']

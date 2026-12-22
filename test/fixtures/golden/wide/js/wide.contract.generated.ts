@@ -12,7 +12,7 @@ export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'e
   everything: (item: $Wide.WideEverythingArguments['item'], items: $Wide.WideEverythingArguments['items']) => ReturnType<$Wide.WideProvider['everything']>
   byName: (items: $Wide.WideByNameArguments['items']) => ReturnType<$Wide.WideProvider['byName']>
   options: (note?: $Wide.WideOptionsArguments['note'], amount?: $Wide.WideOptionsArguments['amount']) => ReturnType<$Wide.WideProvider['options']>
-  numbers: (a: $Wide.WideNumbersArguments['a'], b: $Wide.WideNumbersArguments['b'], c: $Wide.WideNumbersArguments['c']) => ReturnType<$Wide.WideProvider['numbers']>
+  numbers: (a: $Wide.WideNumbersArguments['a'], b: $Wide.WideNumbersArguments['b']) => ReturnType<$Wide.WideProvider['numbers']>
   later: (level: $Wide.WideLaterArguments['level']) => Promise<$Wide.WideLaterResult['value']>
   fire: (flag: $Wide.WideFireArguments['flag'], amount: $Wide.WideFireArguments['amount']) => ReturnType<$Wide.WideProvider['fire']>
   getMaybe: () => $Wide.WideMaybeValue['value']
@@ -21,7 +21,7 @@ export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'e
   addOnAttachmentChangedListener: (listener: (attachment: $Wide.WideAttachmentValue['value']) => void) => ReturnType<$Wide.WideProvider['addOnAttachmentChangedListener']>
 }> = {
   name: 'Wide',
-  hash: '4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732',
+  hash: 'd4749f351370e5ca0718a2bd60860bbce0fb9bd4a2c4131be2d21be7e6957ed4',
   members: {
     everything: { kind: 'sync' },
     byName: { kind: 'sync' },
@@ -55,7 +55,7 @@ export const Wide: $Token<$source0.Wide, $Wide.Wide, Omit<$Wide.WideProvider, 'e
     everything: (args) => provider.everything(args.item, args.items),
     byName: (args) => provider.byName(args.items),
     options: (args) => provider.options(args.note, args.amount),
-    numbers: (args) => provider.numbers(args.a, args.b, args.c),
+    numbers: (args) => provider.numbers(args.a, args.b),
     later: async (args) => ({ value: await provider.later(args.level) }),
     fire: (args) => provider.fire(args.flag, args.amount),
     getMaybe: () => ({ value: provider.getMaybe() }),

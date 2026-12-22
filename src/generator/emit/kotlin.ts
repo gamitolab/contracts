@@ -10,7 +10,7 @@ import type { ContractModel, Member, NamedType, Parameter, TypeRef } from '../mo
 import { KOTLIN, SPEC, enumEntryName, freeName, type ModuleNames } from './names'
 import { closureNames, consumerField } from './swift'
 import type { ProvidedShape } from './wire'
-import { HelperSet, fieldPosition, paramPosition, kotlinConvert, kotlinFacade, kotlinHelpers, kotlinWire, type Types } from './types'
+import { HelperSet, kotlinConvert, kotlinFacade, kotlinHelpers, kotlinWire, listened, type Types } from './types'
 
 const indent = (lines: readonly string[], by = '  ') => lines.map((l) => (l === '' ? '' : `${by}${l}`))
 
@@ -136,7 +136,7 @@ export function kotlinFacadeFile(contract: ContractModel, hash: string, ownTypes
 // ---------------------------------------------------------------------------------------------------------------
 // Adapter (nitrogen's package)
 
-const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types, paramPosition(p))}`).join(', ')
+const wireParams = (parameters: readonly Parameter[], types: Types) => parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types)}`).join(', ')
 
 /** What the lines of Nitro write differently in the class JavaScript consumes. */
 export interface KotlinNitro {
@@ -157,12 +157,13 @@ const NITRO_1: KotlinNitro = {
 export function kotlinHostMember(contract: string, m: Member, types: Types, helpers: HelperSet, field: string, nitro: KotlinNitro = NITRO_1): string[] {
   const entry = (call: string) => `ContractCore.${call}(${helpers.facade}.${contract}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
+    const wire = listened(m.type, types)
     return [
-      `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types, 'result')} =`,
-      `  ${kotlinConvert(m.type, `ContractCore.readFromJS(${field}.${m.name})`, 'toWire', helpers, 'result')}`,
+      `override fun ${SPEC.valueGetter(m.name)}(): ${kotlinWire(m.type, types)} =`,
+      `  ${kotlinConvert(m.type, `ContractCore.readFromJS(${field}.${m.name})`, 'toWire', helpers)}`,
       '',
-      `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, kotlinWire(m.type, types, 'callbackParam'))}): ${SPEC.valueSubscription} {`,
-      `  val subscription = ContractCore.listenFromJS(${field}.${m.name}) { value -> ${nitro.notify(SPEC.listenerParameter, kotlinConvert(m.type, 'value', 'toWire', helpers, 'callbackParam'))} }`,
+      `override fun ${SPEC.valueListener(m.name)}(${SPEC.listenerParameter}: ${nitro.listener(m.name, kotlinWire(wire, types))}): ${SPEC.valueSubscription} {`,
+      `  val subscription = ContractCore.listenFromJS(${field}.${m.name}) { value -> ${nitro.notify(SPEC.listenerParameter, kotlinConvert(wire, 'value', 'toWire', helpers))} }`,
       `  return ${SPEC.valueSubscription}(${nitro.native('subscription.remove()')})`,
       '}',
     ]
@@ -170,7 +171,7 @@ export function kotlinHostMember(contract: string, m: Member, types: Types, help
   // Converted before the call leaves JavaScript's thread, the only one that may read a buffer of JavaScript.
   const names = m.parameters.map((p) => p.name)
   const args = m.parameters.map((p) => {
-    const value = kotlinConvert(p.type, p.name, 'toFacade', helpers, paramPosition(p))
+    const value = kotlinConvert(p.type, p.name, 'toFacade', helpers)
     return { name: value === p.name ? p.name : freeName(`${p.name}Arg`, names), value }
   })
   const prepared = args.flatMap(({ name, value }) => (value === name ? [] : [`val ${name} = ${value}`]))
@@ -178,13 +179,13 @@ export function kotlinHostMember(contract: string, m: Member, types: Types, help
   const signature = `override fun ${m.name}(${wireParams(m.parameters, types)})`
   switch (m.kind) {
     case 'syncCall': {
-      const answer = kotlinConvert(m.result, `${entry('fromJS')} { ${call} }`, 'toWire', helpers, 'result')
-      const resultType = kotlinWire(m.result, types, 'result')
+      const answer = kotlinConvert(m.result, `${entry('fromJS')} { ${call} }`, 'toWire', helpers)
+      const resultType = kotlinWire(m.result, types)
       return prepared.length === 0 ? [`${signature}: ${resultType} =`, `  ${answer}`] : [`${signature}: ${resultType} {`, ...indent(prepared), `  return ${answer}`, '}']
     }
     case 'promiseCall': {
-      const resultType = m.result.kind === 'void' ? 'Unit' : kotlinWire(m.result, types, 'promiseResult')
-      const body = m.result.kind === 'void' ? call : kotlinConvert(m.result, call, 'toWire', helpers, 'promiseResult')
+      const resultType = m.result.kind === 'void' ? 'Unit' : kotlinWire(m.result, types)
+      const body = m.result.kind === 'void' ? call : kotlinConvert(m.result, call, 'toWire', helpers)
       return [`${signature}: Promise<${resultType}> {`, ...indent(prepared), `  return Promise.async { ${body} }`, '}']
     }
     case 'voidCall':
@@ -209,12 +210,11 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   const enter = (call: string) => `ContractCore.${call}(js, ${facadeToken}, ${JSON.stringify(m.name)})`
   if (m.kind === 'value') {
     // With a value struct the getter returns it and the listener receives it: unpack `.value` (a field).
-    const wire = shape.value ? shape.value.name : kotlinWire(m.type, types, 'callbackParam')
+    const field = shape.value ? `.${SPEC.resultField}` : ''
+    const wire = shape.value ? shape.value.name : kotlinWire(m.type, types)
     const listenerType = `Callback<(${m.name}: ${wire}) -> Unit>`
-    const read = shape.value
-      ? kotlinConvert(m.type, `provider.${SPEC.valueGetter(m.name)}.callSync().${SPEC.resultField}`, 'toFacade', helpers, 'field')
-      : kotlinConvert(m.type, `provider.${SPEC.valueGetter(m.name)}.callSync()`, 'toFacade', helpers, 'callbackResult')
-    const update = shape.value ? kotlinConvert(m.type, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field') : kotlinConvert(m.type, 'value', 'toFacade', helpers, 'callbackParam')
+    const read = kotlinConvert(m.type, `provider.${SPEC.valueGetter(m.name)}.callSync()${field}`, 'toFacade', helpers)
+    const update = kotlinConvert(m.type, `value${field}`, 'toFacade', helpers)
     return [
       `${m.name} = ContractCore.jsValue(`,
       '  js,',
@@ -232,11 +232,11 @@ function jsFunction(contract: string, m: Member, types: Types, helpers: HelperSe
   }
   const names = closureNames(m)
   const wireArgs = shape.arguments
-    ? `${shape.arguments.name}(${m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers, fieldPosition(p))).join(', ')})`
-    : m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers, 'callbackParam')).join(', ')
+    ? `${shape.arguments.name}(${m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers)).join(', ')})`
+    : m.parameters.map((p, i) => kotlinConvert(p.type, names[i]!, 'toWire', helpers)).join(', ')
   const head = names.length === 0 ? '{' : `{ ${names.join(', ')} ->`
   // With a result struct the stored function returns it: unpack `.value` (a field).
-  const result = (t: TypeRef, call: string) => (shape.result ? kotlinConvert(t, `${call}.${SPEC.resultField}`, 'toFacade', helpers, 'field') : kotlinConvert(t, call, 'toFacade', helpers, 'callbackResult'))
+  const result = (t: TypeRef, call: string) => kotlinConvert(t, shape.result ? `${call}.${SPEC.resultField}` : call, 'toFacade', helpers)
   switch (m.kind) {
     case 'syncCall':
       return [`${m.name} = ${head}`, `  ${enter('callJS')} { ${result(m.result, `provider.${m.name}.callSync(${wireArgs})`)} }`, '}']

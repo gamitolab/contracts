@@ -11,10 +11,12 @@ export type Item = {
   label: string
 }
 
+export type Variant_Amount = Amount | undefined
+
 /** The argument, result and value structs of members provided from JS. */
 export type LengthyOptionsArguments = {
   note?: string
-  amount?: Amount
+  amount?: Variant_Amount
   kind?: Kind
 }
 
@@ -32,7 +34,7 @@ export type LengthyEverythingArguments = {
 @iOS({ language: 'swift', implementation: { className: 'HybridLengthy' } })
 @Android({ language: 'kotlin', implementation: { className: 'HybridLengthy' } })
 export declare class Lengthy extends HybridObject {
-  options(note?: string, amount?: Amount, kind?: Kind): Kind | undefined
+  options(note?: string, amount?: Variant_Amount, kind?: Kind): Kind | undefined
   everything(item: Item, items: Item[], byName: Record<string, Item>): Item
 }
 

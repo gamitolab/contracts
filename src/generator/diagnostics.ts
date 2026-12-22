@@ -41,6 +41,8 @@ export const DIAGNOSTICS = {
   ENUM_VALUE_CHARACTER: { rule: null },
   // A file name nitrogen would generate passes the platform limit minus a margin.
   FILE_NAME_TOO_LONG: { rule: null },
+  // A type that the installed line of Nitro cannot build, and another line can.
+  NITRO_LIMIT: { rule: null },
   // Shapes nitrogen rejects, and the contract language itself.
   SYNTAX_ERROR: { rule: null },
   TYPESCRIPT_ERROR: { rule: null },

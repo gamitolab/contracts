@@ -13,7 +13,7 @@
     {
       "name": "Wide",
       "source": "../../../wide/wide.contract.ts",
-      "hash": "4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732"
+      "hash": "d4749f351370e5ca0718a2bd60860bbce0fb9bd4a2c4131be2d21be7e6957ed4"
     }
   ],
   "files": [
@@ -31,7 +31,7 @@
     },
     {
       "path": "../js/wide.contract.generated.ts",
-      "sha256": "2f5f1adb314bd2b0398266079433b018e5377ba00b62e1b0fa677c0823a6d291"
+      "sha256": "b642e5774535536f0d111242df665445750d1881b9a6a1e8649bffe4e5b15ee8"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
@@ -43,7 +43,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridWide.kt",
-      "sha256": "1dc61b22354a0ef0c2cefcd711183696ff450eed9d49c3a9716ed5ae4fbc8d43"
+      "sha256": "85c7c309cd1c9b1bc97a6648c91468a014b7c4cd344b337d18cb9237656d8689"
     },
     {
       "path": "../kotlin/facade/appcontracts/Extra.kt",
@@ -51,7 +51,7 @@
     },
     {
       "path": "../kotlin/facade/appcontracts/Wide.kt",
-      "sha256": "a8b68013162b69323f05b6da8701dc4951104339e77978eabd06b504e2ff9815"
+      "sha256": "5e7a5342f076f2ec1f29bbdcc44d99436e7eca96ad775c32d8e2fda3778c1879"
     },
     {
       "path": "../swift/core/HybridContracts.swift",
@@ -63,7 +63,7 @@
     },
     {
       "path": "../swift/core/HybridWide.swift",
-      "sha256": "225b0f390b89300cdb5d1f38a966b74ed50cc6e657e620c763be8a248f12ca32"
+      "sha256": "8ac864ce0d306a5d02aea84c9311b401e8f6194f0e14f9e2e54fe4bce4f9e04a"
     },
     {
       "path": "../swift/facade/Exports.swift",
@@ -75,7 +75,7 @@
     },
     {
       "path": "../swift/facade/Wide.swift",
-      "sha256": "6b77524faae9ac61cd34f05e3761a9cff6d55488758e65294915ba7fbed8ec16"
+      "sha256": "c66ff14d3b4d6f5d0a19a079b6c7506df1590ccb2a96ba6b6382425f0f37f03a"
     },
     {
       "path": "Contracts.nitro.ts",
@@ -87,7 +87,7 @@
     },
     {
       "path": "Wide.nitro.ts",
-      "sha256": "49f4435c9a105fb1e36dd436991a608086ff0823c68eec820e7d55b8e4b7a0eb"
+      "sha256": "d21d31e8b342f92cddb6faec69dc658ab25d1d952834cf29e3fcc4a7807ed9fa"
     }
   ]
 }

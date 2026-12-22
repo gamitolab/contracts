@@ -8,7 +8,7 @@ public enum Wide: Contract {
   public typealias Consumer = WideConsumer
   public typealias Functions = WideFunctions
   public static let name = "Wide"
-  public static let hash = "4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732"
+  public static let hash = "d4749f351370e5ca0718a2bd60860bbce0fb9bd4a2c4131be2d21be7e6957ed4"
   public static func consumer(_ target: ConsumerTarget) -> WideConsumer { WideConsumer(target) }
 }
 
@@ -17,10 +17,8 @@ public struct Item: Sendable, Equatable {
   public var count: Double
   public var big: Int64
   public var ubig: UInt64
-  public var flags: [Bool]
   public var bigs: [Int64]
-  public var ubigs: [UInt64]
-  public var scores: [String: [Double]]
+  public var scores: [String: Double]
   public var kind: Kind
   public var level: Level
   public var amount: Amount
@@ -31,14 +29,12 @@ public struct Item: Sendable, Equatable {
   public var price: Money
   public var nested: [Blob]
 
-  public init(label: String, count: Double, big: Int64, ubig: UInt64, flags: [Bool], bigs: [Int64], ubigs: [UInt64], scores: [String: [Double]], kind: Kind, level: Level, amount: Amount, maybeAmount: Amount?, maybeKind: Kind?, amountOrNothing: Amount?, blob: Blob, price: Money, nested: [Blob]) {
+  public init(label: String, count: Double, big: Int64, ubig: UInt64, bigs: [Int64], scores: [String: Double], kind: Kind, level: Level, amount: Amount, maybeAmount: Amount?, maybeKind: Kind?, amountOrNothing: Amount?, blob: Blob, price: Money, nested: [Blob]) {
     self.label = label
     self.count = count
     self.big = big
     self.ubig = ubig
-    self.flags = flags
     self.bigs = bigs
-    self.ubigs = ubigs
     self.scores = scores
     self.kind = kind
     self.level = level
@@ -55,7 +51,6 @@ public struct Item: Sendable, Equatable {
 @frozen public enum Kind: String, Sendable, Equatable, CaseIterable {
   case `inStore` = "in-store"
   case `homeDelivery` = "home delivery"
-  case `_3d` = "3d"
   case `class` = "class"
 }
 
@@ -94,7 +89,7 @@ public protocol WideProvider: AnyObject {
   func optionalResult() -> Amount?
   func optionalKind() -> Kind?
   func bytes(data: Data) -> Data
-  func numbers(a: [Double], b: [Int64], c: [UInt64]) -> [String: Bool]
+  func numbers(a: [Double], b: [Int64]) -> [String: Bool]
   func later(level: Level) async throws -> Amount?
   func laterItems() async throws -> [Item]
   func nothing() async throws
@@ -156,10 +151,10 @@ public struct WideConsumer: Sendable {
       js: { try $0.bytes(data) })
   }
 
-  public func numbers(a: [Double], b: [Int64], c: [UInt64]) throws -> [String: Bool] {
+  public func numbers(a: [Double], b: [Int64]) throws -> [String: Bool] {
     try ContractCall.sync(Wide.self, member: "numbers", target,
-      host: { $0.numbers(a: a, b: b, c: c) },
-      js: { try $0.numbers(a, b, c) })
+      host: { $0.numbers(a: a, b: b) },
+      js: { try $0.numbers(a, b) })
   }
 
   public func later(level: Level) async throws -> Amount? {
@@ -220,7 +215,7 @@ public struct WideFunctions: Sendable {
   package let optionalResult: @MainActor () throws -> Amount?
   package let optionalKind: @MainActor () throws -> Kind?
   package let bytes: @MainActor (Data) throws -> Data
-  package let numbers: @MainActor ([Double], [Int64], [UInt64]) throws -> [String: Bool]
+  package let numbers: @MainActor ([Double], [Int64]) throws -> [String: Bool]
   package let later: @Sendable (Level) async throws -> Amount?
   package let laterItems: @Sendable () async throws -> [Item]
   package let nothing: @Sendable () async throws -> Void
@@ -230,7 +225,7 @@ public struct WideFunctions: Sendable {
   package let count: JSValueSource<Double>
   package let attachment: JSValueSource<Blob?>
 
-  package init(everything: @escaping @MainActor (Item, [Item]) throws -> Item, byName: @escaping @MainActor ([String: Item]) throws -> [String: Item], options: @escaping @MainActor (String?, Amount?) throws -> Bool, optionalKindParameter: @escaping @Sendable (Kind?) throws -> Void, optionalResult: @escaping @MainActor () throws -> Amount?, optionalKind: @escaping @MainActor () throws -> Kind?, bytes: @escaping @MainActor (Data) throws -> Data, numbers: @escaping @MainActor ([Double], [Int64], [UInt64]) throws -> [String: Bool], later: @escaping @Sendable (Level) async throws -> Amount?, laterItems: @escaping @Sendable () async throws -> [Item], nothing: @escaping @Sendable () async throws -> Void, fire: @escaping @Sendable (Flag, Amount?) throws -> Void, current: JSValueSource<Item>, maybe: JSValueSource<Amount?>, count: JSValueSource<Double>, attachment: JSValueSource<Blob?>) {
+  package init(everything: @escaping @MainActor (Item, [Item]) throws -> Item, byName: @escaping @MainActor ([String: Item]) throws -> [String: Item], options: @escaping @MainActor (String?, Amount?) throws -> Bool, optionalKindParameter: @escaping @Sendable (Kind?) throws -> Void, optionalResult: @escaping @MainActor () throws -> Amount?, optionalKind: @escaping @MainActor () throws -> Kind?, bytes: @escaping @MainActor (Data) throws -> Data, numbers: @escaping @MainActor ([Double], [Int64]) throws -> [String: Bool], later: @escaping @Sendable (Level) async throws -> Amount?, laterItems: @escaping @Sendable () async throws -> [Item], nothing: @escaping @Sendable () async throws -> Void, fire: @escaping @Sendable (Flag, Amount?) throws -> Void, current: JSValueSource<Item>, maybe: JSValueSource<Amount?>, count: JSValueSource<Double>, attachment: JSValueSource<Blob?>) {
     self.everything = everything
     self.byName = byName
     self.options = options

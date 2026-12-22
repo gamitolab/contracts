@@ -14,7 +14,7 @@ import com.gamitolab.contracts.ProvidedValue
 /** The `Wide` contract. Pass `Wide` to `Contracts.provide` and `Contracts.consume`. */
 object Wide : Contract<WideProvider, WideConsumer, WideFunctions>() {
   override val name: String = "Wide"
-  override val hash: String = "4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732"
+  override val hash: String = "d4749f351370e5ca0718a2bd60860bbce0fb9bd4a2c4131be2d21be7e6957ed4"
   override fun consumer(target: ConsumerTarget): WideConsumer = WideConsumer(target)
 }
 
@@ -23,10 +23,8 @@ data class Item(
   val count: Double,
   val big: Long,
   val ubig: ULong,
-  val flags: List<Boolean>,
   val bigs: List<Long>,
-  val ubigs: List<ULong>,
-  val scores: Map<String, List<Double>>,
+  val scores: Map<String, Double>,
   val kind: Kind,
   val level: Level,
   val amount: Amount,
@@ -41,7 +39,6 @@ data class Item(
 enum class Kind(val value: String) {
   IN_STORE("in-store"),
   HOME_DELIVERY("home delivery"),
-  _3D("3d"),
   CLASS("class");
 }
 
@@ -74,7 +71,7 @@ interface WideProvider {
   fun optionalResult(): Amount?
   fun optionalKind(): Kind?
   fun bytes(data: ByteArray): ByteArray
-  fun numbers(a: List<Double>, b: List<Long>, c: List<ULong>): Map<String, Boolean>
+  fun numbers(a: List<Double>, b: List<Long>): Map<String, Boolean>
   suspend fun later(level: Level): Amount?
   suspend fun laterItems(): List<Item>
   suspend fun nothing()
@@ -108,8 +105,8 @@ class WideConsumer internal constructor(private val target: ConsumerTarget) {
   fun bytes(data: ByteArray): ByteArray =
     ContractCall.sync(Wide, "bytes", target, { it.bytes(data) }, { it.bytes(data) })
 
-  fun numbers(a: List<Double>, b: List<Long>, c: List<ULong>): Map<String, Boolean> =
-    ContractCall.sync(Wide, "numbers", target, { it.numbers(a, b, c) }, { it.numbers(a, b, c) })
+  fun numbers(a: List<Double>, b: List<Long>): Map<String, Boolean> =
+    ContractCall.sync(Wide, "numbers", target, { it.numbers(a, b) }, { it.numbers(a, b) })
 
   suspend fun later(level: Level): Amount? =
     ContractCall.promise(Wide, "later", target, { it.later(level) }, { it.later(level) })
@@ -145,7 +142,7 @@ class WideFunctions @InternalContractsApi constructor(
   internal val optionalResult: () -> Amount?,
   internal val optionalKind: () -> Kind?,
   internal val bytes: (ByteArray) -> ByteArray,
-  internal val numbers: (List<Double>, List<Long>, List<ULong>) -> Map<String, Boolean>,
+  internal val numbers: (List<Double>, List<Long>) -> Map<String, Boolean>,
   internal val later: suspend (Level) -> Amount?,
   internal val laterItems: suspend () -> List<Item>,
   internal val nothing: suspend () -> Unit,

@@ -25,8 +25,8 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
     return ContractCore.fromJS(appcontracts.Wide, "byName") { consumer.byName(itemsArg) }.mapValues { toWireItem(it.value) }
   }
 
-  override fun options(note: String?, amount: Variant_String_Double?): Boolean {
-    val amountArg = amount?.let { toFacadeAmountVariant(it) }
+  override fun options(note: String?, amount: Amount?): Boolean {
+    val amountArg = amount?.let { toFacadeAmount(it) }
     return ContractCore.fromJS(appcontracts.Wide, "options") { consumer.options(note, amountArg) }
   }
 
@@ -46,16 +46,15 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
     return ArrayBuffer.copy(java.nio.ByteBuffer.wrap(ContractCore.fromJS(appcontracts.Wide, "bytes") { consumer.bytes(dataArg) }))
   }
 
-  override fun numbers(a: DoubleArray, b: LongArray, c: Array<ULong>): Map<String, Boolean> {
+  override fun numbers(a: DoubleArray, b: LongArray): Map<String, Boolean> {
     val aArg = a.toList()
     val bArg = b.toList()
-    val cArg = c.toList()
-    return ContractCore.fromJS(appcontracts.Wide, "numbers") { consumer.numbers(aArg, bArg, cArg) }
+    return ContractCore.fromJS(appcontracts.Wide, "numbers") { consumer.numbers(aArg, bArg) }
   }
 
-  override fun later(level: Level): Promise<Variant_String_Double?> {
+  override fun later(level: Level): Promise<Amount?> {
     val levelArg = toFacadeLevel(level)
-    return Promise.async { consumer.later(levelArg)?.let { toWireAmountVariant(it) } }
+    return Promise.async { consumer.later(levelArg)?.let { toWireAmount(it) } }
   }
 
   override fun laterItems(): Promise<Array<Item>> {
@@ -83,8 +82,8 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
   override fun getMaybe(): Amount? =
     ContractCore.readFromJS(consumer.maybe)?.let { toWireAmount(it) }
 
-  override fun addOnMaybeChangedListener(listener: Callback<(maybe: Variant_String_Double?) -> Unit>): ValueSubscription {
-    val subscription = ContractCore.listenFromJS(consumer.maybe) { value -> listener.callAndForget(value?.let { toWireAmountVariant(it) }) }
+  override fun addOnMaybeChangedListener(listener: Callback<(maybe: Amount?) -> Unit>): ValueSubscription {
+    val subscription = ContractCore.listenFromJS(consumer.maybe) { value -> listener.callAndForget(value?.let { toWireAmount(it) }) }
     return ValueSubscription(Callback.native<() -> Unit> { subscription.remove() })
   }
 
@@ -122,13 +121,13 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
           ContractCore.callJS(js, appcontracts.Wide, "byName") { provider.byName.callSync(WideByNameArguments(items.mapValues { toWireItem(it.value) })).mapValues { toFacadeItem(it.value) } }
         },
         options = { note, amount ->
-          ContractCore.callJS(js, appcontracts.Wide, "options") { provider.options.callSync(WideOptionsArguments(note, amount?.let { toWireAmountVariant(it) })) }
+          ContractCore.callJS(js, appcontracts.Wide, "options") { provider.options.callSync(WideOptionsArguments(note, amount?.let { toWireAmount(it) })) }
         },
         optionalKindParameter = { kind ->
           ContractCore.sendToJS(js, appcontracts.Wide, "optionalKindParameter") { provider.optionalKindParameter.callSync(kind?.let { toWireKind(it) }) }
         },
         optionalResult = {
-          ContractCore.callJS(js, appcontracts.Wide, "optionalResult") { provider.optionalResult.callSync()?.let { toFacadeAmountVariant(it) } }
+          ContractCore.callJS(js, appcontracts.Wide, "optionalResult") { provider.optionalResult.callSync()?.let { toFacadeAmount(it) } }
         },
         optionalKind = {
           ContractCore.callJS(js, appcontracts.Wide, "optionalKind") { provider.optionalKind.callSync()?.let { toFacadeKind(it) } }
@@ -136,8 +135,8 @@ class HybridWide internal constructor(private val consumer: appcontracts.WideCon
         bytes = { data ->
           ContractCore.callJS(js, appcontracts.Wide, "bytes") { provider.bytes.callSync(ArrayBuffer.copy(java.nio.ByteBuffer.wrap(data))).toByteArray() }
         },
-        numbers = { a, b, c ->
-          ContractCore.callJS(js, appcontracts.Wide, "numbers") { provider.numbers.callSync(WideNumbersArguments(a.toDoubleArray(), b.toLongArray(), c.toTypedArray())) }
+        numbers = { a, b ->
+          ContractCore.callJS(js, appcontracts.Wide, "numbers") { provider.numbers.callSync(WideNumbersArguments(a.toDoubleArray(), b.toLongArray())) }
         },
         later = { level ->
           ContractCore.awaitJS(js, appcontracts.Wide, "later") { answer ->
@@ -221,20 +220,15 @@ private fun toFacadeAmount(value: Amount): appcontracts.Amount = when (value) {
     is Amount.First -> appcontracts.Amount.StringValue(value.value)
     is Amount.Second -> appcontracts.Amount.NumberValue(value.value)
   }
-private fun toFacadeAmountVariant(value: Variant_String_Double): appcontracts.Amount = when (value) {
-    is Variant_String_Double.First -> appcontracts.Amount.StringValue(value.value)
-    is Variant_String_Double.Second -> appcontracts.Amount.NumberValue(value.value)
-  }
 private fun toFacadeBlob(value: Blob): appcontracts.Blob = appcontracts.Blob(value.bytes.toByteArray(), value.tag)
 private fun toFacadeFlag(value: Flag): appcontracts.Flag = when (value) {
     is Flag.First -> appcontracts.Flag.BooleanValue(value.value)
     is Flag.Second -> appcontracts.Flag.Int64Value(value.value)
   }
-private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label, value.count, value.big, value.ubig, value.flags.toList(), value.bigs.toList(), value.ubigs.toList(), value.scores.mapValues { it.value.toList() }, toFacadeKind(value.kind), toFacadeLevel(value.level), toFacadeAmount(value.amount), value.maybeAmount?.let { toFacadeAmountVariant(it) }, value.maybeKind?.let { toFacadeKind(it) }, value.amountOrNothing?.let { toFacadeAmount(it) }, toFacadeBlob(value.blob), toFacadeMoney(value.price), value.nested.map { toFacadeBlob(it) })
+private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label, value.count, value.big, value.ubig, value.bigs.toList(), value.scores, toFacadeKind(value.kind), toFacadeLevel(value.level), toFacadeAmount(value.amount), value.maybeAmount?.let { toFacadeAmount(it) }, value.maybeKind?.let { toFacadeKind(it) }, value.amountOrNothing?.let { toFacadeAmount(it) }, toFacadeBlob(value.blob), toFacadeMoney(value.price), value.nested.map { toFacadeBlob(it) })
 private fun toFacadeKind(value: Kind): appcontracts.Kind = when (value) {
     Kind.IN_STORE -> appcontracts.Kind.IN_STORE
     Kind.HOME_DELIVERY -> appcontracts.Kind.HOME_DELIVERY
-    Kind._3D -> appcontracts.Kind._3D
     Kind.CLASS -> appcontracts.Kind.CLASS
   }
 private fun toFacadeLevel(value: Level): appcontracts.Level = appcontracts.Level.values().first { it.value == value.value }
@@ -243,20 +237,15 @@ private fun toWireAmount(value: appcontracts.Amount): Amount = when (value) {
     is appcontracts.Amount.StringValue -> Amount.First(value.value)
     is appcontracts.Amount.NumberValue -> Amount.Second(value.value)
   }
-private fun toWireAmountVariant(value: appcontracts.Amount): Variant_String_Double = when (value) {
-    is appcontracts.Amount.StringValue -> Variant_String_Double.First(value.value)
-    is appcontracts.Amount.NumberValue -> Variant_String_Double.Second(value.value)
-  }
 private fun toWireBlob(value: appcontracts.Blob): Blob = Blob(ArrayBuffer.copy(java.nio.ByteBuffer.wrap(value.bytes)), value.tag)
 private fun toWireFlag(value: appcontracts.Flag): Flag = when (value) {
     is appcontracts.Flag.BooleanValue -> Flag.First(value.value)
     is appcontracts.Flag.Int64Value -> Flag.Second(value.value)
   }
-private fun toWireItem(value: appcontracts.Item): Item = Item(value.label, value.count, value.big, value.ubig, value.flags.toBooleanArray(), value.bigs.toLongArray(), value.ubigs.toTypedArray(), value.scores.mapValues { it.value.toDoubleArray() }, toWireKind(value.kind), toWireLevel(value.level), toWireAmount(value.amount), value.maybeAmount?.let { toWireAmountVariant(it) }, value.maybeKind?.let { toWireKind(it) }, value.amountOrNothing?.let { toWireAmount(it) }, toWireBlob(value.blob), toWireMoney(value.price), value.nested.map { toWireBlob(it) }.toTypedArray())
+private fun toWireItem(value: appcontracts.Item): Item = Item(value.label, value.count, value.big, value.ubig, value.bigs.toLongArray(), value.scores, toWireKind(value.kind), toWireLevel(value.level), toWireAmount(value.amount), value.maybeAmount?.let { toWireAmount(it) }, value.maybeKind?.let { toWireKind(it) }, value.amountOrNothing?.let { toWireAmount(it) }, toWireBlob(value.blob), toWireMoney(value.price), value.nested.map { toWireBlob(it) }.toTypedArray())
 private fun toWireKind(value: appcontracts.Kind): Kind = when (value) {
     appcontracts.Kind.IN_STORE -> Kind.IN_STORE
     appcontracts.Kind.HOME_DELIVERY -> Kind.HOME_DELIVERY
-    appcontracts.Kind._3D -> Kind._3D
     appcontracts.Kind.CLASS -> Kind.CLASS
   }
 private fun toWireLevel(value: appcontracts.Level): Level = Level.values().first { it.value == value.value }

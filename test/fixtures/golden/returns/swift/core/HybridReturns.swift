@@ -98,7 +98,7 @@ final class HybridReturns: HybridReturnsSpec {
         try ContractCore.sendToJS(js, AppContracts.Returns.self, member: "lonely") { try provider.lonely.callSync(ReturnsLonelyArguments(byKind: byKind.map { $0.mapValues { $0.map { toWireKind($0) } } })) }
       },
       pick: { note in
-        try ContractCore.callJS(js, AppContracts.Returns.self, member: "pick") { try provider.pick.callSync(note).map { toFacadeAmountVariant($0) } }
+        try ContractCore.callJS(js, AppContracts.Returns.self, member: "pick") { try provider.pick.callSync(note).map { toFacadeAmount($0) } }
       },
       shelf: ContractCore.jsValue(js, AppContracts.Returns.self, member: "shelf",
         read: { try provider.getShelf.callSync().value.map { $0.mapValues { $0.map { toFacadeItem($0) } } } },
@@ -130,7 +130,7 @@ final class HybridReturns: HybridReturnsSpec {
   }
 }
 
-fileprivate func toFacadeAmountVariant(_ value: Variant_String_Double) -> AppContracts.Amount {
+fileprivate func toFacadeAmount(_ value: Amount) -> AppContracts.Amount {
   switch value {
   case .first(let inner): return .string(inner)
   case .second(let inner): return .number(inner)

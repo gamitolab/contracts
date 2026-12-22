@@ -5,8 +5,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { formatDiagnostic } from '../generator/diagnostics'
+import { formatDiagnostic, type Diagnostic } from '../generator/diagnostics'
 import { emitModule, manifestHashes, manifestPath, type EmittedFile, type Manifest, type OutputRoots } from '../generator/emit'
+import { NITRO_LINES } from '../generator/emit/lines'
 import { DEFAULT_MODULE, GENERATOR_BIN, isModuleName, MODULE_NAME_MAX, moduleNames, PACKAGE_NAME, type NitroEnvironment } from '../generator/emit/names'
 import { readContracts } from '../generator/reader'
 import { SWIFT_PACKAGE_FOLDER, swiftPackage } from '../generator/pods'
@@ -225,16 +226,19 @@ export function run(args: readonly string[], io: Io): number {
     return usageFailure(error, io)
   }
 
-  const { model, diagnostics } = readContracts(inputs)
-  if (diagnostics.length > 0) {
+  const refuse = (diagnostics: readonly Diagnostic[]) => {
     for (const d of diagnostics) io.stderr(formatDiagnostic({ ...d, file: show(io.cwd, d.file) }))
     io.stderr(`${GENERATOR_BIN}: ${diagnostics.length} diagnostic${diagnostics.length === 1 ? '' : 's'}; nothing written`)
     return 1
   }
+  const { model, diagnostics } = readContracts(inputs)
+  if (diagnostics.length > 0) return refuse(diagnostics)
 
   let files: EmittedFile[]
   try {
     const { environment, nitro } = buildOf(options, io.cwd)
+    const refusals = NITRO_LINES[nitro].refusals(model.contracts, model.types)
+    if (refusals.length > 0) return refuse(refusals)
     const nitroCore = environment === 'bare' ? locate('nitro-core', io.cwd)?.version : undefined
     files = emitModule(model, roots, moduleNames(options.module), { root, folder: show(io.cwd, root), environment, nitro, runtime: runtimeOf(io.cwd), nitroCore })
   } catch (error) {

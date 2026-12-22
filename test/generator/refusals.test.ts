@@ -486,7 +486,8 @@ test('the refusal table covers every numbered rule that concerns contract input'
 })
 
 test('every diagnostic code is exercised by the table', () => {
-  const used = new Set<string>(cases.map((c) => c.code))
+  // What one line of Nitro cannot build is refused after reading (`limits037.test.ts`).
+  const used = new Set<string>([...cases.map((c) => c.code), 'NITRO_LIMIT'])
   expect(Object.keys(DIAGNOSTICS).filter((code) => !used.has(code))).toEqual([])
   expect(codes('export interface A extends Contract { a(): bigint }\n')[0]?.code).toBe('BARE_BIGINT')
 })

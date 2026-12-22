@@ -7,19 +7,25 @@ import type { NitroLine } from '../../src/generator/emit/nitro'
 export const PKG = join(import.meta.dir, '..', '..')
 
 /**
- * The golden sets: the four samples, the wide contract with a second file, the long signatures nitrogen fails on
- * when they cross directly, the long results and non-ASCII enum values.
+ * The golden sets: the four samples, the wide contract with a second file, the types only Nitro 1.0 builds, the long
+ * signatures nitrogen fails on when they cross directly, the long results, non-ASCII enum values, `UInt64` in every position, and unions of types.
  */
 export const SETS = {
   samples: ['shop', 'orders', 'loyalty', 'back-handler'].map((n) => join(PKG, 'test', 'generator', 'samples', `${n}.contract.ts`)),
   wide: ['wide', 'extra'].map((n) => join(PKG, 'test', 'fixtures', 'wide', `${n}.contract.ts`)),
+  recent: [join(PKG, 'test', 'fixtures', 'recent', 'recent.contract.ts')],
   long: [join(PKG, 'test', 'fixtures', 'long', 'long.contract.ts')],
   returns: [join(PKG, 'test', 'fixtures', 'returns', 'returns.contract.ts')],
   accents: [join(PKG, 'test', 'fixtures', 'accents', 'accents.contract.ts')],
   names: [join(PKG, 'test', 'fixtures', 'names', 'names.contract.ts')],
+  unsigned: [join(PKG, 'test', 'fixtures', 'unsigned', 'unsigned.contract.ts')],
+  unions: [join(PKG, 'test', 'fixtures', 'unions', 'unions.contract.ts')],
 } as const
 
 export type SetName = keyof typeof SETS
+
+/** The sets with types that Nitro 0.37 cannot build, so the command refuses them there (`limits037.ts`). */
+export const ONLY_NITRO_1: ReadonlySet<SetName> = new Set(['recent', 'returns'])
 
 export function rootsUnder(base: string): OutputRoots {
   return { js: join(base, 'js'), specs: join(base, 'specs'), swift: join(base, 'swift'), kotlin: join(base, 'kotlin') }

@@ -31,7 +31,7 @@
  */
 import type { ContractModel, Member, NamedType, PrimitiveKind, StructType, TypeRef } from '../model'
 import { SPEC, escapeCppName, moduleNames } from './names'
-import { fieldPosition, losesUnionAlias, paramPosition, type Position, type Types } from './types'
+import { wireName, type Types } from './types'
 
 /** The file-name limit of the file systems nitrogen and the builds write to (APFS, ext4, NTFS): 255 bytes. */
 export const FILE_NAME_LIMIT = 255
@@ -49,40 +49,35 @@ const hybridFile = (name: string) => `Hybrid${name}Spec_cxx-Swift.hpp`
 /** The longest file nitrogen names after a struct, enum or variant (observed): `<Name>-Swift.hpp`. */
 const typeFile = (name: string) => `${name}-Swift.hpp`
 
-/** A type as nitrogen sees it in one position of a spec (named unions may have lost their alias there). */
+/** A type as nitrogen sees it. */
 export type Wire =
   | { k: 'prim'; p: PrimitiveKind | 'void' }
   | { k: 'opt'; t: Wire }
   | { k: 'arr'; t: Wire }
   | { k: 'rec'; t: Wire }
   | { k: 'struct' | 'enum'; n: string }
-  | { k: 'union'; n: string | undefined; cases: PrimitiveKind[] }
+  | { k: 'union'; n: string; cases: PrimitiveKind[] }
   | { k: 'promise'; t: Wire }
   | { k: 'cb'; ret: Wire; params: { name: string; t: Wire }[] }
 
 const VOID: Wire = { k: 'prim', p: 'void' }
 
-/** The wire form of `t` in `position` (the alias rule of `types.ts`, `Position`). */
-export function wireOf(t: TypeRef | { kind: 'void' }, position: Position, types: Types): Wire {
+/** The wire form of `t`. */
+export function wireOf(t: TypeRef | { kind: 'void' }, types: Types): Wire {
   switch (t.kind) {
     case 'void':
       return VOID
-    case 'optional': {
-      if (t.type.kind === 'named' && losesUnionAlias(position)) {
-        const u = types.get(t.type.name)
-        if (u?.kind === 'union') return { k: 'opt', t: { k: 'union', n: undefined, cases: primitiveCases(u) } }
-      }
-      return { k: 'opt', t: wireOf(t.type, 'inner', types) }
-    }
+    case 'optional':
+      return { k: 'opt', t: wireOf(t.type, types) }
     case 'array':
-      return { k: 'arr', t: wireOf(t.element, 'inner', types) }
+      return { k: 'arr', t: wireOf(t.element, types) }
     case 'record':
-      return { k: 'rec', t: wireOf(t.value, 'inner', types) }
+      return { k: 'rec', t: wireOf(t.value, types) }
     case 'named': {
       const type = types.get(t.name)
       if (type === undefined) throw new Error(`internal: the model has no type "${t.name}"`)
       if (type.kind === 'struct') return { k: 'struct', n: t.name }
-      if (type.kind === 'union') return { k: 'union', n: t.name, cases: primitiveCases(type) }
+      if (type.kind === 'union') return { k: 'union', n: wireName(t.name, types), cases: primitiveCases(type) }
       return { k: 'enum', n: t.name }
     }
     default:
@@ -104,13 +99,7 @@ type Context = 'arg' | 'param' | 'return'
 const ref = (code: string, ctx: Context) => (ctx === 'param' ? `const ${code}&` : code)
 /** The core module whose files are being predicted; `predictFileNames` sets it. */
 let M = moduleNames().core
-const SWIFT_PRIMITIVE: Record<PrimitiveKind, string> = { string: 'String', number: 'Double', boolean: 'Bool', int64: 'Int64', uint64: 'UInt64', arrayBuffer: 'ArrayBuffer' }
-const KOTLIN_PRIMITIVE: Record<PrimitiveKind, string> = { string: 'String', number: 'Double', boolean: 'Boolean', int64: 'Long', uint64: 'ULong', arrayBuffer: 'ArrayBuffer' }
 const CXX_PRIMITIVE: Record<Exclude<PrimitiveKind, 'string' | 'arrayBuffer'> | 'void', string> = { number: 'double', boolean: 'bool', int64: 'int64_t', uint64: 'uint64_t', void: 'void' }
-
-/** The name nitrogen gives a variant in Swift: its alias, or `Variant_` + the Swift case types (VariantType.ts:37-43). */
-const swiftVariantName = (w: Extract<Wire, { k: 'union' }>) => w.n ?? escapeCppName(`Variant_${w.cases.map((c) => SWIFT_PRIMITIVE[c]).join('_')}`)
-const kotlinVariantName = (w: Extract<Wire, { k: 'union' }>) => w.n ?? escapeCppName(`Variant_${w.cases.map((c) => KOTLIN_PRIMITIVE[c]).join('_')}`)
 
 /** Whether a Swift-bridged type needs a generic context (`requiresSwiftGenericContext` in swift/types/*.ts). */
 function needsGeneric(w: Wire): boolean {
@@ -137,7 +126,7 @@ function swiftCxx(w: Wire, ctx: Context, bridged: boolean): string {
     case 'enum':
       return `::${M}::${w.n}`
     case 'union':
-      return ref(`::${M}::${swiftVariantName(w)}_cxx`, ctx)
+      return ref(`::${M}::${w.n}_cxx`, ctx)
     case 'opt':
     case 'arr': {
       const raw = swiftRaw(w)
@@ -224,16 +213,8 @@ function swiftFiles(w: Wire, out: Collector, bridged = true): void {
       out.add(`${name}-Swift.cpp`)
       return swiftFiles(w.t, out, false)
     }
-    case 'union': {
-      // A named union gets its files only where its alias survives (observed: `Amount` used only as `a?: Amount`
-      // gives no `Amount` file); the anonymous form gets `Variant_<cases>`.
-      const name = swiftVariantName(w)
-      if (w.n !== undefined) return out.add(typeFile(name))
-      out.add(`${name}.swift`)
-      out.add(`${name}-Swift.hpp`)
-      out.add(`${name}-Swift.cpp`)
-      return
-    }
+    case 'union':
+      return out.add(typeFile(w.n))
     case 'promise':
       out.add(`Promise_${escapeCppName(swiftCxx(w.t, 'arg', true))}.swift`)
       return swiftFiles(w.t, out)
@@ -255,14 +236,6 @@ function androidFiles(w: Wire, out: Collector): void {
     case 'rec':
     case 'promise':
       return androidFiles(w.t, out)
-    case 'union':
-      if (w.n === undefined) {
-        const name = kotlinVariantName(w)
-        out.add(`${name}.kt`)
-        out.add(`J${name}.hpp`)
-        out.add(`J${name}.cpp`)
-      }
-      return
     case 'cb': {
       const name = `Callback_${[w.ret, ...w.params.map((p) => p.t)].map((t) => escapeCppName(cxx(t, 'arg'))).join('_')}`
       out.add(`${name}.kt`)
@@ -307,8 +280,8 @@ export interface ProvidedShape {
 export function providedFunction(m: CallMember, shape: ProvidedShape, types: Types): Wire {
   const params = shape.arguments
     ? [{ name: SPEC.argumentParameter, t: { k: 'struct', n: shape.arguments.name } as Wire }]
-    : m.parameters.map((p) => ({ name: p.name, t: wireOf(p.type, 'callbackParam', types) }))
-  const result: Wire = shape.result ? { k: 'struct', n: shape.result.name } : m.kind === 'voidCall' ? VOID : wireOf(m.result, m.kind === 'promiseCall' ? 'promiseResult' : 'callbackResult', types)
+    : m.parameters.map((p) => ({ name: p.name, t: wireOf(p.type, types) }))
+  const result: Wire = shape.result ? { k: 'struct', n: shape.result.name } : m.kind === 'voidCall' ? VOID : wireOf(m.result, types)
   const ret: Wire = m.kind === 'promiseCall' ? { k: 'promise', t: result } : result
   return { k: 'cb', ret, params }
 }
@@ -329,8 +302,8 @@ const valueListener = (member: string, t: Wire, position: 'host' | 'provided'): 
 export function providedValueFunctions(m: Extract<Member, { kind: 'value' }>, shape: ProvidedShape, types: Types): Wire[] {
   const struct: Wire | undefined = shape.value ? { k: 'struct', n: shape.value.name } : undefined
   return [
-    { k: 'cb', ret: struct ?? wireOf(m.type, 'callbackResult', types), params: [] },
-    valueListener(m.name, struct ?? wireOf(m.type, 'callbackParam', types), 'provided'),
+    { k: 'cb', ret: struct ?? wireOf(m.type, types), params: [] },
+    valueListener(m.name, struct ?? wireOf(m.type, types), 'provided'),
   ]
 }
 
@@ -344,20 +317,20 @@ export function providedValueFiles(m: Extract<Member, { kind: 'value' }>, shape:
 function memberFiles(contract: ContractModel, m: Member, shapes: ReadonlyMap<string, ProvidedShape>, types: Types, out: Collector): void {
   if (m.kind === 'value') {
     // Host class: getter (no specialisation) and listener taking a callback; provider struct: getter and listener.
-    rawFiles(wireOf(m.type, 'result', types), out)
-    typeFiles(valueListener(m.name, wireOf(m.type, 'callbackParam', types), 'host'), out)
+    rawFiles(wireOf(m.type, types), out)
+    typeFiles(valueListener(m.name, wireOf(m.type, types), 'host'), out)
     for (const w of providedValueFunctions(m, shapes.get(m.name) ?? {}, types)) typeFiles(w, out)
     return
   }
-  for (const p of m.parameters) rawFiles(wireOf(p.type, paramPosition(p), types), out)
-  if (m.kind === 'syncCall') rawFiles(wireOf(m.result, 'result', types), out)
-  if (m.kind === 'promiseCall') typeFiles({ k: 'promise', t: wireOf(m.result, 'promiseResult', types) }, out)
+  for (const p of m.parameters) rawFiles(wireOf(p.type, types), out)
+  if (m.kind === 'syncCall') rawFiles(wireOf(m.result, types), out)
+  if (m.kind === 'promiseCall') typeFiles({ k: 'promise', t: wireOf(m.result, types) }, out)
   typeFiles(providedFunction(m, shapes.get(m.name) ?? {}, types), out)
 }
 
 /** A struct field is not a bridged position (observed: the field `nested: Blob[]` gives no container). */
 function structFiles(type: StructType, types: Types, out: Collector): void {
-  for (const f of type.fields) rawFiles(wireOf(f.type, fieldPosition(f), types), out)
+  for (const f of type.fields) rawFiles(wireOf(f.type, types), out)
   out.add(typeFile(type.name))
 }
 
@@ -396,7 +369,7 @@ export function predictFileNames(contracts: readonly ContractModel[], types: Typ
   return [...root.files.values()]
 }
 
-/** The exactly predicted names (callbacks, promises, containers, records, variants), for the comparison test. */
-export const isExactFamily = (name: string) => /^(J?Callback_|Promise_|SwiftContainer_|Record_|J?Variant_)/.test(name)
+/** The exactly predicted names (callbacks, promises, containers, records), for the comparison test. */
+export const isExactFamily = (name: string) => /^(J?Callback_|Promise_|SwiftContainer_|Record_)/.test(name)
 
 export const byteLength = (name: string) => Buffer.byteLength(name, 'utf8')

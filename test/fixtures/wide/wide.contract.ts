@@ -1,9 +1,9 @@
-// Every shape the reader accepts, in every position the emitters treat differently. Members keep few parameters:
+// The shapes both lines of Nitro build, in every position the emitters treat differently. Members keep few parameters:
 // nitrogen names a Swift file after each React-provided signature and fails past 255 bytes.
 import type { Contract, Int64, UInt64, Value } from '@gamitolab/contracts'
 import type { Money } from './extra.contract'
 
-export type Kind = 'in-store' | 'home delivery' | '3d' | 'class'
+export type Kind = 'in-store' | 'home delivery' | 'class'
 export enum Level {
   Low = 0,
   High = 5,
@@ -16,10 +16,8 @@ export type Item = {
   count: number
   big: Int64
   ubig: UInt64
-  flags: boolean[]
   bigs: Int64[]
-  ubigs: UInt64[]
-  scores: Record<string, number[]>
+  scores: Record<string, number>
   kind: Kind
   level: Level
   amount: Amount
@@ -39,7 +37,7 @@ export interface Wide extends Contract {
   optionalResult(): Amount | undefined
   optionalKind(): Kind | undefined
   bytes(data: ArrayBuffer): ArrayBuffer
-  numbers(a: number[], b: Int64[], c: UInt64[]): Record<string, boolean>
+  numbers(a: number[], b: Int64[]): Record<string, boolean>
   later(level: Level): Promise<Amount | undefined>
   laterItems(): Promise<Item[]>
   nothing(): Promise<void>

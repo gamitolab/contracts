@@ -1,0 +1,89 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Analytics",
+      "source": "../../../unions/unions.contract.ts",
+      "hash": "6f0dfa3fea82f574ae6d02520902e2ead77dc870748bfa7a10538c50f392f356"
+    },
+    {
+      "name": "Unions",
+      "source": "../../../unions/unions.contract.ts",
+      "hash": "45348bfd4faa168e1c7a7061a40ede80266a909165da19d69dd639db8b3f5dc2"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "9efffa443914d72930d202ccd980be4232131ec84d5d2940c965b1fef6afd95d"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "c19bba2400a7c5c996c9b7a43f11378e6d5c0ea65c982a30bad29d778a71a74d"
+    },
+    {
+      "path": "../js/unions.contract.generated.ts",
+      "sha256": "04ba2475a37f96fa37d4ccea0501c7e696b507ba63ea00cf33b390ee3b3fd8b8"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridAnalytics.kt",
+      "sha256": "41e289c0dbf12979cf63465263cde7420e3e5e6f9deb7d4dc8619cb82b5a2513"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "9fb20dda4ce85180d98afd662995743fc51838e9bbc3e5da300e5dbf813c194a"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridUnions.kt",
+      "sha256": "a4aead606c1c97e0dd8315a66664af6be4cd3bbc3c6a03edc424109f64899772"
+    },
+    {
+      "path": "../kotlin/facade/appcontracts/Analytics.kt",
+      "sha256": "afa7e09efa65561264b9558dd39027ca7951e415c3d4a5920e36e95b2115efee"
+    },
+    {
+      "path": "../kotlin/facade/appcontracts/Unions.kt",
+      "sha256": "6ce67dfd4b0e01fb73d6b1748c021d8fd966c6d116e6a98663ce488456a9147a"
+    },
+    {
+      "path": "../swift/core/HybridAnalytics.swift",
+      "sha256": "b150a86a138ea564cb9a5bdd2b85797cc1a3aa7d857215440b2349966e9ca76f"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "d771957fe2b4be367504dc3b49c5f8d95f27c12757e23fbe588db2b14ed5ce63"
+    },
+    {
+      "path": "../swift/core/HybridUnions.swift",
+      "sha256": "50cc18b5bc7c0c05c59aca81fcf457dc0a7bbc12a4338a59aa2d32feaa276c8f"
+    },
+    {
+      "path": "../swift/facade/Analytics.swift",
+      "sha256": "e6ef7c536e6f2a14e3079f36a116d03fc34b3dcb3a3bae1947327579613e705a"
+    },
+    {
+      "path": "../swift/facade/Exports.swift",
+      "sha256": "7dc451c6bbe0bc7435d71b42ad3d54510d381542261b7f2e650adf5b673c412b"
+    },
+    {
+      "path": "../swift/facade/Unions.swift",
+      "sha256": "bcc51f7d854495f08c730b1ac97b5a87315e9067a83e8465e1f86d2031b62ec6"
+    },
+    {
+      "path": "Analytics.nitro.ts",
+      "sha256": "4a82796c4ed0a9d8b66477d8d7974a41812d796acbed930985721183588f52e4"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "70ff2d0dce916d024fb6cf465bf1f894578e7547a2dc66e931be005013ab218c"
+    },
+    {
+      "path": "Unions.nitro.ts",
+      "sha256": "c7b23fc8c42a249180c015494d320c9756892c5292192e5f05a9c97bffdeba35"
+    }
+  ]
+}

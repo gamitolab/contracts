@@ -1,0 +1,64 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Unsigned",
+      "source": "../../../unsigned/unsigned.contract.ts",
+      "hash": "5413c83f76a41b0db879272f99796d6294296bb58e01c1554e71f293012078d9"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "67f035c0d2a304b30e659f2faf0b66f45f8366cbfea1def58edb992c2bca3818"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "7af3cd848ec5f98e45211e7d11fbbde9189c68e28e125c4226c7baf4cc24ad04"
+    },
+    {
+      "path": "../js/unsigned.contract.generated.ts",
+      "sha256": "8239f4bca6f46eba88edc214d0e669189b8980063a2e39694b37bd11a18e8175"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "0f2ee4a106349d046bbfb7e16d77b5b57a3ceb2565d82affe758dac725bda6ea"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridUnsigned.kt",
+      "sha256": "c03b910938dea0d45d2f441d892421f78b7c8895de6d865a2f19fcb42ae98d93"
+    },
+    {
+      "path": "../kotlin/facade/appcontracts/Unsigned.kt",
+      "sha256": "4449830277d2d4368b824f8b7857ced587c7d9f11276e3ff6b817b7582a444ba"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "56fb36d0e385cc69599674ffff9edef9b0dc341fa2d6c4d986eba3aa946a11d5"
+    },
+    {
+      "path": "../swift/core/HybridUnsigned.swift",
+      "sha256": "bf03929a78cdefb7bc0ca66ee9bbd542279ad09be8161ffd971263ec903d6992"
+    },
+    {
+      "path": "../swift/facade/Exports.swift",
+      "sha256": "84d80d74d277d68e937592a7ea806732d08ffb1b99b89e345a45552c1664f04e"
+    },
+    {
+      "path": "../swift/facade/Unsigned.swift",
+      "sha256": "0b1aef64189df0841a0485ea43c4916a1da975ac0b2f76e15c567a1d739cfb07"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "5a2d857758a5f030a56a6d4e0b39eae8f29e1b0490a04b2126e5f123b84514db"
+    },
+    {
+      "path": "Unsigned.nitro.ts",
+      "sha256": "500abeb762747e7ccce79e51f8bcbedf08ded90aea81ffba0be613da8b2e20bf"
+    }
+  ]
+}

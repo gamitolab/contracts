@@ -5,7 +5,7 @@
  */
 import type { ContractModel, Member, NamedType, Parameter, PrimitiveKind } from '../model'
 import { SPEC } from './names'
-import { specType, usesKinds, type Types } from './types'
+import { listened, SpecTypes, usesKinds, wireName, type Types } from './types'
 import { shapeStructs, type ProvidedShape } from './wire'
 
 export interface SpecContext {
@@ -19,60 +19,61 @@ export interface SpecContext {
   shapes: ReadonlyMap<string, ProvidedShape>
 }
 
-const params = (parameters: readonly Parameter[]) =>
-  parameters.map((p) => (p.questionToken && p.type.kind === 'optional' ? `${p.name}?: ${specType(p.type.type)}` : `${p.name}: ${specType(p.type)}`)).join(', ')
+const params = (parameters: readonly Parameter[], spec: SpecTypes) => parameters.map((p) => spec.field(p)).join(', ')
 
 /** The members of the host class, one line each (`Value<T>` becomes a getter and a listener). */
-export function hostMemberLines(member: Member): string[] {
+export function hostMemberLines(member: Member, spec: SpecTypes): string[] {
   switch (member.kind) {
     case 'syncCall':
-      return [`${member.name}(${params(member.parameters)}): ${specType(member.result)}`]
+      return [`${member.name}(${params(member.parameters, spec)}): ${spec.type(member.result)}`]
     case 'promiseCall':
-      return [`${member.name}(${params(member.parameters)}): Promise<${member.result.kind === 'void' ? 'void' : specType(member.result)}>`]
+      return [`${member.name}(${params(member.parameters, spec)}): Promise<${member.result.kind === 'void' ? 'void' : spec.type(member.result)}>`]
     case 'voidCall':
-      return [`${member.name}(${params(member.parameters)}): void`]
-    case 'value': {
-      const t = specType(member.type)
+      return [`${member.name}(${params(member.parameters, spec)}): void`]
+    case 'value':
       return [
-        `${SPEC.valueGetter(member.name)}(): ${t}`,
-        `${SPEC.valueListener(member.name)}(${SPEC.listenerParameter}: (${member.name}: ${t}) => void): ${SPEC.valueSubscription}`,
+        `${SPEC.valueGetter(member.name)}(): ${spec.type(member.type)}`,
+        `${SPEC.valueListener(member.name)}(${SPEC.listenerParameter}: (${member.name}: ${spec.type(listened(member.type, spec.types))}) => void): ${SPEC.valueSubscription}`,
       ]
-    }
   }
 }
 
 /** The fields of the React provider struct, one function-typed field per member, in its wire shape. */
-export function providerFieldLines(member: Member, shape: ProvidedShape = {}): string[] {
+export function providerFieldLines(member: Member, shape: ProvidedShape, spec: SpecTypes): string[] {
   if (member.kind === 'value') {
-    const t = shape.value?.name ?? specType(member.type)
+    const t = shape.value?.name ?? spec.type(member.type)
     return [
       `${SPEC.valueGetter(member.name)}: () => ${t}`,
       `${SPEC.valueListener(member.name)}: (${SPEC.listenerParameter}: (${member.name}: ${t}) => void) => ${SPEC.valueSubscription}`,
     ]
   }
-  const ps = shape.arguments ? `${SPEC.argumentParameter}: ${shape.arguments.name}` : params(member.parameters)
+  const ps = shape.arguments ? `${SPEC.argumentParameter}: ${shape.arguments.name}` : params(member.parameters, spec)
   switch (member.kind) {
     case 'syncCall':
-      return [`${member.name}: (${ps}) => ${shape.result?.name ?? specType(member.result)}`]
+      return [`${member.name}: (${ps}) => ${shape.result?.name ?? spec.type(member.result)}`]
     case 'promiseCall':
-      return [`${member.name}: (${ps}) => Promise<${member.result.kind === 'void' ? 'void' : (shape.result?.name ?? specType(member.result))}>`]
+      return [`${member.name}: (${ps}) => Promise<${member.result.kind === 'void' ? 'void' : (shape.result?.name ?? spec.type(member.result))}>`]
     case 'voidCall':
       return [`${member.name}: (${ps}) => void`]
   }
 }
 
-export function typeDeclaration(type: NamedType): string[] {
+export function typeDeclaration(type: NamedType, spec: SpecTypes): string[] {
   switch (type.kind) {
     case 'struct':
-      return [`export type ${type.name} = {`, ...type.fields.map((f) => `  ${f.name}${f.questionToken && f.type.kind === 'optional' ? `?: ${specType(f.type.type)}` : `: ${specType(f.type)}`}`), '}']
+      return [`export type ${type.name} = {`, ...type.fields.map((f) => `  ${spec.field(f)}`), '}']
     case 'stringEnum':
       return [`export type ${type.name} = ${type.values.map((v) => `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`).join(' | ')}`]
     case 'numericEnum':
       return [`export enum ${type.name} {`, ...type.members.map((m) => `  ${m.name} = ${m.value},`), '}']
     case 'union':
-      return [`export type ${type.name} = ${type.cases.map(specType).join(' | ')}`]
+      return [`export type ${type.name} = ${type.cases.map((c) => spec.type(c)).join(' | ')}`]
   }
 }
+
+/** The types of a contract that its own spec declares; the others come from the spec of their contract. */
+export const ownTypes = (contract: ContractModel, ctx: SpecContext) =>
+  contract.types.filter((t) => ctx.owner.get(t.name) === contract.name && wireName(t.name, ctx.types) === t.name)
 
 /** The import lines of a contract's spec: Nitro's types, the value subscription, and types other contracts declare. */
 export function specImports(contract: ContractModel, ctx: SpecContext, nitroImport: (integers: readonly string[]) => string): string[] {
@@ -89,9 +90,9 @@ export function specImports(contract: ContractModel, ctx: SpecContext, nitroImpo
   if (contract.members.some((m) => m.kind === 'value')) lines.push(`import type { ${SPEC.valueSubscription} } from './${SPEC.registryFile.replace(/\.ts$/, '')}'`)
   // Types declared in another contract's spec file, by file.
   const imported = new Map<string, string[]>()
-  for (const t of contract.types) {
-    const owner = ctx.owner.get(t.name)!
-    if (owner !== contract.name) imported.set(owner, [...(imported.get(owner) ?? []), t.name])
+  for (const name of new Set(contract.types.map((t) => wireName(t.name, ctx.types)))) {
+    const owner = ctx.owner.get(name)!
+    if (owner !== contract.name) imported.set(owner, [...(imported.get(owner) ?? []), name])
   }
   for (const [owner, names] of [...imported].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import type { ${[...names].sort().join(', ')} } from './${SPEC.specFile(owner).replace(/\.ts$/, '')}'`)
@@ -105,28 +106,32 @@ const decorators = (hybridClass: string) => [
 ]
 
 export function contractSpec(contract: ContractModel, source: string, ctx: SpecContext): string {
-  const own = contract.types.filter((t) => ctx.owner.get(t.name) === contract.name)
-  const lines = [ctx.header(source), ...specImports(contract, ctx, (integers) => `import { ${['Android', 'iOS', 'type HybridObject', ...integers.map((i) => `type ${i}`)].join(', ')} } from '${ctx.nitro}'`)]
-  lines.push('', `export * from '#nitro/${SPEC.hostClass(contract.name)}'`)
-  for (const t of own) lines.push('', ...typeDeclaration(t))
-  const generated = shapeStructs(ctx.shapes)
-  if (generated.length > 0) lines.push('', '/** The argument, result and value structs of members provided from JS. */')
-  for (const [i, t] of generated.entries()) lines.push(...(i === 0 ? [] : ['']), ...typeDeclaration(t))
-  lines.push(
+  const spec = new SpecTypes(ctx.types)
+  const own = ownTypes(contract, ctx).flatMap((t) => ['', ...typeDeclaration(t, spec)])
+  const generated = shapeStructs(ctx.shapes).flatMap((t, i) => ['', ...(i === 0 ? ['/** The argument, result and value structs of members provided from JS. */'] : []), ...typeDeclaration(t, spec)])
+  const host = contract.members.flatMap((m) => hostMemberLines(m, spec)).map((l) => `  ${l}`)
+  const provider = contract.members.flatMap((m) => providerFieldLines(m, ctx.shapes.get(m.name) ?? {}, spec)).map((l) => `  ${l}`)
+  return [
+    ctx.header(source),
+    ...specImports(contract, ctx, (integers) => `import { ${['Android', 'iOS', 'type HybridObject', ...integers.map((i) => `type ${i}`)].join(', ')} } from '${ctx.nitro}'`),
+    '',
+    `export * from '#nitro/${SPEC.hostClass(contract.name)}'`,
+    ...own,
+    ...spec.declarations().flatMap((line) => ['', line]),
+    ...generated,
     '',
     `/** \`${contract.name}\` provided by the host and consumed from JS. */`,
     ...decorators(SPEC.hostClass(contract.name)),
     `export declare class ${SPEC.hostClass(contract.name)} extends HybridObject {`,
-    ...contract.members.flatMap(hostMemberLines).map((l) => `  ${l}`),
+    ...host,
     '}',
     '',
     `/** \`${contract.name}\` provided from JS: the functions native stores and calls. */`,
     `export type ${SPEC.providerStruct(contract.name)} = {`,
-    ...contract.members.flatMap((m) => providerFieldLines(m, ctx.shapes.get(m.name))).map((l) => `  ${l}`),
+    ...provider,
     '}',
     '',
-  )
-  return lines.join('\n')
+  ].join('\n')
 }
 
 export function registrySpec(contracts: readonly ContractModel[], header: string, nitro: string): string {

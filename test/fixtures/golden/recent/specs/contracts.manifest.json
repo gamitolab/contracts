@@ -1,0 +1,64 @@
+{
+  "generator": "contracts",
+  "version": {
+    "canonicalForm": 1,
+    "emitter": 1
+  },
+  "contracts": [
+    {
+      "name": "Recent",
+      "source": "../../../recent/recent.contract.ts",
+      "hash": "400b2be676481f3c811efd8b8e36e11851e876afafafef745ce460a1acd34ea1"
+    }
+  ],
+  "files": [
+    {
+      "path": "../js/recent.contract.generated.ts",
+      "sha256": "93369608c9fe2df3459e0f642965261aa2c39a91c9a7f216dc822c8eb6580f91"
+    },
+    {
+      "path": "../js/registry.d.ts",
+      "sha256": "c9faf3ef55a9b5a3ebd9f65f17e229191dd343a76ea99da481524840a3dff28a"
+    },
+    {
+      "path": "../js/registry.js",
+      "sha256": "a0eddb328a2425bc026d12e7b2f319f109686eadfb12849bdc60cd853a057f79"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
+      "sha256": "aeb8b18dfee3dfec473c55be79ed17e5f7c41f9076a3696a0cc7541ec17cb3ed"
+    },
+    {
+      "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridRecent.kt",
+      "sha256": "02cbf57620586135d6088f41d1c51ea0323791523c92df6aef7fc89ff2568a2f"
+    },
+    {
+      "path": "../kotlin/facade/appcontracts/Recent.kt",
+      "sha256": "8928fe0de4824c5ff7410799ac64c2ccfb7364c4beb052321d51f21538ce988a"
+    },
+    {
+      "path": "../swift/core/HybridContracts.swift",
+      "sha256": "fc78b377819b82e36ebed640220e72a1fc848fd1a000d5d289d7a4121d8d91b5"
+    },
+    {
+      "path": "../swift/core/HybridRecent.swift",
+      "sha256": "2cc2dd93ffc6faa2d5a1c8b385053c3549ec3e7f83cdc704ce5e0bbf17082c23"
+    },
+    {
+      "path": "../swift/facade/Exports.swift",
+      "sha256": "479e086a3e98c1344104ce399fdcd7522f4dbc7a777bce303445bbba746c94ad"
+    },
+    {
+      "path": "../swift/facade/Recent.swift",
+      "sha256": "bbca8ed9d962027751712c53d718e18a6dea29ede92b2e378d2b47bb84c1f972"
+    },
+    {
+      "path": "Contracts.nitro.ts",
+      "sha256": "0ee724b9309352ab0c5b210db0e17ef465ef34c7e6e0bc54f81c02efdf287bc0"
+    },
+    {
+      "path": "Recent.nitro.ts",
+      "sha256": "fb4b61d3e7152f7216a64f78e7265cc07c6fb82fee38b9e80d9b2f549f6f7e70"
+    }
+  ]
+}

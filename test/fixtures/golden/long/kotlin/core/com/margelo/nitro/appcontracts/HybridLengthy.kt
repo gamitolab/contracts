@@ -10,8 +10,8 @@ import com.gamitolab.contracts.InternalContractsApi
 
 /** `Lengthy` as JS sees it: every call goes through `LengthyConsumer`, so it reaches whoever provides `Lengthy` now. */
 class HybridLengthy internal constructor(private val consumer: appcontracts.LengthyConsumer) : HybridLengthySpec() {
-  override fun options(note: String?, amount: Variant_String_Double?, kind: Kind?): Kind? {
-    val amountArg = amount?.let { toFacadeAmountVariant(it) }
+  override fun options(note: String?, amount: Amount?, kind: Kind?): Kind? {
+    val amountArg = amount?.let { toFacadeAmount(it) }
     val kindArg = kind?.let { toFacadeKind(it) }
     return ContractCore.fromJS(appcontracts.Lengthy, "options") { consumer.options(note, amountArg, kindArg) }?.let { toWireKind(it) }
   }
@@ -35,7 +35,7 @@ class HybridLengthy internal constructor(private val consumer: appcontracts.Leng
       val js = ContractCore.scriptThread()
       val functions = appcontracts.LengthyFunctions(
         options = { note, amount, kind ->
-          ContractCore.callJS(js, appcontracts.Lengthy, "options") { provider.options.callSync(LengthyOptionsArguments(note, amount?.let { toWireAmountVariant(it) }, kind?.let { toWireKind(it) })).value?.let { toFacadeKind(it) } }
+          ContractCore.callJS(js, appcontracts.Lengthy, "options") { provider.options.callSync(LengthyOptionsArguments(note, amount?.let { toWireAmount(it) }, kind?.let { toWireKind(it) })).value?.let { toFacadeKind(it) } }
         },
         everything = { item, items, byName ->
           ContractCore.callJS(js, appcontracts.Lengthy, "everything") { toFacadeItem(provider.everything.callSync(LengthyEverythingArguments(toWireItem(item), items.map { toWireItem(it) }.toTypedArray(), byName.mapValues { toWireItem(it.value) }))) }
@@ -46,18 +46,18 @@ class HybridLengthy internal constructor(private val consumer: appcontracts.Leng
   }
 }
 
-private fun toFacadeAmountVariant(value: Variant_String_Double): appcontracts.Amount = when (value) {
-    is Variant_String_Double.First -> appcontracts.Amount.StringValue(value.value)
-    is Variant_String_Double.Second -> appcontracts.Amount.NumberValue(value.value)
+private fun toFacadeAmount(value: Amount): appcontracts.Amount = when (value) {
+    is Amount.First -> appcontracts.Amount.StringValue(value.value)
+    is Amount.Second -> appcontracts.Amount.NumberValue(value.value)
   }
 private fun toFacadeItem(value: Item): appcontracts.Item = appcontracts.Item(value.label)
 private fun toFacadeKind(value: Kind): appcontracts.Kind = when (value) {
     Kind.IN_STORE -> appcontracts.Kind.IN_STORE
     Kind.HOME -> appcontracts.Kind.HOME
   }
-private fun toWireAmountVariant(value: appcontracts.Amount): Variant_String_Double = when (value) {
-    is appcontracts.Amount.StringValue -> Variant_String_Double.First(value.value)
-    is appcontracts.Amount.NumberValue -> Variant_String_Double.Second(value.value)
+private fun toWireAmount(value: appcontracts.Amount): Amount = when (value) {
+    is appcontracts.Amount.StringValue -> Amount.First(value.value)
+    is appcontracts.Amount.NumberValue -> Amount.Second(value.value)
   }
 private fun toWireItem(value: appcontracts.Item): Item = Item(value.label)
 private fun toWireKind(value: appcontracts.Kind): Kind = when (value) {

@@ -27,8 +27,8 @@ final class HybridWide: HybridWideSpec {
     return try result.mapValues { try toWireItem($0) }
   }
 
-  func options(note: String?, amount: Variant_String_Double?) throws -> Bool {
-    let amount = amount.map { toFacadeAmountVariant($0) }
+  func options(note: String?, amount: Amount?) throws -> Bool {
+    let amount = amount.map { toFacadeAmount($0) }
     let consumer = self.consumer
     let result = try ContractCore.fromJS(AppContracts.Wide.self, member: "options") { try consumer.options(note: note, amount: amount) }
     return result
@@ -59,18 +59,18 @@ final class HybridWide: HybridWideSpec {
     return try ArrayBuffer.copy(data: result)
   }
 
-  func numbers(a: [Double], b: [Int64], c: [UInt64]) throws -> Dictionary<String, Bool> {
+  func numbers(a: [Double], b: [Int64]) throws -> Dictionary<String, Bool> {
     let consumer = self.consumer
-    let result = try ContractCore.fromJS(AppContracts.Wide.self, member: "numbers") { try consumer.numbers(a: a, b: b, c: c) }
+    let result = try ContractCore.fromJS(AppContracts.Wide.self, member: "numbers") { try consumer.numbers(a: a, b: b) }
     return result
   }
 
-  func later(level: Level) throws -> any Promise<Variant_String_Double?> {
+  func later(level: Level) throws -> any Promise<Amount?> {
     let level = toFacadeLevel(level)
     let consumer = self.consumer
     return .async { @MainActor in
       let result = try await consumer.later(level: level)
-      return result.map { toWireAmountVariant($0) }
+      return result.map { toWireAmount($0) }
     }
   }
 
@@ -113,9 +113,9 @@ final class HybridWide: HybridWideSpec {
     return value.map { toWireAmount($0) }
   }
 
-  func addOnMaybeChangedListener(listener: any Callback<(Variant_String_Double?), Void>) throws -> ValueSubscription {
+  func addOnMaybeChangedListener(listener: any Callback<(Amount?), Void>) throws -> ValueSubscription {
     let subscription = try ContractCore.listenFromJS(consumer.maybe) { value in
-      listener.callAndForget(value.map { toWireAmountVariant($0) })
+      listener.callAndForget(value.map { toWireAmount($0) })
     }
     return ValueSubscription(remove: .native { subscription.remove() })
   }
@@ -161,13 +161,13 @@ final class HybridWide: HybridWideSpec {
         try ContractCore.callJS(js, AppContracts.Wide.self, member: "byName") { try provider.byName.callSync(WideByNameArguments(items: try items.mapValues { try toWireItem($0) })).mapValues { toFacadeItem($0) } }
       },
       options: { note, amount in
-        try ContractCore.callJS(js, AppContracts.Wide.self, member: "options") { try provider.options.callSync(WideOptionsArguments(note: note, amount: amount.map { toWireAmountVariant($0) })) }
+        try ContractCore.callJS(js, AppContracts.Wide.self, member: "options") { try provider.options.callSync(WideOptionsArguments(note: note, amount: amount.map { toWireAmount($0) })) }
       },
       optionalKindParameter: { kind in
         try ContractCore.sendToJS(js, AppContracts.Wide.self, member: "optionalKindParameter") { try provider.optionalKindParameter.callSync(kind.map { toWireKind($0) }) }
       },
       optionalResult: {
-        try ContractCore.callJS(js, AppContracts.Wide.self, member: "optionalResult") { try provider.optionalResult.callSync().map { toFacadeAmountVariant($0) } }
+        try ContractCore.callJS(js, AppContracts.Wide.self, member: "optionalResult") { try provider.optionalResult.callSync().map { toFacadeAmount($0) } }
       },
       optionalKind: {
         try ContractCore.callJS(js, AppContracts.Wide.self, member: "optionalKind") { try provider.optionalKind.callSync().map { toFacadeKind($0) } }
@@ -175,8 +175,8 @@ final class HybridWide: HybridWideSpec {
       bytes: { data in
         try ContractCore.callJS(js, AppContracts.Wide.self, member: "bytes") { try provider.bytes.callSync(try ArrayBuffer.copy(data: data)).toData(copyIfNeeded: true) }
       },
-      numbers: { a, b, c in
-        try ContractCore.callJS(js, AppContracts.Wide.self, member: "numbers") { try provider.numbers.callSync(WideNumbersArguments(a: a, b: b, c: c)) }
+      numbers: { a, b in
+        try ContractCore.callJS(js, AppContracts.Wide.self, member: "numbers") { try provider.numbers.callSync(WideNumbersArguments(a: a, b: b)) }
       },
       later: { level in
         try await ContractCore.awaitJS(js, AppContracts.Wide.self, member: "later") { answer in
@@ -242,12 +242,6 @@ fileprivate func toFacadeAmount(_ value: Amount) -> AppContracts.Amount {
   case .second(let inner): return .number(inner)
   }
 }
-fileprivate func toFacadeAmountVariant(_ value: Variant_String_Double) -> AppContracts.Amount {
-  switch value {
-  case .first(let inner): return .string(inner)
-  case .second(let inner): return .number(inner)
-  }
-}
 fileprivate func toFacadeBlob(_ value: Blob) -> AppContracts.Blob {
   AppContracts.Blob(bytes: value.bytes.toData(copyIfNeeded: true), tag: value.tag)
 }
@@ -258,7 +252,7 @@ fileprivate func toFacadeFlag(_ value: Flag) -> AppContracts.Flag {
   }
 }
 fileprivate func toFacadeItem(_ value: Item) -> AppContracts.Item {
-  AppContracts.Item(label: value.label, count: value.count, big: value.big, ubig: value.ubig, flags: value.flags, bigs: value.bigs, ubigs: value.ubigs, scores: value.scores, kind: toFacadeKind(value.kind), level: toFacadeLevel(value.level), amount: toFacadeAmount(value.amount), maybeAmount: value.maybeAmount.map { toFacadeAmountVariant($0) }, maybeKind: value.maybeKind.map { toFacadeKind($0) }, amountOrNothing: value.amountOrNothing.map { toFacadeAmount($0) }, blob: toFacadeBlob(value.blob), price: toFacadeMoney(value.price), nested: value.nested.map { toFacadeBlob($0) })
+  AppContracts.Item(label: value.label, count: value.count, big: value.big, ubig: value.ubig, bigs: value.bigs, scores: value.scores, kind: toFacadeKind(value.kind), level: toFacadeLevel(value.level), amount: toFacadeAmount(value.amount), maybeAmount: value.maybeAmount.map { toFacadeAmount($0) }, maybeKind: value.maybeKind.map { toFacadeKind($0) }, amountOrNothing: value.amountOrNothing.map { toFacadeAmount($0) }, blob: toFacadeBlob(value.blob), price: toFacadeMoney(value.price), nested: value.nested.map { toFacadeBlob($0) })
 }
 fileprivate func toFacadeKind(_ value: Kind) -> AppContracts.Kind {
   AppContracts.Kind(rawValue: value.stringValue)!
@@ -275,12 +269,6 @@ fileprivate func toWireAmount(_ value: AppContracts.Amount) -> Amount {
   case .number(let inner): return .second(inner)
   }
 }
-fileprivate func toWireAmountVariant(_ value: AppContracts.Amount) -> Variant_String_Double {
-  switch value {
-  case .string(let inner): return .first(inner)
-  case .number(let inner): return .second(inner)
-  }
-}
 fileprivate func toWireBlob(_ value: AppContracts.Blob) throws -> Blob {
   Blob(bytes: try ArrayBuffer.copy(data: value.bytes), tag: value.tag)
 }
@@ -291,7 +279,7 @@ fileprivate func toWireFlag(_ value: AppContracts.Flag) -> Flag {
   }
 }
 fileprivate func toWireItem(_ value: AppContracts.Item) throws -> Item {
-  Item(label: value.label, count: value.count, big: value.big, ubig: value.ubig, flags: value.flags, bigs: value.bigs, ubigs: value.ubigs, scores: value.scores, kind: toWireKind(value.kind), level: toWireLevel(value.level), amount: toWireAmount(value.amount), maybeAmount: value.maybeAmount.map { toWireAmountVariant($0) }, maybeKind: value.maybeKind.map { toWireKind($0) }, amountOrNothing: value.amountOrNothing.map { toWireAmount($0) }, blob: try toWireBlob(value.blob), price: toWireMoney(value.price), nested: try value.nested.map { try toWireBlob($0) })
+  Item(label: value.label, count: value.count, big: value.big, ubig: value.ubig, bigs: value.bigs, scores: value.scores, kind: toWireKind(value.kind), level: toWireLevel(value.level), amount: toWireAmount(value.amount), maybeAmount: value.maybeAmount.map { toWireAmount($0) }, maybeKind: value.maybeKind.map { toWireKind($0) }, amountOrNothing: value.amountOrNothing.map { toWireAmount($0) }, blob: try toWireBlob(value.blob), price: toWireMoney(value.price), nested: try value.nested.map { try toWireBlob($0) })
 }
 fileprivate func toWireKind(_ value: AppContracts.Kind) -> Kind {
   Kind(fromString: value.rawValue)!

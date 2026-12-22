@@ -8,11 +8,38 @@ import { enumEntryName, KOTLIN, SPEC, SWIFT } from './names'
 import type { NitroLine } from './nitro'
 
 /** The named types of a module, by name, as the line of Nitro it is written for sees them (1.0 when it says none). */
-export type Types = ReadonlyMap<string, NamedType> & { readonly line?: NitroLine }
+export type Types = ReadonlyMap<string, NamedType> & { readonly line?: NitroLine; readonly wireNames?: ReadonlyMap<string, string> }
+
+/**
+ * Nitrogen numbers the cases of a union in an order of its own (`compareLooselyness`): a text and a number go last,
+ * the hardest ones to tell apart in JavaScript, and the others stay as they were declared.
+ */
+const looseness = (type: TypeRef) => (type.kind === 'string' || type.kind === 'number' ? 1 : 0)
+
+/**
+ * Unions of the same types are one type in C++, and nitrogen names what it writes for a callback after C++: with a name
+ * each, the file of the second one replaces the file of the first. So in the Nitro files they all have one name, the
+ * first of theirs, and the adapters convert each one to and from it.
+ */
+function unionNames(types: readonly NamedType[]): Map<string, string> {
+  const first = new Map<string, string>()
+  const names = new Map<string, string>()
+  for (const t of [...types].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (t.kind !== 'union') continue
+    const cases = t.cases.map((c) => c.kind).join()
+    if (!first.has(cases)) first.set(cases, t.name)
+    names.set(t.name, first.get(cases)!)
+  }
+  return names
+}
 
 export function typeIndex(types: readonly NamedType[], line: NitroLine = '1.0'): Types {
-  return Object.assign(new Map(types.map((t) => [t.name, t])), { line })
+  const seen = types.map((t): NamedType => (t.kind === 'union' ? { ...t, cases: [...t.cases].sort((a, b) => looseness(a) - looseness(b)) } : t))
+  return Object.assign(new Map(seen.map((t) => [t.name, t])), { line, wireNames: unionNames(seen) })
 }
+
+/** The name of a type in the Nitro files. */
+export const wireName = (name: string, types: Types) => types.wireNames?.get(name) ?? name
 
 function named(types: Types, name: string): NamedType {
   const type = types.get(name)
@@ -20,22 +47,23 @@ function named(types: Types, name: string): NamedType {
   return type
 }
 
+const isUnion = (t: TypeRef, types: Types): t is { kind: 'named'; name: string } => t.kind === 'named' && named(types, t.name).kind === 'union'
+
+/** `U`, the name in the contract, when `t` is `U | undefined` and `U` is a named union of types. */
+const optionalUnion = (t: TypeRef, types: Types) => (t.kind === 'optional' && isUnion(t.type, types) ? t.type.name : undefined)
+
 /**
- * Where a type appears. Nitrogen loses the alias of an optional named union in these positions and writes its own
- * `Variant_<cases>` name instead (observed with nitrogen 1.0.0-alpha.nightly.137, pinned by test/emit/nitrogen.test.ts): a method
- * parameter or struct field written `x?: U`, a Promise result, the parameter of a callback and the result of a
- * callback. A method result and a parameter written `x: U | undefined` keep the alias. Nitro 0.37 loses it everywhere.
+ * The same, when nitrogen names it apart from `U`. The spec declares `U | undefined` as a type of its own
+ * (`SPEC.optionalUnion`): written in place, nitrogen names it `U` or after its cases depending on where it is, and with
+ * Nitro 0.37 on what it read before. Declared, it is `U` with Nitro 1.0 and the name of the declaration with 0.37.
  */
-export type Position = 'param' | 'questionParam' | 'field' | 'questionField' | 'result' | 'promiseResult' | 'callbackParam' | 'callbackResult' | 'inner'
+const renamedUnion = (t: TypeRef, types: Types) => (types.line === '0.37' ? optionalUnion(t, types) : undefined)
 
-const LOSES_UNION_ALIAS: ReadonlySet<Position> = new Set(['questionParam', 'questionField', 'promiseResult', 'callbackParam', 'callbackResult'])
-
-/** Whether nitrogen drops the alias of an optional named union in `position` (see `Position`). */
-export const losesUnionAlias = (position: Position) => LOSES_UNION_ALIAS.has(position)
-
-/** The position of a method parameter or struct field, by how it is written. */
-export const paramPosition = (p: { questionToken: boolean }): Position => (p.questionToken ? 'questionParam' : 'param')
-export const fieldPosition = (f: { questionToken: boolean }): Position => (f.questionToken ? 'questionField' : 'field')
+/**
+ * The type a listener of JavaScript takes for a value of type `t`. With Nitro 0.37 what nitrogen writes in Swift for a
+ * function that takes a union does not compile, and for one that takes an optional union it does.
+ */
+export const listened = (t: TypeRef, types: Types): TypeRef => (types.line === '0.37' && isUnion(t, types) ? { kind: 'optional', type: t } : t)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Nitro spec (TypeScript)
@@ -49,18 +77,41 @@ const SPEC_PRIMITIVE: Record<PrimitiveKind, string> = {
   arrayBuffer: 'ArrayBuffer',
 }
 
-export function specType(t: TypeRef): string {
-  switch (t.kind) {
-    case 'optional':
-      return `${specType(t.type)} | undefined`
-    case 'array':
-      return `${specType(t.element)}[]`
-    case 'record':
-      return `Record<string, ${specType(t.value)}>`
-    case 'named':
-      return t.name
-    default:
-      return SPEC_PRIMITIVE[t.kind]
+/** Writes the types of a spec, and collects the optional unions it names, so the file declares exactly those. */
+export class SpecTypes {
+  readonly optionalUnions = new Set<string>()
+  constructor(readonly types: Types) {}
+
+  type(t: TypeRef): string {
+    const optional = optionalUnion(t, this.types)
+    if (optional !== undefined) {
+      const union = wireName(optional, this.types)
+      this.optionalUnions.add(union)
+      return SPEC.optionalUnion(union)
+    }
+    switch (t.kind) {
+      case 'optional':
+        return `${this.type(t.type)} | undefined`
+      case 'array':
+        return `${this.type(t.element)}[]`
+      case 'record':
+        return `Record<string, ${this.type(t.value)}>`
+      case 'named':
+        return wireName(t.name, this.types)
+      default:
+        return SPEC_PRIMITIVE[t.kind]
+    }
+  }
+
+  /** A parameter or a field, with its `?` where the contract has one. */
+  field({ name, type, questionToken }: { name: string; type: TypeRef; questionToken: boolean }): string {
+    if (!questionToken || type.kind !== 'optional') return `${name}: ${this.type(type)}`
+    return `${name}?: ${this.type(optionalUnion(type, this.types) === undefined ? type.type : type)}`
+  }
+
+  /** The declarations of the optional unions named so far. */
+  declarations(): string[] {
+    return [...this.optionalUnions].sort().map((union) => `export type ${SPEC.optionalUnion(union)} = ${union} | undefined`)
   }
 }
 
@@ -111,25 +162,6 @@ const KOTLIN_FACADE_PRIMITIVE: Record<PrimitiveKind, string> = {
 
 const KOTLIN_WIRE_PRIMITIVE: Record<PrimitiveKind, string> = { ...KOTLIN_FACADE_PRIMITIVE, arrayBuffer: 'ArrayBuffer' }
 
-/** nitrogen's name for an anonymous variant: `Variant_` + the case types in the target language. */
-function variantName(types: Types, name: string, language: 'swift' | 'kotlin'): string {
-  const type = named(types, name)
-  if (type.kind !== 'union') throw new Error(`internal: "${name}" is not a union`)
-  const table = language === 'swift' ? SWIFT_WIRE_PRIMITIVE : KOTLIN_WIRE_PRIMITIVE
-  const cases = type.cases.map((c) => {
-    if (c.kind === 'optional' || c.kind === 'array' || c.kind === 'record' || c.kind === 'named') {
-      throw new Error(`internal: union "${name}" has a non-primitive case`)
-    }
-    return table[language === 'kotlin' && crossesAsLong(c.kind, types) ? 'int64' : c.kind]
-  })
-  return `Variant_${cases.join('_')}`.replace(/[^a-zA-Z0-9_]/g, '_')
-}
-
-/** True when `t` is `U | undefined` for a named union `U` in a position where nitrogen drops the alias. */
-function isLostUnion(t: TypeRef, types: Types, position: Position): t is { kind: 'optional'; type: { kind: 'named'; name: string } } {
-  return t.kind === 'optional' && t.type.kind === 'named' && named(types, t.type.name).kind === 'union' && (types.line === '0.37' || LOSES_UNION_ALIAS.has(position))
-}
-
 /** The app-facing Swift type. */
 export function swiftFacade(t: TypeRef): string {
   switch (t.kind) {
@@ -146,18 +178,19 @@ export function swiftFacade(t: TypeRef): string {
   }
 }
 
-/** The Swift type nitrogen generates for `t` in `position`. */
-export function swiftWire(t: TypeRef, types: Types, position: Position): string {
-  if (isLostUnion(t, types, position)) return `${variantName(types, t.type.name, 'swift')}?`
+/** The Swift type nitrogen generates for `t`. */
+export function swiftWire(t: TypeRef, types: Types): string {
+  const union = renamedUnion(t, types)
+  if (union !== undefined) return `${SPEC.optionalUnion(wireName(union, types))}?`
   switch (t.kind) {
     case 'optional':
-      return `${swiftWire(t.type, types, 'inner')}?`
+      return `${swiftWire(t.type, types)}?`
     case 'array':
-      return `[${swiftWire(t.element, types, 'inner')}]`
+      return `[${swiftWire(t.element, types)}]`
     case 'record':
-      return `Dictionary<String, ${swiftWire(t.value, types, 'inner')}>`
+      return `Dictionary<String, ${swiftWire(t.value, types)}>`
     case 'named':
-      return t.name
+      return wireName(t.name, types)
     default:
       return SWIFT_WIRE_PRIMITIVE[t.kind]
   }
@@ -181,31 +214,30 @@ export function kotlinFacade(t: TypeRef): string {
 
 const KOTLIN_PRIMITIVE_ARRAY: Partial<Record<PrimitiveKind, string>> = { number: 'DoubleArray', boolean: 'BooleanArray', int64: 'LongArray' }
 
-/** Nitro 0.37 has no unsigned type in Kotlin: a `UInt64` crosses as the `Long` with the same bits. */
-function crossesAsLong(kind: PrimitiveKind, types: Types): boolean {
-  return kind === 'uint64' && types.line === '0.37'
-}
+/** A Kotlin struct of Nitro 0.37 keeps a `UInt64` as the `Long` with the same bits. Everywhere else it is a `ULong`, as in 1.0. */
+const crossesAsLong = (kind: PrimitiveKind, types: Types, inStruct: boolean) => kind === 'uint64' && types.line === '0.37' && inStruct
 
-/** The Kotlin type nitrogen generates for `t` in `position`. */
-export function kotlinWire(t: TypeRef, types: Types, position: Position): string {
-  if (isLostUnion(t, types, position)) return `${variantName(types, t.type.name, 'kotlin')}?`
+/** The Kotlin type nitrogen generates for `t`, which is the type of a struct's field or not. */
+export function kotlinWire(t: TypeRef, types: Types, inStruct = false): string {
+  const union = renamedUnion(t, types)
+  if (union !== undefined) return `${SPEC.optionalUnion(wireName(union, types))}?`
   switch (t.kind) {
     case 'optional':
-      return `${kotlinWire(t.type, types, 'inner')}?`
+      return `${kotlinWire(t.type, types, inStruct)}?`
     case 'array': {
       const element = t.element
       if (element.kind !== 'optional' && element.kind !== 'array' && element.kind !== 'record' && element.kind !== 'named') {
-        const primitive = KOTLIN_PRIMITIVE_ARRAY[crossesAsLong(element.kind, types) ? 'int64' : element.kind]
+        const primitive = KOTLIN_PRIMITIVE_ARRAY[element.kind]
         if (primitive !== undefined) return primitive
       }
-      return `Array<${kotlinWire(element, types, 'inner')}>`
+      return `Array<${kotlinWire(element, types)}>`
     }
     case 'record':
-      return `Map<String, ${kotlinWire(t.value, types, 'inner')}>`
+      return `Map<String, ${kotlinWire(t.value, types)}>`
     case 'named':
-      return t.name
+      return wireName(t.name, types)
     default:
-      return KOTLIN_WIRE_PRIMITIVE[crossesAsLong(t.kind, types) ? 'int64' : t.kind]
+      return KOTLIN_WIRE_PRIMITIVE[crossesAsLong(t.kind, types, inStruct) ? 'int64' : t.kind]
   }
 }
 
@@ -214,13 +246,15 @@ export function kotlinWire(t: TypeRef, types: Types, position: Position): string
 
 export type Direction = 'toWire' | 'toFacade'
 
-/** A conversion helper an expression needs: one per named type and direction (and variant form for unions). */
+/** A conversion helper an expression needs: one per named type and direction. */
 export interface Helper {
   name: string
   type: string
+  /** The type on Nitro's side. */
+  wire: string
   direction: Direction
-  /** The helper converts the anonymous variant form of a union (`Variant_...`) instead of the alias. */
-  variant: boolean
+  /** It converts `U | undefined`, whose name is not the one of `U` (`renamedUnion`). */
+  optional: boolean
 }
 
 /** Collects the helpers the emitted expressions call, so a file declares exactly those. */
@@ -233,17 +267,17 @@ export class HelperSet {
     readonly facade: string,
   ) {}
 
-  use(type: string, direction: Direction, variant: boolean): string {
-    const base = (this.language === 'swift' ? SWIFT : KOTLIN)[direction](type)
-    const name = variant ? `${base}Variant` : base
+  use(type: string, direction: Direction, optional = false): string {
+    const nameOf = (type: string) => (optional ? SPEC.optionalUnion(type) : type)
+    const name = (this.language === 'swift' ? SWIFT : KOTLIN)[direction](nameOf(type))
     if (!this.helpers.has(name)) {
-      this.helpers.set(name, { name, type, direction, variant })
+      this.helpers.set(name, { name, type, wire: nameOf(wireName(type, this.types)), direction, optional })
       // A struct helper converts its fields: register what they need now, so the set is closed.
       const t = named(this.types, type)
       if (t.kind === 'struct') {
         for (const f of t.fields) {
-          if (this.language === 'swift') swiftConvert(f.type, 'x', direction, this, fieldPosition(f))
-          else kotlinConvert(f.type, 'x', direction, this, fieldPosition(f))
+          if (this.language === 'swift') swiftConvert(f.type, 'x', direction, this)
+          else kotlinConvert(f.type, 'x', direction, this, true)
         }
       }
     }
@@ -293,22 +327,20 @@ function swiftNeedsConversion(t: TypeRef): boolean {
  * A Swift expression that converts `expr` of type `t` in `direction`. Throwing conversions carry their own `try`
  * (only toward the wire, and only when `t` reaches an `ArrayBuffer`).
  */
-export function swiftConvert(t: TypeRef, expr: string, direction: Direction, helpers: HelperSet, position: Position): string {
+export function swiftConvert(t: TypeRef, expr: string, direction: Direction, helpers: HelperSet): string {
   if (!swiftNeedsConversion(t)) return expr
   const tryPrefix = direction === 'toWire' && swiftCanThrow(t, helpers.types) ? 'try ' : ''
-  if (isLostUnion(t, helpers.types, position)) {
-    const helper = helpers.use(t.type.name, direction, true)
-    return `${tryPrefix}${expr}.map { ${tryPrefix}${helper}($0) }`
-  }
+  const union = renamedUnion(t, helpers.types)
+  if (union !== undefined) return `${tryPrefix}${helpers.use(union, direction, true)}(${expr})`
   switch (t.kind) {
     case 'optional':
-      return `${tryPrefix}${expr}.map { ${swiftConvert(t.type, '$0', direction, helpers, 'inner')} }`
+      return `${tryPrefix}${expr}.map { ${swiftConvert(t.type, '$0', direction, helpers)} }`
     case 'array':
-      return `${tryPrefix}${expr}.map { ${swiftConvert(t.element, '$0', direction, helpers, 'inner')} }`
+      return `${tryPrefix}${expr}.map { ${swiftConvert(t.element, '$0', direction, helpers)} }`
     case 'record':
-      return `${tryPrefix}${expr}.mapValues { ${swiftConvert(t.value, '$0', direction, helpers, 'inner')} }`
+      return `${tryPrefix}${expr}.mapValues { ${swiftConvert(t.value, '$0', direction, helpers)} }`
     case 'named':
-      return `${tryPrefix}${helpers.use(t.name, direction, false)}(${expr})`
+      return `${tryPrefix}${helpers.use(t.name, direction)}(${expr})`
     default:
       // arrayBuffer
       return direction === 'toWire' ? `try ArrayBuffer.copy(data: ${expr})` : `${expr}.toData(copyIfNeeded: true)`
@@ -321,14 +353,14 @@ export function swiftHelpers(helpers: HelperSet): string[] {
   for (const h of [...helpers.helpers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const type = named(helpers.types, h.type)
     const facade = `${helpers.facade}.${h.type}`
-    const wire = h.variant ? variantName(helpers.types, h.type, 'swift') : h.type
-    const from = h.direction === 'toWire' ? facade : wire
-    const to = h.direction === 'toWire' ? wire : facade
+    const from = h.direction === 'toWire' ? facade : h.wire
+    const to = h.direction === 'toWire' ? h.wire : facade
+    const mark = h.optional ? '?' : ''
     const throws = h.direction === 'toWire' && swiftCanThrow({ kind: 'named', name: h.type }, helpers.types) ? ' throws' : ''
     let body: string[]
     switch (type.kind) {
       case 'struct': {
-        const args = type.fields.map((f) => `${f.name}: ${swiftConvert(f.type, `value.${f.name}`, h.direction, helpers, fieldPosition(f))}`)
+        const args = type.fields.map((f) => `${f.name}: ${swiftConvert(f.type, `value.${f.name}`, h.direction, helpers)}`)
         body = [`${to}(${args.join(', ')})`]
         break
       }
@@ -339,63 +371,61 @@ export function swiftHelpers(helpers: HelperSet): string[] {
         body = [`${to}(rawValue: value.rawValue)!`]
         break
       case 'union': {
-        body = ['switch value {']
+        body = ['switch value {', ...(h.optional ? ['case nil: return nil'] : [])]
         type.cases.forEach((c, i) => {
           if (c.kind === 'optional' || c.kind === 'array' || c.kind === 'record' || c.kind === 'named') throw new Error('internal: union case')
           const facadeCase = SWIFT.unionCase[c.kind]
           const wireCase = SWIFT.variantCases[i]!
           const [fromCase, toCase] = h.direction === 'toWire' ? [facadeCase, wireCase] : [wireCase, facadeCase]
-          body.push(`case .${fromCase}(let inner): return .${toCase}(${swiftConvert(c, 'inner', h.direction, helpers, 'inner')})`)
+          body.push(`case .${fromCase}(let inner)${mark}: return .${toCase}(${swiftConvert(c, 'inner', h.direction, helpers)})`)
         })
         body.push('}')
         break
       }
     }
-    out.push(`fileprivate func ${h.name}(_ value: ${from})${throws} -> ${to} {`, ...body.map((l) => `  ${l}`), '}')
+    out.push(`fileprivate func ${h.name}(_ value: ${from}${mark})${throws} -> ${to}${mark} {`, ...body.map((l) => `  ${l}`), '}')
   }
   return out
 }
 
 /** Whether `t` needs any conversion in Kotlin (arrays always do: `List` on the app side, arrays on the wire). */
-function kotlinNeedsConversion(t: TypeRef, types: Types): boolean {
+function kotlinNeedsConversion(t: TypeRef, types: Types, inStruct: boolean): boolean {
   switch (t.kind) {
     case 'optional':
-      return kotlinNeedsConversion(t.type, types)
+      return kotlinNeedsConversion(t.type, types, inStruct)
     case 'array':
       return true
     case 'record':
-      return kotlinNeedsConversion(t.value, types)
+      return kotlinNeedsConversion(t.value, types, false)
     case 'named':
       return true
     default:
-      return t.kind === 'arrayBuffer' || crossesAsLong(t.kind, types)
+      return t.kind === 'arrayBuffer' || crossesAsLong(t.kind, types, inStruct)
   }
 }
 
 const KOTLIN_TO_PRIMITIVE_ARRAY: Partial<Record<PrimitiveKind, string>> = { number: 'toDoubleArray', boolean: 'toBooleanArray', int64: 'toLongArray' }
 
-/** A Kotlin expression that converts `expr` of type `t` in `direction`. */
-export function kotlinConvert(t: TypeRef, expr: string, direction: Direction, helpers: HelperSet, position: Position): string {
-  if (!kotlinNeedsConversion(t, helpers.types)) return expr
-  if (isLostUnion(t, helpers.types, position)) {
-    return `${expr}?.let { ${helpers.use(t.type.name, direction, true)}(it) }`
-  }
+/** A Kotlin expression that converts `expr` of type `t`, which is the type of a struct's field or not, in `direction`. */
+export function kotlinConvert(t: TypeRef, expr: string, direction: Direction, helpers: HelperSet, inStruct = false): string {
+  if (!kotlinNeedsConversion(t, helpers.types, inStruct)) return expr
+  const union = renamedUnion(t, helpers.types)
+  if (union !== undefined) return `${helpers.use(union, direction, true)}(${expr})`
   switch (t.kind) {
     case 'optional':
-      return `${expr}?.let { ${kotlinConvert(t.type, 'it', direction, helpers, 'inner')} }`
+      return `${expr}?.let { ${kotlinConvert(t.type, 'it', direction, helpers, inStruct)} }`
     case 'array': {
       const element = t.element
-      const inner = kotlinConvert(element, 'it', direction, helpers, 'inner')
+      const inner = kotlinConvert(element, 'it', direction, helpers)
       if (direction === 'toFacade') return inner === 'it' ? `${expr}.toList()` : `${expr}.map { ${inner} }`
-      if (element.kind === 'uint64' && inner !== 'it') return `${expr}.map { ${inner} }.toLongArray()`
       const primitive = element.kind !== 'optional' && element.kind !== 'array' && element.kind !== 'record' && element.kind !== 'named' ? KOTLIN_TO_PRIMITIVE_ARRAY[element.kind] : undefined
       if (primitive !== undefined) return `${expr}.${primitive}()`
       return inner === 'it' ? `${expr}.toTypedArray()` : `${expr}.map { ${inner} }.toTypedArray()`
     }
     case 'record':
-      return `${expr}.mapValues { ${kotlinConvert(t.value, 'it.value', direction, helpers, 'inner')} }`
+      return `${expr}.mapValues { ${kotlinConvert(t.value, 'it.value', direction, helpers)} }`
     case 'named':
-      return `${helpers.use(t.name, direction, false)}(${expr})`
+      return `${helpers.use(t.name, direction)}(${expr})`
     case 'uint64':
       return `${expr}.${direction === 'toWire' ? 'toLong' : 'toULong'}()`
     default:
@@ -410,13 +440,13 @@ export function kotlinHelpers(helpers: HelperSet): string[] {
   for (const h of [...helpers.helpers.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const type = named(helpers.types, h.type)
     const facade = `${helpers.facade}.${h.type}`
-    const wire = h.variant ? variantName(helpers.types, h.type, 'kotlin') : h.type
-    const from = h.direction === 'toWire' ? facade : wire
-    const to = h.direction === 'toWire' ? wire : facade
+    const from = h.direction === 'toWire' ? facade : h.wire
+    const to = h.direction === 'toWire' ? h.wire : facade
+    const mark = h.optional ? '?' : ''
     let body: string[]
     switch (type.kind) {
       case 'struct': {
-        const args = type.fields.map((f) => kotlinConvert(f.type, `value.${f.name}`, h.direction, helpers, fieldPosition(f)))
+        const args = type.fields.map((f) => kotlinConvert(f.type, `value.${f.name}`, h.direction, helpers, true))
         body = [`${to}(${args.join(', ')})`]
         break
       }
@@ -428,24 +458,20 @@ export function kotlinHelpers(helpers: HelperSet): string[] {
         body = [`${to}.values().first { it.value == value.value }`]
         break
       case 'union': {
-        body = ['when (value) {']
+        body = ['when (value) {', ...(h.optional ? ['  null -> null'] : [])]
         type.cases.forEach((c, i) => {
           if (c.kind === 'optional' || c.kind === 'array' || c.kind === 'record' || c.kind === 'named') throw new Error('internal: union case')
           const facadeCase = `${facade}.${KOTLIN.unionCase[c.kind]}`
-          const wireCase = `${wire}.${KOTLIN.variantCases[i]!}`
+          const wireCase = `${h.wire}.${KOTLIN.variantCases[i]!}`
           const [fromCase, toCase] = h.direction === 'toWire' ? [facadeCase, wireCase] : [wireCase, facadeCase]
-          body.push(`  is ${fromCase} -> ${toCase}(${kotlinConvert(c, 'value.value', h.direction, helpers, 'inner')})`)
+          body.push(`  is ${fromCase} -> ${toCase}(${kotlinConvert(c, 'value.value', h.direction, helpers)})`)
         })
         body.push('}')
         break
       }
     }
     const [first, ...rest] = body
-    if (rest.length === 0) {
-      out.push(`private fun ${h.name}(value: ${from}): ${to} = ${first}`)
-    } else {
-      out.push(`private fun ${h.name}(value: ${from}): ${to} = ${first}`, ...rest.map((l) => `  ${l}`))
-    }
+    out.push(`private fun ${h.name}(value: ${from}${mark}): ${to}${mark} = ${first}`, ...rest.map((l) => `  ${l}`))
   }
   return out
 }

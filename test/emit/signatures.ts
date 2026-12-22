@@ -1,6 +1,7 @@
 /** Reads the function signatures of nitrogen's output and of the emitted adapters, so the tests can compare them. */
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { kotlinWire, swiftWire, type Types } from '../../src/generator/emit/types'
 
 /** Every file name under a folder (names only, the limit applies to each name). */
 export const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [e.name]))
@@ -47,3 +48,11 @@ export function kotlinSignature(line: string): string {
   const result = f.rest.match(/^: (.*?)(?:\s*=.*|\s*\{.*)?$/)?.[1] ?? 'Unit'
   return `${f.name}(${f.params}) -> ${result}`
 }
+
+/** The types of the cases of a union, in order, in nitrogen's Swift enum and in its Kotlin sealed class. */
+export const swiftCases = (text: string) => [...text.matchAll(/^ {2}case \w+\((.+)\)$/gm)].map((m) => m[1]!)
+export const kotlinCases = (text: string) => [...text.matchAll(/^ {2}data class \w+\(@DoNotStrip val value: (.+?)\):/gm)].map((m) => m[1]!)
+
+/** The same, as the adapters take them, by the name nitrogen knows the union by: they convert each case to the one with its number. */
+export const unionCases = (types: Types) =>
+  [...types.values()].flatMap((t) => (t.kind === 'union' ? [[swiftWire({ kind: 'named', name: t.name }, types), { swift: t.cases.map((c) => swiftWire(c, types)), kotlin: t.cases.map((c) => kotlinWire(c, types)) }] as const] : []))

@@ -119,6 +119,8 @@ export const SPEC = {
   /** The struct that carries the Promise of a React-provided member, on the line whose functions cannot return one. */
   promiseStruct: (contract: string, member: string) => `${contract}${capitalize(member)}Promise`,
   promiseField: 'promise',
+  /** `U | undefined` for a union of types `U`, a type of its own in the specs. No contract type may have this prefix. */
+  optionalUnion: (union: string) => `Variant_${union}`,
   /** Implementation class names nitrogen binds the specs to (one concrete class per contract). */
   implementation: (hybridClass: string) => `Hybrid${hybridClass}`,
   specFile: (contract: string) => `${contract}.nitro.ts`,

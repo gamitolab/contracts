@@ -12,8 +12,8 @@ final class HybridLengthy: HybridLengthySpec {
     try super.init()
   }
 
-  func options(note: String?, amount: Variant_String_Double?, kind: Kind?) throws -> Kind? {
-    let amount = amount.map { toFacadeAmountVariant($0) }
+  func options(note: String?, amount: Amount?, kind: Kind?) throws -> Kind? {
+    let amount = amount.map { toFacadeAmount($0) }
     let kind = kind.map { toFacadeKind($0) }
     let consumer = self.consumer
     let result = try ContractCore.fromJS(AppContracts.Lengthy.self, member: "options") { try consumer.options(note: note, amount: amount, kind: kind) }
@@ -40,7 +40,7 @@ final class HybridLengthy: HybridLengthySpec {
     let js = ContractCore.scriptThread()
     let functions = AppContracts.LengthyFunctions(
       options: { note, amount, kind in
-        try ContractCore.callJS(js, AppContracts.Lengthy.self, member: "options") { try provider.options.callSync(LengthyOptionsArguments(note: note, amount: amount.map { toWireAmountVariant($0) }, kind: kind.map { toWireKind($0) })).value.map { toFacadeKind($0) } }
+        try ContractCore.callJS(js, AppContracts.Lengthy.self, member: "options") { try provider.options.callSync(LengthyOptionsArguments(note: note, amount: amount.map { toWireAmount($0) }, kind: kind.map { toWireKind($0) })).value.map { toFacadeKind($0) } }
       },
       everything: { item, items, byName in
         try ContractCore.callJS(js, AppContracts.Lengthy.self, member: "everything") { toFacadeItem(try provider.everything.callSync(LengthyEverythingArguments(item: toWireItem(item), items: items.map { toWireItem($0) }, byName: byName.mapValues { toWireItem($0) }))) }
@@ -51,7 +51,7 @@ final class HybridLengthy: HybridLengthySpec {
   }
 }
 
-fileprivate func toFacadeAmountVariant(_ value: Variant_String_Double) -> AppContracts.Amount {
+fileprivate func toFacadeAmount(_ value: Amount) -> AppContracts.Amount {
   switch value {
   case .first(let inner): return .string(inner)
   case .second(let inner): return .number(inner)
@@ -63,7 +63,7 @@ fileprivate func toFacadeItem(_ value: Item) -> AppContracts.Item {
 fileprivate func toFacadeKind(_ value: Kind) -> AppContracts.Kind {
   AppContracts.Kind(rawValue: value.stringValue)!
 }
-fileprivate func toWireAmountVariant(_ value: AppContracts.Amount) -> Variant_String_Double {
+fileprivate func toWireAmount(_ value: AppContracts.Amount) -> Amount {
   switch value {
   case .string(let inner): return .first(inner)
   case .number(let inner): return .second(inner)

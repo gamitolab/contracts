@@ -10,12 +10,12 @@ import { basename, dirname, join } from 'node:path'
 import { emitModule } from '../../src/generator/emit'
 import { nitro037 } from '../../src/generator/emit/nitro037'
 import { moduleNames, SPEC } from '../../src/generator/emit/names'
-import { fieldPosition, kotlinWire, swiftWire, typeIndex } from '../../src/generator/emit/types'
+import { kotlinWire, swiftWire, typeIndex } from '../../src/generator/emit/types'
 import { shapeStructs } from '../../src/generator/emit/wire'
 import type { StructType } from '../../src/generator/model'
 import { readContracts } from '../../src/generator/reader'
-import { PKG, SETS, type SetName } from './helpers'
-import { kotlinSignature, swiftSignature, uncomment, walk } from './signatures'
+import { ONLY_NITRO_1, PKG, SETS, type SetName } from './helpers'
+import { kotlinCases, kotlinSignature, swiftCases, swiftSignature, uncomment, unionCases, walk } from './signatures'
 
 const NITROGEN = join(PKG, 'node_modules', 'nitrogen-0.37', 'lib', 'index.js')
 const NITRO_CORE = join(PKG, 'node_modules', 'nitro-core-0.37')
@@ -51,7 +51,7 @@ function prepare(set: SetName) {
   return { scratch, module, files, contracts: model.contracts, types, shapes: nitro037.shapes(model.contracts, types), status: result.status, output: `${result.stdout}\n${result.stderr}` }
 }
 
-for (const set of Object.keys(SETS) as SetName[]) {
+for (const set of (Object.keys(SETS) as SetName[]).filter((s) => !ONLY_NITRO_1.has(s))) {
   describe(`nitrogen 0.37 on the ${set} specs`, () => {
     const run = prepare(set)
     const swift = (name: string) => readFileSync(join(run.module, 'nitrogen/generated/ios/swift', `${name}.swift`), 'utf8')
@@ -92,11 +92,29 @@ for (const set of Object.keys(SETS) as SetName[]) {
       const structs = [...run.types.values(), ...[...run.shapes.values()].flatMap(shapeStructs)].filter((t): t is StructType => t.kind === 'struct')
       for (const t of structs) {
         const parameters = swift(t.name).match(/ {2}init\((.*)\) \{/)?.[1]
-        expect({ name: t.name, parameters }).toEqual({ name: t.name, parameters: t.fields.map((f) => `${f.name}: ${swiftWire(f.type, run.types, fieldPosition(f))}`).join(', ') })
+        expect({ name: t.name, parameters }).toEqual({ name: t.name, parameters: t.fields.map((f) => `${f.name}: ${swiftWire(f.type, run.types)}`).join(', ') })
         const text = kotlin(t.name)
         const fields = text.slice(text.indexOf(`data class ${t.name}(`), text.indexOf(') {')).split('\n').map((l) => l.trim().replace(/,$/, '')).filter((l) => l.startsWith('val '))
-        expect({ name: t.name, fields }).toEqual({ name: t.name, fields: t.fields.map((f) => `val ${f.name}: ${kotlinWire(f.type, run.types, fieldPosition(f))}`) })
+        expect({ name: t.name, fields }).toEqual({ name: t.name, fields: t.fields.map((f) => `val ${f.name}: ${kotlinWire(f.type, run.types, true)}`) })
       }
+    })
+
+    test('an optional union has a name of its own, and each case of a union converts to the one nitrogen gives that type', () => {
+      const named = new Set((adapters('swift-core') + adapters('kotlin-core')).match(/\bVariant_\w+/g))
+      const files = walk(join(run.module, 'nitrogen'))
+      expect([...named].filter((name) => !files.includes(`${name}.swift`) || !files.includes(`${name}.kt`))).toEqual([])
+      expect(files.filter((name) => /^Variant_\w+\.(swift|kt)$/.test(name) && !named.has(name.replace(/\.\w+$/, '')))).toEqual([])
+      for (const [union, cases] of unionCases(run.types)) {
+        for (const name of [union, SPEC.optionalUnion(union)].filter((name) => files.includes(`${name}.swift`))) {
+          expect({ name, cases: swiftCases(swift(name)) }).toEqual({ name, cases: cases.swift })
+          expect({ name, cases: kotlinCases(kotlin(name)) }).toEqual({ name, cases: cases.kotlin })
+        }
+      }
+    })
+
+    test('two unions of the same types are one for nitrogen', () => {
+      const cases = Object.fromEntries(unionCases(run.types).map(([name, { kotlin }]) => [name, kotlin.join()]))
+      expect(Object.values(cases)).toEqual([...new Set(Object.values(cases))])
     })
 
     test('the Kotlin adapters take nothing of an enum but its entries, with the names nitrogen gives them', () => {

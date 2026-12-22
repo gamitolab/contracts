@@ -382,6 +382,31 @@ describe('@gamitolab/contracts usage', () => {
     expect(refused.stderr).toContain('nothing written')
   })
 
+  test('a type that the installed line of Nitro cannot build is refused before anything is written', () => {
+    const dir = project()
+    const install = (version: string) => {
+      mkdirSync(join(dir, 'node_modules', 'nitrogen'), { recursive: true })
+      writeFileSync(join(dir, 'node_modules', 'nitrogen', 'package.json'), JSON.stringify({ name: 'nitrogen', version }))
+    }
+    writeFileSync(join(dir, 'contracts', 'days.contract.ts'), "import type { Contract } from '@gamitolab/contracts'\n\nexport interface Days extends Contract {\n  openDays(): boolean[]\n}\n")
+    const generate = (...more: string[]) => cli(dir, 'generate', 'contracts/days.contract.ts', ...outputs, ...more)
+
+    install('0.37.2')
+    for (const more of [[], ['--check']]) {
+      const refused = generate(...more)
+      expect(refused.code).toBe(1)
+      expect(refused.stdout).toBe('')
+      expect(refused.stderr.split('\n').filter(Boolean)).toEqual([
+        'contracts/days.contract.ts:4:3: NITRO_LIMIT contract "Days", member "openDays": Nitro 0.37 does not build a list of booleans; make it a list of a named type, such as `{ isOn: boolean }`',
+        'contracts: 1 diagnostic; nothing written',
+      ])
+      expect(existsSync(join(dir, 'out'))).toBe(false)
+    }
+
+    install('1.0.0-alpha.nightly.137')
+    expect(generate().code).toBe(0)
+  })
+
   test('the command says how to add the module until the app depends on it', () => {
     const dir = project()
     mkdirSync(join(dir, 'node_modules', 'nitrogen'), { recursive: true })

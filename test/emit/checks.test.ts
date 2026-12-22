@@ -102,7 +102,7 @@ describe('the wire shape leaves contract hashes alone and shows in the manifest'
     Orders: '7d3f46596370d112a63115fc417b91136f0a498005e7b99cfdf437da217a033a',
     Loyalty: '58ffb37ef9cc22527d0010e3090d8ef347ac9a898bbd178a3528d5a13fa33575',
     BackHandler: '9d2bbf569728b263a3e7d307df7570ab7d2b786e7ec0dbd0e936fc4c4eab938a',
-    Wide: '4a0c07e05d6b5d83b29d3cadcbdd75b4708c9bab598d451de17cade5c8971732',
+    Wide: 'd4749f351370e5ca0718a2bd60860bbce0fb9bd4a2c4131be2d21be7e6957ed4',
     Extra: '75a9db3650e72e5fd18cc264b357a1aa5c7eacf69e7ac420a4fea74fe12fefd6',
     Lengthy: '9b21e9864d3718d9b5535136d65645142dc0cc8aca974eeac0127f2d4e2a8b7b',
   }

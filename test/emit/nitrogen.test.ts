@@ -20,13 +20,13 @@ import { basename, dirname, join } from 'node:path'
 import { readContracts } from '../../src/generator/reader'
 import { emitModule, type EmittedFile } from '../../src/generator/emit'
 import { moduleNames, SPEC, nitroConfig } from '../../src/generator/emit/names'
-import { fieldPosition, kotlinWire, swiftWire, typeIndex, type Types } from '../../src/generator/emit/types'
+import { kotlinWire, swiftWire, typeIndex, type Types } from '../../src/generator/emit/types'
 import { FILE_NAME_MAX, byteLength, isExactFamily, predictFileNames } from '../../src/generator/emit/filenames'
 import { moduleShapes, withShapeStructs, type ProvidedShape, type Shapes } from '../../src/generator/emit/wire'
 import type { ContractModel, Member } from '../../src/generator/model'
 import { NITROGEN, NITRO_CORE } from '../support/upstream'
 import { PKG, SETS, type SetName } from './helpers'
-import { kotlinSignature, kotlinSpecMethods, swiftProtocolMethods, swiftSignature, uncomment, walk } from './signatures'
+import { kotlinCases, kotlinSignature, kotlinSpecMethods, swiftCases, swiftProtocolMethods, swiftSignature, uncomment, unionCases, walk } from './signatures'
 
 const TSC = join(PKG, 'node_modules', '.bin', 'tsc')
 const DIST_TYPES = join(PKG, 'dist', 'index.d.ts')
@@ -79,22 +79,22 @@ const kotlinDir = (run: Run) => generated(run, 'android', 'kotlin', ...moduleNam
 function expectedSwiftProviderFields(contract: ContractModel, types: Types, shapes: ReadonlyMap<string, ProvidedShape>): string[] {
   const params = (m: Exclude<Member, { kind: 'value' }>) => {
     const args = shapes.get(m.name)?.arguments
-    return args ? `(${args.name})` : `(${m.parameters.map((p) => swiftWire(p.type, types, 'callbackParam')).join(', ')})`
+    return args ? `(${args.name})` : `(${m.parameters.map((p) => swiftWire(p.type, types)).join(', ')})`
   }
   const result = (m: Exclude<Member, { kind: 'value' | 'voidCall' }>, wire: string) => shapes.get(m.name)?.result?.name ?? wire
   return contract.members.flatMap((m) => {
     switch (m.kind) {
       case 'syncCall':
-        return [`public let ${m.name}: any Callback<${params(m)}, ${result(m, swiftWire(m.result, types, 'callbackResult'))}>`]
+        return [`public let ${m.name}: any Callback<${params(m)}, ${result(m, swiftWire(m.result, types))}>`]
       case 'promiseCall':
-        return [`public let ${m.name}: any Callback<${params(m)}, any Promise<${m.result.kind === 'void' ? 'Void' : result(m, swiftWire(m.result, types, 'promiseResult'))}>>`]
+        return [`public let ${m.name}: any Callback<${params(m)}, any Promise<${m.result.kind === 'void' ? 'Void' : result(m, swiftWire(m.result, types))}>>`]
       case 'voidCall':
         return [`public let ${m.name}: any Callback<${params(m)}, Void>`]
       case 'value': {
         const struct = shapes.get(m.name)?.value?.name
         return [
-          `public let ${SPEC.valueGetter(m.name)}: any Callback<(), ${struct ?? swiftWire(m.type, types, 'callbackResult')}>`,
-          `public let ${SPEC.valueListener(m.name)}: any Callback<(any Callback<(${struct ?? swiftWire(m.type, types, 'callbackParam')}), Void>), ${SPEC.valueSubscription}>`,
+          `public let ${SPEC.valueGetter(m.name)}: any Callback<(), ${struct ?? swiftWire(m.type, types)}>`,
+          `public let ${SPEC.valueListener(m.name)}: any Callback<(any Callback<(${struct ?? swiftWire(m.type, types)}), Void>), ${SPEC.valueSubscription}>`,
         ]
       }
     }
@@ -104,22 +104,22 @@ function expectedSwiftProviderFields(contract: ContractModel, types: Types, shap
 function expectedKotlinProviderFields(contract: ContractModel, types: Types, shapes: ReadonlyMap<string, ProvidedShape>): string[] {
   const params = (m: Exclude<Member, { kind: 'value' }>) => {
     const args = shapes.get(m.name)?.arguments
-    return args ? `(${SPEC.argumentParameter}: ${args.name})` : `(${m.parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types, 'callbackParam')}`).join(', ')})`
+    return args ? `(${SPEC.argumentParameter}: ${args.name})` : `(${m.parameters.map((p) => `${p.name}: ${kotlinWire(p.type, types)}`).join(', ')})`
   }
   const result = (m: Exclude<Member, { kind: 'value' | 'voidCall' }>, wire: string) => shapes.get(m.name)?.result?.name ?? wire
   return contract.members.flatMap((m) => {
     switch (m.kind) {
       case 'syncCall':
-        return [`val ${m.name}: Callback<${params(m)} -> ${result(m, kotlinWire(m.result, types, 'callbackResult'))}>`]
+        return [`val ${m.name}: Callback<${params(m)} -> ${result(m, kotlinWire(m.result, types))}>`]
       case 'promiseCall':
-        return [`val ${m.name}: Callback<${params(m)} -> Promise<${m.result.kind === 'void' ? 'Unit' : result(m, kotlinWire(m.result, types, 'promiseResult'))}>>`]
+        return [`val ${m.name}: Callback<${params(m)} -> Promise<${m.result.kind === 'void' ? 'Unit' : result(m, kotlinWire(m.result, types))}>>`]
       case 'voidCall':
         return [`val ${m.name}: Callback<${params(m)} -> Unit>`]
       case 'value': {
         const struct = shapes.get(m.name)?.value?.name
         return [
-          `val ${SPEC.valueGetter(m.name)}: Callback<() -> ${struct ?? kotlinWire(m.type, types, 'callbackResult')}>`,
-          `val ${SPEC.valueListener(m.name)}: Callback<(${SPEC.listenerParameter}: Callback<(${m.name}: ${struct ?? kotlinWire(m.type, types, 'callbackParam')}) -> Unit>) -> ${SPEC.valueSubscription}>`,
+          `val ${SPEC.valueGetter(m.name)}: Callback<() -> ${struct ?? kotlinWire(m.type, types)}>`,
+          `val ${SPEC.valueListener(m.name)}: Callback<(${SPEC.listenerParameter}: Callback<(${m.name}: ${struct ?? kotlinWire(m.type, types)}) -> Unit>) -> ${SPEC.valueSubscription}>`,
         ]
       }
     }
@@ -226,21 +226,30 @@ for (const set of Object.keys(SETS) as SetName[]) {
       for (const t of withShapeStructs(run.model.types, run.model.shapes).values()) {
         if (t.kind !== 'struct') continue
         const swift = readFileSync(generated(run, 'apple', 'swift', `${t.name}.swift`), 'utf8').split('\n').map(uncomment).filter((l) => l.startsWith('public let '))
-        expect(swift).toEqual(t.fields.map((f) => `public let ${f.name}: ${swiftWire(f.type, run.model.types, fieldPosition(f))}`))
+        expect(swift).toEqual(t.fields.map((f) => `public let ${f.name}: ${swiftWire(f.type, run.model.types)}`))
         const kotlin = readFileSync(join(kotlinDir(run), `${t.name}.kt`), 'utf8')
         const fields = kotlin.slice(kotlin.indexOf(`data class ${t.name}(`), kotlin.indexOf(') {')).split('\n').map(uncomment).filter((l) => l.startsWith('val ')).map((l) => l.replace(/,$/, ''))
-        expect(fields).toEqual(t.fields.map((f) => `val ${f.name}: ${kotlinWire(f.type, run.model.types, fieldPosition(f))}`))
+        expect(fields).toEqual(t.fields.map((f) => `val ${f.name}: ${kotlinWire(f.type, run.model.types, true)}`))
       }
     })
 
-    test('every nitrogen helper type the adapters name exists in nitrogen output', () => {
-      const swiftFiles = new Set(readdirSync(generated(run, 'apple', 'swift')).map((f) => f.replace(/\.swift$/, '')))
-      const kotlinFiles = new Set(readdirSync(kotlinDir(run)).map((f) => f.replace(/\.kt$/, '')))
-      for (const name of adapters('swift-core').match(/Variant_\w+/g) ?? []) expect(swiftFiles.has(name)).toBe(true)
-      for (const name of adapters('kotlin-core').match(/Variant_\w+/g) ?? []) expect(kotlinFiles.has(name)).toBe(true)
+    test('a union keeps its name everywhere, and each of its cases converts to the one nitrogen gives that type', () => {
+      const files = [...readdirSync(generated(run, 'apple', 'swift')), ...readdirSync(kotlinDir(run))]
+      expect(files.filter((name) => name.startsWith('Variant_'))).toEqual([])
+      for (const [name, cases] of unionCases(run.model.types)) {
+        expect({ name, cases: swiftCases(readFileSync(generated(run, 'apple', 'swift', `${name}.swift`), 'utf8')) }).toEqual({ name, cases: cases.swift })
+        expect({ name, cases: kotlinCases(readFileSync(join(kotlinDir(run), `${name}.kt`), 'utf8')) }).toEqual({ name, cases: cases.kotlin })
+      }
     })
 
-    test('the predicted file names are the ones nitrogen generates (callbacks, promises, containers, records, variants, longest per identifier)', () => {
+    // They are one type in C++, and nitrogen names what it writes for a callback after C++: the file of the second union
+    // would replace the one of the first.
+    test('two unions of the same types are one for nitrogen', () => {
+      const cases = Object.fromEntries(unionCases(run.model.types).map(([name, { kotlin }]) => [name, kotlin.join()]))
+      expect(Object.values(cases)).toEqual([...new Set(Object.values(cases))])
+    })
+
+    test('the predicted file names are the ones nitrogen generates (callbacks, promises, containers, records, longest per identifier)', () => {
       const actual = new Set(walk(generated(run)))
       const predicted = predictFileNames(run.model.contracts, run.model.types, run.model.shapes).map((f) => f.name)
       expect(predicted.filter((n) => !actual.has(n)).sort()).toEqual([])

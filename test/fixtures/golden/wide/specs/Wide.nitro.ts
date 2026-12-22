@@ -10,22 +10,20 @@ export type Item = {
   count: number
   big: Int64
   ubig: UInt64
-  flags: boolean[]
   bigs: Int64[]
-  ubigs: UInt64[]
-  scores: Record<string, number[]>
+  scores: Record<string, number>
   kind: Kind
   level: Level
   amount: Amount
-  maybeAmount?: Amount
+  maybeAmount?: Variant_Amount
   maybeKind: Kind | undefined
-  amountOrNothing: Amount | undefined
+  amountOrNothing: Variant_Amount
   blob: Blob
   price: Money
   nested: Blob[]
 }
 
-export type Kind = 'in-store' | 'home delivery' | '3d' | 'class'
+export type Kind = 'in-store' | 'home delivery' | 'class'
 
 export enum Level {
   Low = 0,
@@ -41,6 +39,8 @@ export type Blob = {
 
 export type Flag = boolean | Int64
 
+export type Variant_Amount = Amount | undefined
+
 /** The argument, result and value structs of members provided from JS. */
 export type WideEverythingArguments = {
   item: Item
@@ -53,13 +53,12 @@ export type WideByNameArguments = {
 
 export type WideOptionsArguments = {
   note?: string
-  amount?: Amount
+  amount?: Variant_Amount
 }
 
 export type WideNumbersArguments = {
   a: number[]
   b: Int64[]
-  c: UInt64[]
 }
 
 export type WideLaterArguments = {
@@ -67,16 +66,16 @@ export type WideLaterArguments = {
 }
 
 export type WideLaterResult = {
-  value: Amount | undefined
+  value: Variant_Amount
 }
 
 export type WideFireArguments = {
   flag: Flag
-  amount: Amount | undefined
+  amount: Variant_Amount
 }
 
 export type WideMaybeValue = {
-  value: Amount | undefined
+  value: Variant_Amount
 }
 
 export type WideAttachmentValue = {
@@ -89,20 +88,20 @@ export type WideAttachmentValue = {
 export declare class Wide extends HybridObject {
   everything(item: Item, items: Item[]): Item
   byName(items: Record<string, Item>): Record<string, Item>
-  options(note?: string, amount?: Amount): boolean
+  options(note?: string, amount?: Variant_Amount): boolean
   optionalKindParameter(kind?: Kind): void
-  optionalResult(): Amount | undefined
+  optionalResult(): Variant_Amount
   optionalKind(): Kind | undefined
   bytes(data: ArrayBuffer): ArrayBuffer
-  numbers(a: number[], b: Int64[], c: UInt64[]): Record<string, boolean>
-  later(level: Level): Promise<Amount | undefined>
+  numbers(a: number[], b: Int64[]): Record<string, boolean>
+  later(level: Level): Promise<Variant_Amount>
   laterItems(): Promise<Item[]>
   nothing(): Promise<void>
-  fire(flag: Flag, amount: Amount | undefined): void
+  fire(flag: Flag, amount: Variant_Amount): void
   getCurrent(): Item
   addOnCurrentChangedListener(listener: (current: Item) => void): ValueSubscription
-  getMaybe(): Amount | undefined
-  addOnMaybeChangedListener(listener: (maybe: Amount | undefined) => void): ValueSubscription
+  getMaybe(): Variant_Amount
+  addOnMaybeChangedListener(listener: (maybe: Variant_Amount) => void): ValueSubscription
   getCount(): number
   addOnCountChangedListener(listener: (count: number) => void): ValueSubscription
   getAttachment(): Blob | undefined
@@ -115,7 +114,7 @@ export type WideProvider = {
   byName: (args: WideByNameArguments) => Record<string, Item>
   options: (args: WideOptionsArguments) => boolean
   optionalKindParameter: (kind?: Kind) => void
-  optionalResult: () => Amount | undefined
+  optionalResult: () => Variant_Amount
   optionalKind: () => Kind | undefined
   bytes: (data: ArrayBuffer) => ArrayBuffer
   numbers: (args: WideNumbersArguments) => Record<string, boolean>
