@@ -1,0 +1,3 @@
+# What the generator writes: read the samples it comes from.
+test/fixtures/golden/** linguist-generated
+test/fixtures/golden-0.37/** linguist-generated
