@@ -279,7 +279,7 @@ const rows = sidebar.map((entry, i) => ({
   const visible = (el: HTMLElement) =>
     typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
-  class NuibMenu extends HTMLElement {
+  class ContractsMenu extends HTMLElement {
     private button!: HTMLButtonElement;
     private panel!: HTMLElement;
     private scrim!: HTMLElement;
@@ -427,5 +427,5 @@ const rows = sidebar.map((entry, i) => ({
       }
     }
   }
-  customElements.define('ct-menu', NuibMenu);
+  customElements.define('ct-menu', ContractsMenu);
 </script>
