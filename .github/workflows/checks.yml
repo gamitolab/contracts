@@ -38,10 +38,10 @@ jobs:
 
   swift:
     name: Swift
+    # macOS minutes cost many times more in a private repository, so there it only runs when it is asked for.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: xcode-27
     timeout-minutes: 20
-    env:
-      CI: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
