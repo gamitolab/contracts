@@ -18,6 +18,7 @@ import Foundation
   private static let registry = NSLock()
   private nonisolated(unsafe) static var connected: JSRuntime?
   private nonisolated(unsafe) static var lastGeneration: UInt64 = 0
+  private nonisolated(unsafe) static var isOwnThreadAnnounced = false
 
   /// How long main waits for a React provider's sync answer, below the time after which a system reports the app as
   /// not responding.
@@ -36,8 +37,21 @@ import Foundation
   /// ended. On main it is the connected one: it lives there, or React Native runs it there for a synchronous event,
   /// while its own thread waits.
   static var caller: JSRuntime? {
-    Thread.isMainThread ? current : Thread.current.threadDictionary[ownKey] as? JSRuntime
+    if Thread.isMainThread { return current }
+    if let known = Thread.current.threadDictionary[ownKey] as? JSRuntime { return known }
+    // A runtime that said hello from main: the first other thread its JavaScript calls from is its own.
+    let runtime: JSRuntime? = registry.withLock {
+      guard let connected, connected.hasOwnThread, !connected.isThreadKnown else { return nil }
+      connected.isThreadKnown = true
+      return connected
+    }
+    if let runtime { Thread.current.threadDictionary[ownKey] = runtime }
+    return runtime
   }
+
+  /// React Native says, before its JavaScript says hello, that JavaScript has a thread of its own. The hello alone does
+  /// not tell: the first use of a contract can be inside a synchronous event, which runs JavaScript on main.
+  static func announceOwnThread() { registry.withLock { isOwnThreadAnnounced = true } }
 
   /// JavaScript of a new runtime says hello from its thread. `wake` makes that thread call `drain`, later and in
   /// order; `tellJS` reports a surface to it. The runtime before it, if it is still open, ends.
@@ -45,12 +59,14 @@ import Foundation
   static func connect(wake: @escaping () -> Void, tellJS: ((String, Bool) -> Void)?) -> JSRuntime {
     let (runtime, previous) = registry.withLock {
       lastGeneration += 1
-      let runtime = JSRuntime(generation: lastGeneration, wake: wake)
+      let runtime = JSRuntime(generation: lastGeneration, hasOwnThread: isOwnThreadAnnounced || !Thread.isMainThread, wake: wake)
+      isOwnThreadAnnounced = false
+      runtime.isThreadKnown = !Thread.isMainThread
       let previous = connected
       connected = runtime
       return (runtime, previous)
     }
-    if runtime.hasOwnThread { Thread.current.threadDictionary[ownKey] = runtime }
+    if !Thread.isMainThread { Thread.current.threadDictionary[ownKey] = runtime }
     previous?.close()
     let tellJS = UncheckedBox(tellJS)
     runtime.onMainInOrder { ContractRuntime.shared.runtimeStarted(runtime.generation, tellJS: tellJS.value) }
@@ -80,19 +96,21 @@ import Foundation
   /// Changes with each runtime; the generation of every line this runtime provides.
   let generation: UInt64
   private let wake: () -> Void
-  private let owner = Thread.current
   /// Whether JavaScript has a thread of its own. Otherwise it lives on main.
-  let hasOwnThread = !Thread.isMainThread
+  let hasOwnThread: Bool
+  /// False while such a runtime has only called from main. With the registry's lock held.
+  private var isThreadKnown = false
   /// Calls that JavaScript makes from main during a synchronous event, one inside another. Main only.
   private var callsInEvent = 0
 
-  private init(generation: UInt64, wake: @escaping () -> Void) {
+  private init(generation: UInt64, hasOwnThread: Bool, wake: @escaping () -> Void) {
     self.generation = generation
+    self.hasOwnThread = hasOwnThread
     self.wake = wake
   }
 
   /// Whether this runtime's JavaScript can run on the calling thread now.
-  var isCurrent: Bool { Thread.current === owner || (Thread.isMainThread && callsInEvent > 0) }
+  var isCurrent: Bool { Thread.isMainThread ? !hasOwnThread || callsInEvent > 0 : Self.caller === self }
 
   // MARK: Other code that blocks on main
 
@@ -115,8 +133,9 @@ import Foundation
   private final class Call {
     enum State { case waiting, running, done }
     var state = State.waiting
-    /// Whether the thread that made it waits for its end.
+    /// Whether the thread that made it waits for its end, since `madeAt`.
     let isAwaited: Bool
+    let madeAt = JSRuntime.now
     let run: () -> Void
 
     init(isAwaited: Bool = false, _ run: @escaping () -> Void) {
@@ -154,10 +173,11 @@ import Foundation
   }
 
   /// JavaScript of a synchronous event calls from main itself: at once, after what its thread sent before the event.
+  /// That thread waits for the event, so all of it can call React back only here.
   private func inEvent<R>(_ body: () throws -> R) rethrows -> R {
-    drainMain()
     callsInEvent += 1
     defer { callsInEvent -= 1 }
+    drainMain()
     return try body()
   }
 
@@ -276,16 +296,16 @@ import Foundation
         throw Interruption.closed
       }
       let isRunning = waitsForEnd && call.state == .running
-      guard isRunning || deadline > Self.now else {
+      // The limit does not run while the other side waits for this one.
+      guard isRunning || deadline > Self.now || (mine == .main ? forMain : forScript).contains(where: \.isAwaited) else {
         withdraw(call, from: side)
         throw Interruption.timedOut
       }
       if let next = pop(mine) {
-        let start = Self.now
         monitor.unlock()
         finish(next)
         monitor.lock()
-        if next.isAwaited { deadline += Self.now - start } // the other side waited for this one meanwhile
+        if next.isAwaited { deadline += Self.now - max(next.madeAt, call.madeAt) }
         isLong = false
         continue
       }

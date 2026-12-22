@@ -61,9 +61,9 @@ final class ScriptThreadLimitsTests: XCTestCase {
     _ = try provide("r", scope: "s")
     let any = env.any, named = env.named("s")
     JSRuntime.hostPatience = 0.1
-    let isOver = Box(false)
+    let isOver = Flag()
     js.async {
-      for _ in 0..<100 where !isOver.value {
+      for _ in 0..<100 where !isOver.isRaised {
         try? ContractCore.sendFromJS(Greeter.self, member: "ping") { try any.ping() }
         Thread.sleep(forTimeInterval: 0.02)
       }
@@ -71,7 +71,7 @@ final class ScriptThreadLimitsTests: XCTestCase {
     let start = Date()
     XCTAssertReason(try named.greet(name: "x"), .timedOut)
     XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
-    isOver.value = true
+    isOver.raise()
     try js.run {}
   }
 
@@ -82,15 +82,15 @@ final class ScriptThreadLimitsTests: XCTestCase {
     _ = try provide("r", scope: "s")
     let any = env.any, named = env.named("s")
     JSRuntime.hostPatience = 0.1
-    let isOver = Box(false)
+    let isOver = Flag()
     js.async {
       let end = Date().addingTimeInterval(2)
-      while !isOver.value, Date() < end { try? ContractCore.sendFromJS(Greeter.self, member: "ping") { try any.ping() } }
+      while !isOver.isRaised, Date() < end { try? ContractCore.sendFromJS(Greeter.self, member: "ping") { try any.ping() } }
     }
     let start = Date()
     XCTAssertReason(try named.greet(name: "x"), .timedOut)
     XCTAssertLessThan(Date().timeIntervalSince(start), 0.6)
-    isOver.value = true
+    isOver.raise()
     try js.run {}
   }
 
@@ -103,6 +103,18 @@ final class ScriptThreadLimitsTests: XCTestCase {
       try ContractCore.fromJS(Greeter.self, member: "greet") { Thread.sleep(forTimeInterval: 0.3); return "slow host" }
     })
     XCTAssertEqual(try env.named("s").greet(name: "x"), "slow host")
+  }
+
+  /// React sends a call whose host code outlasts the limit, and then asks the app something: it waits for main all that
+  /// time, so the limit does not run.
+  func test_hostSync_answers_whenReactOnlyWaitedForMain() throws {
+    env.activity.set("s", active: false)
+    JSRuntime.hostPatience = 0.1
+    _ = try provide("r", scope: "s", onGreet: {
+      try ContractCore.sendFromJS(Greeter.self, member: "ping") { Thread.sleep(forTimeInterval: 0.3) }
+      return try ContractCore.fromJS(Greeter.self, member: "greet") { "the app's answer" }
+    })
+    XCTAssertEqual(try env.named("s").greet(name: "x"), "the app's answer")
   }
 
   // MARK: A runtime that ended
@@ -139,6 +151,16 @@ final class ScriptThreadLimitsTests: XCTestCase {
     XCTAssertEqual(env.runtime.lines.count, 1)
   }
 
+  /// Between `runtimeWillEnd()` and the next hello the old JavaScript can still mount a screen: the app's own provider
+  /// goes on answering.
+  func test_aProviderAfterItsRuntimeEnded_comesTooLate_beforeTheNextOneSaysHello() throws {
+    env.host("app")
+    ContractIntegration.runtimeWillEnd()
+    _ = try provide("old")
+    XCTAssertEqual(env.runtime.lines.count, 1)
+    XCTAssertEqual(try env.any.greet(name: "x"), "host:app")
+  }
+
   /// React removes its providers when an old runtime closes its screens, maybe after the next one said hello.
   func test_theHandleOfARuntimeThatWentAway_doesNothing() throws {
     let provision = try provide("old")
@@ -161,6 +183,25 @@ final class ScriptThreadLimitsTests: XCTestCase {
     return try body()
   }
 
+  /// The first use of a contract can be inside the event. The hello comes from main then, and JavaScript has a thread of
+  /// its own all the same: React Native has announced it.
+  func test_event_helloFromMain_leavesReactOnItsOwnThread() throws {
+    env.host("app")
+    let any = env.any, late = FakeScript()
+    defer { late.stop() }
+    let parked = late.block()
+    JSRuntime.announceOwnThread()
+    late.connect()
+    _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: late.functions("r"), scope: "s", enabled: true)
+    parked.signal()
+    XCTAssertEqual(try env.named("s").greet(name: "x"), "react:r") // `functions` fails the test when it runs on main
+    env.activity.set("s", active: false)
+    XCTAssertEqual(try late.run { try ContractCore.fromJS(Greeter.self, member: "greet") { try any.greet(name: "x") } }, "host:app")
+    // The announcement was for that hello only: the next runtime lives on main.
+    env.lifecycle.fireStart()
+    XCTAssertNil(ContractCore.scriptThread())
+  }
+
   func test_event_aCallRunsAtOnce_afterWhatTheScriptThreadSentBefore() throws {
     env.host("app")
     let any = env.any, sent = DispatchSemaphore(value: 0)
@@ -181,6 +222,24 @@ final class ScriptThreadLimitsTests: XCTestCase {
     }
     XCTAssertEqual(try named.greet(name: "x"), "on its thread")
     XCTAssertEqual(try inEvent { try ContractCore.fromJS(Greeter.self, member: "greet") { try named.greet(name: "x") } }, "on main")
+  }
+
+  /// The script thread waits for the event, so React answers on main from the first call the event serves.
+  func test_event_aCallSentBefore_canAskReactBack() throws {
+    let any = env.any, named = env.named("s"), answers = Box<[String]>([]), sent = DispatchSemaphore(value: 0)
+    env.activity.set("s", active: false)
+    _ = try js.run {
+      let script = ContractCore.scriptThread()
+      let functions = GreeterFunctions(
+        greet: { _ in try ContractCore.callJS(script, Greeter.self, member: "greet") { "react" } },
+        fetch: { 0 }, ping: {}, count: FakeJSValue(0).source())
+      return try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: functions, scope: "s", enabled: true)
+    }
+    Contracts.provide(Greeter.self, AskingGreeter { answers.value.append((try? named.greet(name: "x")) ?? "no answer") })
+    js.async { try? ContractCore.sendFromJS(Greeter.self, member: "ping") { try any.ping() }; sent.signal() }
+    sent.wait()
+    _ = try inEvent { try ContractCore.fromJS(Greeter.self, member: "greet") { try any.greet(name: "x") } }
+    XCTAssertEqual(answers.value, ["react"])
   }
 
   func test_event_aProviderWithAValue_doesNotWait_andAnswersLater() throws {
@@ -226,6 +285,25 @@ final class ScriptThreadLimitsTests: XCTestCase {
     XCTAssertEqual(places.value, [true, true])
   }
 
+  func test_awaitJS_cancelledBeforeJavaScriptTakesTheCall_neverReachesReact() throws {
+    let asked = Box(0), ended = expectation(description: "the wait ended")
+    let script = try js.run { ContractCore.scriptThread() }
+    let gate = js.block()
+    let call = Task { @MainActor in
+      _ = try? await ContractCore.awaitJS(script, Greeter.self, member: "fetch") { (answer: JSAnswer<Int>) in
+        asked.value += 1
+        answer.resolve { 1 }
+      }
+      ended.fulfill()
+    }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.02)) // the call is in JavaScript's queue, and JavaScript is busy
+    call.cancel()
+    wait(for: [ended], timeout: 5)
+    gate.signal()
+    try js.run {}
+    XCTAssertEqual(asked.value, 0)
+  }
+
   // MARK: Order
 
   /// What React sent before it answered has arrived when the host has the answer, as when JavaScript runs on main.
@@ -259,4 +337,14 @@ final class ScriptThreadLimitsTests: XCTestCase {
     }
     XCTAssertEqual(seen, Array(1...50))
   }
+}
+
+@MainActor
+private final class AskingGreeter: GreeterProvider {
+  let count = ProvidedValue<Double>(0)
+  private let onPing: () -> Void
+  init(onPing: @escaping () -> Void) { self.onPing = onPing }
+  func greet(name: String) -> String { "host" }
+  func fetch() async throws -> Int { 1 }
+  func ping() { onPing() }
 }

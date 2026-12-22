@@ -8,10 +8,15 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -299,6 +304,21 @@ class ScriptThreadTest {
     assertEquals(listOf(true, true), places)
   }
 
+  @Test fun awaitJS_cancelledBeforeJavaScriptTakesTheCall_neverReachesReact() {
+    var asked = 0
+    js.run {
+      val line = ContractCore.scriptThread()
+      val functions = loyaltyFunctions(FakeJsValue(1.0).source(Loyalty, "points")) { ContractCore.awaitJS<Unit>(line, Loyalty, "redeem") { asked += 1; it.resolve { } } }
+      ContractCore.provideFromJS(Loyalty, Loyalty.hash, functions, null, true)
+    }
+    val gate = js.block()
+    val call = CoroutineScope(Dispatchers.Default).async { withTimeoutOrNull(50) { Contracts.consume(Loyalty).redeem("R") } }
+    while (!call.isCompleted) h.main.drain()
+    gate.countDown()
+    js.run { }
+    assertEquals(0, asked)
+  }
+
   /** A listener of the app that throws while main waits for React: the call keeps its answer, and main gets the failure. */
   @Test fun aHostListenerThatThrows_isNotTheAnswerOfTheCallMainWaitsFor() {
     h.activity.set("s", isActive = false)
@@ -361,6 +381,20 @@ class ScriptThreadTest {
     }
   }
 
+  /**
+   * React sends a call whose host code outlasts the limit, and then asks the app something: it waits for main all that
+   * time, so the limit does not run.
+   */
+  @Test fun hostSync_answers_whenReactOnlyWaitedForMain() {
+    h.activity.set("s", isActive = false)
+    JSRuntime.hostPatience = 100
+    provideReact("s") {
+      ContractCore.sendFromJS(Orders, "showOrder") { Thread.sleep(300) }
+      ContractCore.fromJS(Orders, "showOrder") { true }
+    }
+    assertTrue(Contracts.consume(Orders, surface = "s").showOrder("A"))
+  }
+
   // A runtime that ended.
 
   @Test fun afterItsRuntimeEnded_aSyncCallFailsWithRuntimeGone_andACallWithoutAnAnswerStillReachesTheHost() {
@@ -396,6 +430,18 @@ class ScriptThreadTest {
     assertEquals(1, h.runtime.linesOf("Orders").size)
   }
 
+  /**
+   * Between `runtimeWillEnd()` and the next hello the old JavaScript can still mount a screen: the app's own provider goes
+   * on answering.
+   */
+  @Test fun aProviderAfterItsRuntimeEnded_comesTooLate_beforeTheNextOneSaysHello() {
+    provideHost()
+    ContractIntegration.runtimeWillEnd()
+    provideReact { false }
+    assertEquals(1, h.runtime.linesOf("Orders").size)
+    assertTrue(Contracts.consume(Orders).showOrder("A"))
+  }
+
   /** React removes its providers when an old runtime closes its screens. */
   @Test fun theHandleOfARuntimeThatWentAway_doesNothing() {
     val provision = provideReact { true }
@@ -412,6 +458,29 @@ class ScriptThreadTest {
       parked.countDown()
       assertTrue("main waited for the thread that waits for it", System.nanoTime() - start < TimeUnit.SECONDS.toNanos(1))
     }
+  }
+
+  /**
+   * The first use of a contract can be inside the event. The hello comes from main then, and JavaScript has a thread of
+   * its own all the same: React Native has announced it.
+   */
+  @Test fun event_helloFromMain_leavesReactOnItsOwnThread() {
+    provideHost()
+    val late = FakeScript()
+    val parked = late.block()
+    JSRuntime.announceOwnThread()
+    late.connect()
+    val line = ContractCore.scriptThread()
+    val functions = ordersFunctions { ContractCore.callJS(line, Orders, "showOrder") { late.isCurrent } }
+    ContractCore.provideFromJS(Orders, Orders.hash, functions, "s", true)
+    parked.countDown()
+    assertTrue("React ran on main", Contracts.consume(Orders, surface = "s").showOrder("A"))
+    h.activity.set("s", isActive = false)
+    assertTrue(late.run { fromJS("B") })
+    assertEquals(listOf("host:B"), log)
+    // The announcement was for that hello only: the next runtime lives on main.
+    h.lifecycle.start()
+    assertNull(ContractCore.scriptThread())
   }
 
   @Test fun event_aCallRunsAtOnce_afterWhatTheScriptThreadSentBefore() {
@@ -435,6 +504,23 @@ class ScriptThreadTest {
     assertEquals(false, ranOnMain)
     inEvent { fromJS("A", named) }
     assertEquals(true, ranOnMain)
+  }
+
+  /** The script thread waits for the event, so React answers on main from the first call the event serves. */
+  @Test fun event_aCallSentBefore_canAskReactBack() {
+    h.activity.set("s", isActive = false)
+    provideHost()
+    js.run {
+      val line = ContractCore.scriptThread()
+      ContractCore.provideFromJS(Orders, Orders.hash, ordersFunctions { ContractCore.callJS(line, Orders, "showOrder") { true } }, "s", true)
+    }
+    val answers = ArrayList<Boolean?>()
+    val named = Contracts.consume(Orders, surface = "s")
+    val sent = CountDownLatch(1)
+    js.async { ContractCore.sendFromJS(Orders, "showOrder") { answers += runCatching { named.showOrder("B") }.getOrNull() }; sent.countDown() }
+    sent.await()
+    assertTrue(inEvent { fromJS("A") })
+    assertEquals(listOf<Boolean?>(true), answers)
   }
 
   @Test fun event_aProviderWithAValue_doesNotWait_andAnswersLater() {

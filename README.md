@@ -192,9 +192,9 @@ Native providers and consumers live on the main thread. What a call costs depend
 | `Promise`, both ways | never blocks | never blocks |
 
 A wait that ends without an answer is a `timed-out` failure. While one thread waits for the other, it serves the calls
-the other makes: nested calls work, and two calls that start at the same time do not block each other. Calls arrive in
-the order they were made, and an answer comes after everything its provider sent before it. On React Native, prefer
-`Promise` or `void` for what native code asks React.
+the other makes: nested calls work, and two calls that start at the same time do not block each other. Sync and `void`
+calls arrive in the order they were made, and an answer comes after what its provider sent before it; a `Promise` call
+starts on its own. On React Native, prefer `Promise` or `void` for what native code asks React.
 
 ## Limits
 

@@ -138,6 +138,18 @@ final class LifecycleTests: XCTestCase {
     XCTAssertEqual(env.log, ["react:r:ping"])
   }
 
+  /// JavaScript that lives on main (Nitro UI) runs only there, whatever thread the task of the caller is on.
+  func test_awaitJS_callsReactOnMain_whenJavaScriptLivesThere() async throws {
+    _ = Env()
+    let places = UncheckedBox(ResultBox())
+    let value = try await ContractCore.awaitJS(ContractCore.scriptThread(), Greeter.self, member: "fetch") { (answer: JSAnswer<Int>) in
+      places.value.text = Thread.isMainThread ? "main" : "another thread"
+      answer.resolve { 5 }
+    }
+    XCTAssertEqual(value, 5)
+    XCTAssertEqual(places.value.text, "main")
+  }
+
   func test_valueCurrent_offMain_throwsWrongThread() async throws {
     let env = Env()
     env.host("h", count: 1)

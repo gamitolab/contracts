@@ -102,9 +102,10 @@ import Foundation
     }
   }
 
-  /// A call into a JS function that returns a Promise. `start` runs on JavaScript's thread and calls it; so does what
-  /// it then hands to `JSAnswer`, because only that thread may read a buffer of JavaScript.
-  public nonisolated static func awaitJS<C: Contract, R: Sendable>(
+  /// A call into a JS function that returns a Promise. `start` runs on JavaScript's thread, this one or `script`, and
+  /// calls it; so does what it then hands to `JSAnswer`, because only that thread may read a buffer of JavaScript. React
+  /// is not asked when the caller has been cancelled before its turn comes.
+  public static func awaitJS<C: Contract, R: Sendable>(
     _ script: JSRuntime?, _ contract: C.Type, member: String, _ start: @escaping @Sendable (JSAnswer<R>) throws -> Void
   ) async throws -> R {
     let answer = JSAnswer<R>()
@@ -112,7 +113,10 @@ import Foundation
       return try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { continuation in
           answer.wait(continuation)
-          let begin = { do { try start(answer) } catch { answer.reject(error) } }
+          let begin = {
+            guard !answer.isSettled else { return }
+            do { try start(answer) } catch { answer.reject(error) }
+          }
           if let script, !script.isCurrent { script.postToScript(begin) } else { begin() }
         }
       } onCancel: { answer.reject(CancellationError()) }
@@ -147,16 +151,17 @@ import Foundation
     _ contract: C.Type, bundleHash: String, functions: C.Functions, scope: String?, enabled: Bool
   ) throws -> Provision {
     let matches = bundleHash == C.hash
-    let script = try script(C.name, nil)
+    let script = try script(C.name, nil), caller = JSRuntime.caller
     let provision = Provision(contract: C.name, script: script)
     let functions = UncheckedBox(functions)
     let add: @MainActor () -> Void = {
+      // A runtime that has ended provides nothing: its line would hide the ones that do answer.
+      guard let caller, !caller.isClosed else { return }
       let runtime = ContractRuntime.shared
-      guard let line = runtime.addReactLine(
+      let line = runtime.addReactLine(
         contract: C.name, functions: functions.value, scope: scope, enabled: enabled,
-        state: matches ? .provided : .refused(bundleHash: bundleHash, binaryHash: C.hash),
-        generation: script?.generation
-      ) else { return }
+        state: matches ? .provided : .refused(bundleHash: bundleHash, binaryHash: C.hash)
+      )
       provision.attach(to: runtime, lineId: line.id)
     }
     if let script { script.postToMain(add) } else { MainActor.assumeIsolated(add) }
@@ -262,6 +267,9 @@ import Foundation
   private var outcome: Result<R, any Error>?
 
   init() {}
+
+  /// Whether nobody waits any more.
+  var isSettled: Bool { lock.withLock { outcome != nil } }
 
   fileprivate func wait(_ continuation: CheckedContinuation<R, any Error>) {
     let outcome = lock.withLock {

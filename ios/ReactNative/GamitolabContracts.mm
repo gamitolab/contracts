@@ -18,6 +18,7 @@ typedef void (^Work)(void);
 /// The Swift half (`ReactNativeHost`), found by name: the Swift module does not depend on React Native.
 @protocol GamitolabContractsHost
 + (void)coordinateWithPark:(void (^)(void (^arm)(Work wake)))park askMain:(void (^)(Work work))askMain;
++ (void)announceOwnThread;
 + (NSNumber *)connected;
 + (void)ended:(NSNumber *)generation;
 + (void)track:(NSString *)surfaceId rootView:(UIView * (^)(void))rootView;
@@ -40,7 +41,9 @@ RCT_EXPORT_MODULE(GamitolabContracts)
   return NSClassFromString(@"GamitolabContractsReactNativeHost");
 }
 
+/// JavaScript asked for this module, which it does before it uses a contract.
 - (void)installJSIBindingsWithRuntime:(jsi::Runtime &)runtime callInvoker:(const std::shared_ptr<react::CallInvoker> &)callInvoker {
+  [self.host announceOwnThread];
 #if CONTRACTS_COORDINATES
   jsi::Runtime *address = &runtime;
   [self.host

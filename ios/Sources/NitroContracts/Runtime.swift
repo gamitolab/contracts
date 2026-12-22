@@ -114,12 +114,7 @@ final class ContractRuntime {
 
   /// A React provider. A module-level one replaces the previous module-level React line of the contract; a refused
   /// one replaces the refused line of the same contract and scope, as on Android.
-  /// `generation`: of the runtime that provides, when it is known (`ScriptThread`); by default the current one. Nil
-  /// when that runtime has ended: its line comes too late.
-  func addReactLine(
-    contract: String, functions: Any, scope: String?, enabled: Bool, state: LineState, generation: UInt64? = nil
-  ) -> Line? {
-    guard generation == nil || generation == self.generation else { return nil }
+  func addReactLine(contract: String, functions: Any, scope: String?, enabled: Bool, state: LineState) -> Line {
     switch state {
     case .provided where scope == nil:
       removeLines(reattach: false) { $0.contract == contract && $0.isReact && $0.scope == nil && $0.isProvided }
@@ -128,7 +123,7 @@ final class ContractRuntime {
     case .provided:
       break
     }
-    return append(contract: contract, scope: scope, enabled: enabled, origin: .react(functions, generation: self.generation), state: state)
+    return append(contract: contract, scope: scope, enabled: enabled, origin: .react(functions, generation: generation), state: state)
   }
 
   private func append(contract: String, scope: String?, enabled: Bool, origin: Origin, state: LineState) -> Line {

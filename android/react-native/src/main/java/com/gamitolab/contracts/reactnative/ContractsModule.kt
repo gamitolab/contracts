@@ -16,7 +16,12 @@ import com.gamitolab.contracts.JSRuntime
 class ContractsModule(context: ReactApplicationContext) : NativeGamitolabContractsSpec(context) {
   @Volatile private var generation = 0L
 
-  /** On the JavaScript thread, right after it said hello. */
+  init {
+    // JavaScript asked for this module, which it does before it uses a contract.
+    JSRuntime.announceOwnThread()
+  }
+
+  /** Where JavaScript runs, right after it said hello. */
   override fun connected(): Double {
     generation = JSRuntime.caller?.generation ?: 0L
     return generation.toDouble()

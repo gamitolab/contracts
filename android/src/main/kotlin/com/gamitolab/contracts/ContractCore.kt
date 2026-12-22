@@ -5,7 +5,7 @@ package com.gamitolab.contracts
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** What the generated Nitro adapters call. JavaScript reaches these from its own thread, which may be main. */
 @InternalContractsApi
@@ -101,13 +101,14 @@ object ContractCore {
   }
 
   /**
-   * A call into a JavaScript function that returns a Promise. [start] runs on JavaScript's thread and calls it; so does
-   * what it then hands to the [JSAnswer], because only that thread may read a buffer of JavaScript.
+   * A call into a JavaScript function that returns a Promise. [start] runs on JavaScript's thread, this one or [js], and
+   * calls it; so does what it then hands to the [JSAnswer], because only that thread may read a buffer of JavaScript.
+   * React is not asked when the caller has been cancelled before its turn comes.
    */
   suspend fun <R> awaitJS(js: JSRuntime?, contract: Contract<*, *, *>, member: String, start: (JSAnswer<R>) -> Unit): R = try {
-    suspendCoroutine { caller ->
+    suspendCancellableCoroutine { caller ->
       val answer = JSAnswer(caller)
-      val begin = { try { start(answer) } catch (error: Throwable) { answer.reject(error) } }
+      val begin = { if (caller.isActive) try { start(answer) } catch (error: Throwable) { answer.reject(error) } }
       if (js == null || js.isCurrent) begin() else js.postToScript(begin)
     }
   } catch (error: Throwable) {
@@ -140,11 +141,12 @@ object ContractCore {
   fun <F> provideFromJS(contract: Contract<*, *, F>, bundleHash: String, functions: F, scope: String?, enabled: Boolean): Provision {
     val refusal = if (bundleHash == contract.hash) null else ContractFailureReason.ContractMismatch(bundleHash, contract.hash)
     val js = script(contract.name, null)
+    val caller = JSRuntime.caller
     val provision = Provision(contract.name, js)
     val add = {
-      val runtime = ContractRuntime.shared
-      // The line of a runtime that has ended comes too late.
-      if (js == null || js.generation == runtime.generation) {
+      // A runtime that has ended provides nothing: its line would hide the ones that do answer.
+      if (caller != null && !caller.isClosed) {
+        val runtime = ContractRuntime.shared
         val line = if (refusal != null) runtime.addRefused(contract.name, functions, scope, refusal) else runtime.addReact(contract.name, functions, scope, enabled)
         provision.attach(runtime, line.id)
       }

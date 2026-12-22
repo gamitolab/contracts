@@ -20,20 +20,24 @@ import kotlin.concurrent.withLock
  * `TimedOut`, and if React had not started it, it never runs. The time React itself waits for main does not count.
  */
 @InternalContractsApi
-class JSRuntime private constructor(internal val generation: Long, private val wake: () -> Unit) {
+class JSRuntime private constructor(
+  internal val generation: Long,
+  /** Whether JavaScript has a thread of its own. Otherwise it lives on main. */
+  internal val hasOwnThread: Boolean,
+  private val wake: () -> Unit,
+) {
   private enum class Side { MAIN, SCRIPT }
 
   private enum class State { WAITING, RUNNING, DONE }
 
-  /** [isAwaited]: whether the thread that made it waits for its end. */
+  /** [isAwaited]: whether the thread that made it waits for its end, since [madeAt]. */
   private class Call(val isAwaited: Boolean = false, val run: () -> Unit) {
+    val madeAt = System.nanoTime()
     var state = State.WAITING
   }
 
-  private val owner: Thread = Thread.currentThread()
-
-  /** Whether JavaScript has a thread of its own. Otherwise it lives on main. */
-  internal val hasOwnThread = !MainThread.isCurrent()
+  /** False while a runtime with a thread of its own has only called from main. With the companion's lock held. */
+  private var isThreadKnown = false
 
   /** Calls that JavaScript makes from main during a synchronous event, one inside another. Main only. */
   private var callsInEvent = 0
@@ -47,7 +51,7 @@ class JSRuntime private constructor(internal val generation: Long, private val w
   internal val isClosed: Boolean get() = monitor.withLock { closed }
 
   /** Whether this runtime's JavaScript can run on the calling thread now. */
-  internal val isCurrent: Boolean get() = Thread.currentThread() === owner || (MainThread.isCurrent() && callsInEvent > 0)
+  internal val isCurrent: Boolean get() = if (MainThread.isCurrent()) !hasOwnThread || callsInEvent > 0 else caller === this
 
   /** Runs [body] on main and waits for its result. Called by JavaScript. */
   internal fun <R> onMain(body: () -> R): R =
@@ -62,11 +66,16 @@ class JSRuntime private constructor(internal val generation: Long, private val w
     enqueue(Call(run = { try { body() } catch (error: Throwable) { MainThread.post { throw error } } }), Side.MAIN)
   }
 
-  /** JavaScript of a synchronous event calls from main itself: at once, after what its thread sent before the event. */
+  /**
+   * JavaScript of a synchronous event calls from main itself: at once, after what its thread sent before the event. That
+   * thread waits for the event, so all of it can call React back only here.
+   */
   private inline fun <R> inEvent(body: () -> R): R {
-    drainMain()
     callsInEvent += 1
-    try { return body() } finally { callsInEvent -= 1 }
+    try {
+      drainMain()
+      return body()
+    } finally { callsInEvent -= 1 }
   }
 
   /** Runs [body] on the JavaScript thread and waits for its result. Called on main. */
@@ -147,16 +156,16 @@ class JSRuntime private constructor(internal val generation: Long, private val w
           throw Interruption(ContractFailureReason.RuntimeGone)
         }
         val isRunning = waitsForEnd && call.state == State.RUNNING
-        if (!isRunning && deadline - System.nanoTime() <= 0) {
+        // The limit does not run while the other side waits for this one.
+        if (!isRunning && deadline - System.nanoTime() <= 0 && queue(mine).none { it.isAwaited }) {
           queue(side).remove(call)
           throw Interruption(ContractFailureReason.TimedOut)
         }
         val next = take(mine)
         when {
           next != null -> {
-            val start = System.nanoTime()
             finishUnlocked(next)
-            if (next.isAwaited) deadline += System.nanoTime() - start // the other side waited for this one meanwhile
+            if (next.isAwaited) deadline += System.nanoTime() - maxOf(next.madeAt, call.madeAt)
           }
           isRunning -> changed.await()
           else -> changed.awaitNanos(deadline - System.nanoTime())
@@ -203,6 +212,7 @@ class JSRuntime private constructor(internal val generation: Long, private val w
 
     private var connected: JSRuntime? = null
     private var lastGeneration = 0L
+    private var isOwnThreadAnnounced = false
 
     /** The runtime that connected last and has not ended. */
     internal val current: JSRuntime? get() = synchronized(this) { connected }
@@ -214,7 +224,21 @@ class JSRuntime private constructor(internal val generation: Long, private val w
      * ended. On main it is the connected one: it lives there, or React Native runs it there for a synchronous event,
      * while its own thread waits.
      */
-    val caller: JSRuntime? get() = if (MainThread.isCurrent()) current else own.get()
+    internal val caller: JSRuntime?
+      get() {
+        if (MainThread.isCurrent()) return current
+        own.get()?.let { return it }
+        // A runtime that said hello from main: the first other thread its JavaScript calls from is its own.
+        val runtime = synchronized(this) { connected?.takeIf { it.hasOwnThread && !it.isThreadKnown }?.also { it.isThreadKnown = true } }
+        if (runtime != null) own.set(runtime)
+        return runtime
+      }
+
+    /**
+     * React Native says, before its JavaScript says hello, that JavaScript has a thread of its own. The hello alone does
+     * not tell: the first use of a contract can be inside a synchronous event, which runs JavaScript on main.
+     */
+    internal fun announceOwnThread() = synchronized(this) { isOwnThreadAnnounced = true }
 
     /**
      * JavaScript of a new runtime says hello from its thread. [wake] makes that thread call [drain], later and in
@@ -225,11 +249,13 @@ class JSRuntime private constructor(internal val generation: Long, private val w
       val runtime: JSRuntime
       synchronized(this) {
         lastGeneration += 1
-        runtime = JSRuntime(lastGeneration, wake)
+        runtime = JSRuntime(lastGeneration, isOwnThreadAnnounced || !MainThread.isCurrent(), wake)
+        isOwnThreadAnnounced = false
+        runtime.isThreadKnown = !MainThread.isCurrent()
         previous = connected
         connected = runtime
       }
-      if (runtime.hasOwnThread) own.set(runtime)
+      if (!MainThread.isCurrent()) own.set(runtime)
       previous?.close()
       runtime.onMainInOrder { ContractRuntime.shared.runtimeStarted(runtime.generation, tellJS) }
       return runtime

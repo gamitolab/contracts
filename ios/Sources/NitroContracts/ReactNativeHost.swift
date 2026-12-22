@@ -5,7 +5,10 @@ import UIKit
 /// without React Native never calls it.
 @objc(GamitolabContractsReactNativeHost)
 final class ReactNativeHost: NSObject {
-  /// On the JavaScript thread, right after it said hello.
+  /// Before JavaScript says hello.
+  @objc static func announceOwnThread() { JSRuntime.announceOwnThread() }
+
+  /// Where JavaScript runs, right after it said hello.
   @objc static func connected() -> NSNumber { NSNumber(value: JSRuntime.caller?.generation ?? 0) }
 
   /// React Native's own way to wait, from its Objective-C++ side.

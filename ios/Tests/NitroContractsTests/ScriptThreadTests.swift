@@ -366,6 +366,14 @@ final class Box<T>: @unchecked Sendable {
   init(_ value: T) { self.value = value }
 }
 
+/// Tells the other thread to stop.
+final class Flag: @unchecked Sendable {
+  private let lock = NSLock()
+  private var raised = false
+  var isRaised: Bool { lock.withLock { raised } }
+  func raise() { lock.withLock { raised = true } }
+}
+
 /// React Native's coordinator of the main thread (`RuntimeExecutorSyncUIThreadUtils.mm`), reduced: a thread that needs
 /// main leaves a task and blocks; main runs it from its queue, or while it is parked in the coordinator.
 final class FakeReactNative: @unchecked Sendable {
