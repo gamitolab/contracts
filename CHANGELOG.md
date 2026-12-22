@@ -12,3 +12,4 @@ The first version.
 - `contracts generate`: typed Swift, Kotlin and TypeScript in a module of the app, for Nitro 1.0 and Nitro 0.37.
 - `contracts frameworks`: the Swift interface a native app needs when it gets React Native as a binary.
 - Nitro UI, React Native, Expo Brownfield and React Native Brownfield, on iOS and Android.
+- The documentation, with a guide for each environment and six animated boards.

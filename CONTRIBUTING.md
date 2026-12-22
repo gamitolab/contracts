@@ -9,6 +9,7 @@
 | `ios/ReactNative/`, `android/react-native/`, `react-native/` | The React Native module that follows root views and reloads. |
 | `examples/` | One app per environment, all with the same checks. |
 | `test/` | JavaScript tests, and the golden files of the generator. |
+| `website/` | The documentation. |
 
 A call crosses three layers: the generated code for the app (`swift/facade`, `kotlin/facade`), the runtime, and the
 generated adapters that join it to Nitro (`swift/core`, `kotlin/core`). Only the adapters know Nitro. What differs
@@ -46,6 +47,26 @@ adb logcat | grep '\[contracts\]'
 `checks.ts`, `Checks.swift` and `Checks.kt` are the same file in every example, and a test keeps them so. A change of
 the runtime is done when all of them pass, in a Release build and in a Debug one with the framework's server: a reload
 does not end JavaScript in the same way in the two.
+
+## Documentation
+
+The site is in `website/`, made with Astro and Starlight:
+
+```sh
+cd website && bun install
+bun run dev             # http://localhost:4321
+bun run build           # no warnings
+bun run check:links     # after a build: every internal link has a target
+bun run check:samples   # the code of the pages compiles, in TypeScript, Swift and Kotlin
+```
+
+A change of behaviour changes the page that tells it, in the same pull request. `check:samples` compiles every block of
+the pages and of the README against the library and against the contracts that the pages show, so write real code. What
+belongs to the reader's app goes in `samples/prelude.*`; `nocheck` after the language is for a block that needs a
+framework which is not here, and those come from the examples.
+
+The boards of *Learn* are in `src/components/boards/`: `kit/Board.astro` is the player, and `kit/Sequence.astro` draws
+what passes between two sides from a list of steps.
 
 ## Commits
 

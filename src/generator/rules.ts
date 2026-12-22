@@ -1,7 +1,8 @@
 /**
- * The numbered rules of the contract language that refuse input: the one table the diagnostics and the guide
- * (`docs/contract-language.md`) read. A number is stable once published. `text` is one line that says what the generator refuses under the rule,
- * written so that it reads alone, without a final full stop; what to write instead is in each diagnostic's message.
+ * The numbered rules of the contract language that refuse input: the one table that the diagnostics and the
+ * documentation (`website/`) read. A number is stable once published. `text` is one line that says what the generator
+ * refuses under the rule, written so that it reads alone, without a final full stop; what to write instead is in each
+ * diagnostic's message.
  */
 export const CONTRACT_RULES = [
   { number: 1, text: 'A type name has one shape, differs from every other type name by more than case, and is not the name of a contract or of a vocabulary type; no contract, call or type is generic except the vocabulary\'s `Value<T>`' },

@@ -18,6 +18,7 @@ declare global {
   function Cart(): ReactNode
 
   function closeEditor(): void
+  function showOrder(id: string): boolean
   function navigate(screen: string): void
   function openOrder(id: string): void
   function payOnTheWeb(order: Order): Promise<Outcome>

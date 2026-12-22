@@ -3,7 +3,7 @@
  *
  *   bun scripts/check-samples.ts [typescript] [swift] [kotlin]     all three by default
  *
- * Every fenced block of the pages (src/content/docs) in ts, tsx, swift or kotlin is a sample. The contracts it uses are
+ * Every fenced block of the pages (src/content/docs) and of the library's README in ts, tsx, swift or kotlin is a sample. The contracts it uses are
  * the ones of samples/src and the ones the pages show as `src/*.contract.ts`; `contracts generate` turns them into one
  * module, as in an app. A block that is a fragment gets the imports and the surroundings it leaves out:
  *
@@ -26,7 +26,7 @@ const DOCS = join(SITE, 'src/content/docs')
 interface Sample {
   language: 'typescript' | 'swift' | 'kotlin'
   code: string
-  /** `page.mdx:line` of the fence. */
+  /** `page.mdx:line` of the fence, from the root of the repository. */
   where: string
   title: string | undefined
   isJSX: boolean
@@ -47,7 +47,7 @@ function samplesOf(file: string): Sample[] {
     const language = LANGUAGES[name]
     if (language === undefined || /\bnocheck\b/.test(meta)) continue
     const code = lines.slice(start + 1, i).map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line.trimStart()))
-    samples.push({ language, code: code.join('\n'), where: `${relative(DOCS, file)}:${start + 1}`, title: /title="([^"]*)"/.exec(meta)?.[1], isJSX: name === 'tsx' })
+    samples.push({ language, code: code.join('\n'), where: `${relative(LIBRARY, file)}:${start + 1}`, title: /title="([^"]*)"/.exec(meta)?.[1], isJSX: name === 'tsx' })
   }
   return samples
 }
@@ -82,7 +82,7 @@ const indented = (code: string) => code.replace(/^(?=.)/gm, '  ')
 
 // ---------- The module that the samples import ----------
 
-const pages = globSync('**/*.mdx', { cwd: DOCS }).sort().map((page) => join(DOCS, page))
+const pages = [join(LIBRARY, 'README.md'), ...globSync('**/*.mdx', { cwd: DOCS }).sort().map((page) => join(DOCS, page))]
 const all = pages.flatMap(samplesOf)
 const isContract = (sample: Sample) => sample.title?.startsWith('src/') === true && sample.title.endsWith('.contract.ts')
 const contracts = all.filter(isContract)

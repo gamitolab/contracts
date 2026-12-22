@@ -1,14 +1,10 @@
 /**
  * The numbered contract rules live in one table (`CONTRACT_RULES`). Every diagnostic that applies a rule prints the
- * rule's text from that table, and `docs/contract-language.md` lists the same table.
+ * rule's text from that table, and the documentation reads the same table when it is built.
  */
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { CONTRACT_RULES, DIAGNOSTICS, contractRule, formatDiagnostic, type DiagnosticCode } from '../../src/generator/index'
 import { read } from './helpers'
-
-const GUIDE = readFileSync(join(import.meta.dir, '..', '..', 'docs', 'contract-language.md'), 'utf8')
 
 describe('the table of contract rules', () => {
   test('numbers are unique and ascending, and each text is one line', () => {
@@ -54,13 +50,4 @@ describe('a printed diagnostic', () => {
     expect(formatDiagnostic({ code: 'EMPTY_CONTRACT', rule: null, file: 'a.ts', line: 3, column: 1, contract: 'A', message: 'm' })).toBe('a.ts:3:1: EMPTY_CONTRACT contract "A": m')
     expect(formatDiagnostic({ code: 'SYNTAX_ERROR', rule: null, file: 'a.ts', line: 3, column: 1, message: 'm' })).toBe('a.ts:3:1: SYNTAX_ERROR: m')
   })
-})
-
-test('the section "Contract rules" of the guide lists exactly the table', () => {
-  const section = GUIDE.match(/^## Contract rules\n([\s\S]*?)(?=^## )/m)?.[1]
-  expect(section).toBeDefined()
-  const listed = [...section!.matchAll(/^- Rule (\d+): (.+)$/gm)].map((m) => ({ number: Number(m[1]), text: m[2]! }))
-  expect(listed).toEqual(CONTRACT_RULES.map((rule) => ({ number: rule.number, text: rule.text })))
-  // No other list item in the section: a rule written by hand next to the list would not be checked.
-  expect(section!.split('\n').filter((line) => line.startsWith('- ')).length).toBe(CONTRACT_RULES.length)
 })
