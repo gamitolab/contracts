@@ -9,6 +9,8 @@ export const NITRO = {
 
 export const NODE = '22.13';
 export const IOS = { nitro1: '16', nitro037: '15.1' } as const;
+/** The oldest React Native that the checks ran with. */
+export const OLDEST_REACT_NATIVE = '0.87.1';
 export const ANDROID = { version: '7', api: '24' } as const;
 
 /** What each environment was tried with. `href` is its setup page. */

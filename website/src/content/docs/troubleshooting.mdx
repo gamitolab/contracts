@@ -23,6 +23,10 @@ You have a version of Nitro that this version of the library does not know. Use 
 
 Somebody edited a file in `contracts/`. If the change matters, move it to your own code. Then delete the file and run the command again.
 
+### NITRO_LIMIT: Nitro 0.37 does not build …
+
+The type is fine in a contract, but the version of Nitro in your project cannot compile it. The message says what to write instead, and [this table](/reference/contract-language/#what-nitro-037-does-not-build) has all of them.
+
 ### the member name … is reserved
 
 `open`, `default` and `delete` are words of Swift, Kotlin or C++, so a member cannot have that name. Choose another one: `openCheckout`, `start`.
@@ -77,21 +81,25 @@ You changed the contract and the app has the old one. Run `npx contracts generat
 
 ### The binary does not know contract …
 
-The app was built before you added the contract, or without the module. Build it again. If it goes on, look at [no such module](#no-such-module-appcontracts): the cause is the same.
+The app was built before you added the contract, or without the module. Build it again. If it still fails, look at [no such module](#no-such-module-appcontracts): the cause is the same.
 
-### Nobody provides …, when the app starts
+### Nobody provides Shop…, in React
+
+The app does not provide the contract. Look for `Contracts.provide` where your app starts, in Swift and in Kotlin: each platform needs its own.
+
+### Nobody provides Orders…, when the app starts
 
 The app called React before React was there. It is normal, and there is [a way around it](/practice/before-react-is-ready/).
 
-### Nobody provides …, later
+### Nobody provides Orders…, later
 
 - Is the component that provides it mounted?
 - Does the user see its screen? A covered one does not answer: [who answers](/practice/several-screens/#who-answers).
-- On Nitro UI, does the `id` of `<ContractSurface>` match the one that your native code reports?
 - Does it have `enabled: false`?
 
 ### The wrong screen answers
 
+- On Nitro UI, does the `id` of `<ContractSurface>` match the one that your native code reports?
 - Two screens inside one root view, for example two tabs of React Navigation: use [`enabled` with `useIsFocused`](/practice/several-screens/#screens-inside-one-root-view).
 - On iOS, screens that you hide with `isHidden`: [report them yourself](/practice/several-screens/#what-the-user-sees-it-means).
 

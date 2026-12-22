@@ -7,9 +7,11 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
 Your app asks, and React answers. You call a typed object, and the library finds the component that answers.
 
-The examples use the `Orders` contract of [your first contract](/start/first-contract/#the-contract): `showOrder(id)` and `cartCount`.
+The examples use the `Orders` contract of [your first contract](/start/first-contract/#the-contract): `showOrder(id)` and `cartCount`. If the library is not in your project yet, [pick your setup](/setup/overview/) first.
 
 ## Ask
+
+`showOrder` answers at once, so you have the answer on the same line:
 
 <Tabs syncKey="lang">
 <TabItem label="Swift">
@@ -18,13 +20,6 @@ The examples use the `Orders` contract of [your first contract](/start/first-con
 let orders = Contracts.consume(Orders.self)
 
 let shown = try orders.showOrder(id: "A-42")
-```
-
-A member with a `Promise` is `async`:
-
-```swift
-let shop = Contracts.consume(Shop.self)
-let outcome = try await shop.openCheckout(order: order)
 ```
 
 </TabItem>
@@ -36,16 +31,40 @@ val orders = Contracts.consume(Orders)
 val shown = orders.showOrder("A-42")
 ```
 
-A member with a `Promise` is a `suspend` function:
+</TabItem>
+</Tabs>
+
+When React needs time, for example to save something, the contract has a `Promise`:
+
+```ts title="src/editor.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+/** React provides it. */
+export interface Editor extends Contract {
+  save(): Promise<boolean>
+}
+```
+
+It is an `async` function in Swift and a `suspend` function in Kotlin:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let saved = try await Contracts.consume(Editor.self).save()
+```
+
+</TabItem>
+<TabItem label="Kotlin">
 
 ```kotlin
-val outcome = Contracts.consume(Shop).openCheckout(order)
+val saved = Contracts.consume(Editor).save()
 ```
 
 </TabItem>
 </Tabs>
 
-Create `orders` when you like and keep it for as long as you like. It never holds on to a component: each call looks for who answers at that moment. It works before React exists, after a reload, and when screens come and go.
+Create `orders` when you like, even before React exists, and keep it for as long as you like. It never holds on to a component: each call looks for who answers at that moment. So the same object works after a reload, and when screens come and go.
 
 **Any call can fail,** because React may not be there. In Swift the compiler makes you write `try`. In Kotlin, catch `ContractException` where it can happen. See [when nobody answers](#when-nobody-answers).
 
@@ -83,7 +102,7 @@ subscription.remove()
 </Tabs>
 
 - **Listen as early as you want.** With nobody there, the listener waits, and gets the value when a component provides it.
-- **It hears changes, not the present.** If somebody provides the value already, the listener starts with the next change. Read `current` first when you need the one of now.
+- **It hears changes, not the present.** If somebody provides the value already, the listener starts with the next change. Read `current` first when you need the current one.
 - It follows the provider: when another screen starts to answer and its value is different, the listener gets it.
 - It runs on the main thread, and it lives until you remove it. It survives a reload.
 
@@ -117,7 +136,7 @@ withContext(Dispatchers.Main) {
 </TabItem>
 </Tabs>
 
-On React Native, a call that answers at once makes the main thread wait for JavaScript. It is usually well under a millisecond, but if JavaScript is busy your interface stops with it. After 2 seconds the call fails with `timed-out`. When you write the contract, prefer a `Promise` for what the app asks React.
+On React Native, a call that answers at once makes the main thread wait for JavaScript. It is usually well under a millisecond, but if JavaScript is busy the screen freezes with it. After 2 seconds the call fails with `timed-out`. When you write the contract, prefer a `Promise` for what the app asks React.
 
 ## Stop waiting
 
@@ -128,7 +147,7 @@ When your screen goes away, cancel the task or the scope that waits. The call en
 
 ```swift
 let call = Task {
-  try await Contracts.consume(Shop.self).openCheckout(order: order)
+  try await Contracts.consume(Editor.self).save()
 }
 call.cancel()   // the await ends with CancellationError
 ```
@@ -137,9 +156,9 @@ call.cancel()   // the await ends with CancellationError
 <TabItem label="Kotlin">
 
 ```kotlin
-val outcome = withTimeoutOrNull(60_000) {
-  Contracts.consume(Shop).openCheckout(order)
-}   // null after a minute
+val saved = withTimeoutOrNull(5_000) {
+  Contracts.consume(Editor).save()
+}   // null after five seconds
 ```
 
 </TabItem>
@@ -147,33 +166,7 @@ val outcome = withTimeoutOrNull(60_000) {
 
 ## Choose the screen
 
-With several React screens open, the one that the user sees answers. To reach one in particular, give its surface:
-
-<Tabs syncKey="lang">
-<TabItem label="Swift">
-
-```swift
-if let surface = ordersScreen.view.contractSurfaceId {
-  let orders = Contracts.consume(Orders.self, surface: surface)
-  let shown = try orders.showOrder(id: "A-42")
-}
-```
-
-</TabItem>
-<TabItem label="Kotlin">
-
-```kotlin nocheck
-import com.gamitolab.contracts.reactnative.contractSurfaceId
-
-ordersFragment.view?.contractSurfaceId?.let { surface ->
-  val shown = Contracts.consume(Orders, surface).showOrder("A-42")
-}
-```
-
-</TabItem>
-</Tabs>
-
-[Several screens](/practice/several-screens/) explains what a surface is and who answers when.
+With several React screens open, the one that the user sees answers. To call one in particular, give its surface to `consume`: see [reach one screen](/practice/several-screens/#reach-one-screen-in-particular).
 
 ## When nobody answers
 

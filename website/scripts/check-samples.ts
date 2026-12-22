@@ -217,7 +217,8 @@ kotlin { compilerOptions { suppressWarnings.set(true) } }
   const files = new Map<string, Sample>()
   const common = ['appcontracts.*', 'com.gamitolab.contracts.*', 'com.gamitolab.contracts.ContractFailureReason', 'kotlin.coroutines.resume', 'kotlinx.coroutines.*', 'java.io.File', 'samples.prelude.*']
   list.forEach((sample, i) => {
-    const lines = sample.code.split('\n')
+    // Each sample is in a package of its own, whatever the one it shows.
+    const lines = sample.code.split('\n').filter((line) => !line.startsWith('package '))
     const imports = lines.filter(isImport)
     let code = lines.filter((line) => !isImport(line)).join('\n').trim()
     const starts = heads(code)

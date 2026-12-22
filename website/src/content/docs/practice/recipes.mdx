@@ -7,7 +7,9 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Each recipe has the contract, the native side and the React side. Copy the ones you need and change them.
 
-Two more are in other pages: [open an order from a notification](/practice/before-react-is-ready/#let-react-say-that-it-is-ready) and [a native badge with a number of React](/native/call-react/#follow-a-value).
+A recipe is a new contract. So create its file, run `npx contracts generate`, and [provide it at launch](/native/provide/#hand-it-over) when the app is the one that answers.
+
+Two more are in other pages: [open an order from a notification](/practice/before-react-is-ready/#let-react-say-that-it-is-ready) and [a native badge with a number from React](/native/call-react/#follow-a-value). For a badge, provide the value [from a module](/react/provide/#outside-components), so it is right also when no screen of React is visible.
 
 ## The session
 
@@ -31,7 +33,13 @@ export interface Accounts extends Contract {
 
 ```swift
 final class AppAccounts: AccountsProvider {
-  let current = ProvidedValue<Account?>(nil)
+  let current: ProvidedValue<Account?>
+
+  /// `account` is who is signed in at launch, or nil.
+  init(account: Account?) { current = ProvidedValue(account) }
+
+  /// Your sign-in screen calls it.
+  func didSignIn(_ account: Account) { current.set(account) }
 
   func token() async throws -> String { try await auth.freshToken() }
 
@@ -46,8 +54,12 @@ final class AppAccounts: AccountsProvider {
 <TabItem label="Kotlin">
 
 ```kotlin
-class AppAccounts : AccountsProvider {
-  override val current = ProvidedValue<Account?>(null)
+/** `account` is who is signed in at launch, or null. */
+class AppAccounts(account: Account?) : AccountsProvider {
+  override val current = ProvidedValue(account)
+
+  /** Your sign-in screen calls it. */
+  fun didSignIn(account: Account) = current.set(account)
 
   override suspend fun token(): String = auth.freshToken()
 

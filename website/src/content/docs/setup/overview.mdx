@@ -47,14 +47,16 @@ The code you write is the same everywhere. What changes is how your project gets
 
 Every row passed the same checks in both directions, on an iOS simulator and an Android emulator. The apps are in the repository: see [examples](/start/examples/).
 
+**An Expo app that is not inside a native app** works too. It builds with CocoaPods: follow steps 1 to 4 of the [Expo guide](/setup/expo-brownfield/#in-the-expo-project), and build with `npx expo run:ios` and `npx expo run:android`. Your Swift and Kotlin go in the `ios` and `android` folders that `npx expo prebuild` writes.
+
 ## Why there are two versions of Nitro
 
 The library is built on [Nitro](https://nitro.margelo.com), which has two lines today:
 
-- **Nitro 1.0** builds its iOS part with Swift Package Manager. It is still a prerelease, so you give its exact version.
-- **Nitro 0.37** builds it with CocoaPods. It is the stable one.
+- **Nitro 0.37** builds its iOS part with CocoaPods. It is the stable one.
+- **Nitro 1.0** builds it with Swift Package Manager. It is still a prerelease, so you give its exact version.
 
-Your project decides which one you need, and its guide has the right version. The `contracts` command looks at the one you have installed and writes the code for it. What you import and call is the same with both.
+How your project builds for iOS decides which one you need, and its guide has the right version. The `contracts` command looks at the one you have installed and writes the code for it. What you import and call is the same with both.
 
 ## What you need
 

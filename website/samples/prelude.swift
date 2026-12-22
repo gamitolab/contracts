@@ -29,6 +29,7 @@ import UIKit
   func trackEvent(name: String) {}
 }
 @MainActor final class OrderLinks: ShellProvider { func ready() {} }
+@MainActor final class AppStores: StoresProvider { let selected = ProvidedValue("") }
 
 @MainActor let auth = Auth()
 @MainActor let analytics = Analytics()
@@ -39,6 +40,8 @@ import UIKit
 @MainActor let navigation = UINavigationController()
 @MainActor let ordersScreen = UIViewController()
 @MainActor let shop = AppShop()
+@MainActor let session = shop.session
+@MainActor let stores = AppStores()
 @MainActor let orders = Contracts.consume(Orders.self)
 let order = Order(id: "A-42", total: 24)
 

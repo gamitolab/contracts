@@ -40,6 +40,8 @@ export interface Shell extends Contract {
 }
 ```
 
+It is a new contract, so run `npx contracts generate` and build: then `ShellProvider` exists.
+
 **In the app,** try the call. If nobody is there, keep it, and try again when React says so:
 
 <Tabs syncKey="lang">
@@ -76,12 +78,17 @@ final class OrderLinks: ShellProvider {
 }
 ```
 
-Provide it at launch, with your other contracts, and call `open` from your notification code:
+Provide it at launch, with your other contracts:
 
 ```swift
 let links = OrderLinks()
 Contracts.provide(Shell.self, links)
 ```
+
+Then call `links.open(id)` where your app gets the tap: in `userNotificationCenter(_:didReceive:)` for a notification, and for a link, where your app receives it:
+
+- With a `SceneDelegate`: in `scene(_:openURLContexts:)`, and in `scene(_:willConnectTo:options:)` when the link starts the app.
+- Without one: in `application(_:open:options:)`.
 
 </TabItem>
 <TabItem label="Kotlin">
@@ -119,12 +126,25 @@ class OrderLinks : ShellProvider {
 }
 ```
 
-Provide it at launch, with your other contracts, and call `open` from your notification code:
+Provide it at launch, with your other contracts:
 
 ```kotlin
 val links = OrderLinks()
 Contracts.provide(Shell, links)
 ```
+
+Then call `links.open(id)` where your activity gets the tap: with its intent, in `onCreate` and in `onNewIntent`.
+
+If the app was in the background, Android calls `onNewIntent` a moment before the screen is visible, so React does not answer yet. Try again when the window is in front:
+
+```kotlin title="MainActivity.kt" nocheck
+override fun onWindowFocusChanged(hasFocus: Boolean) {
+  super.onWindowFocusChanged(hasFocus)
+  if (hasFocus) links.ready()
+}
+```
+
+With nothing pending, `ready()` does nothing.
 
 </TabItem>
 </Tabs>
@@ -152,26 +172,69 @@ function OrdersScreen() {
 
 The order of the two hooks does not matter: `useProvide` always registers before the effect runs.
 
+**To check it,** close the app and tap the notification: the app starts, and the order is on screen. Then do it again with the app in the background.
+
 It keeps working later. If JavaScript reloads with an order on its way, the new React says `ready()` too, and gets it.
+
+### If React is only one of your screens
+
+In an app that is mostly native, the screen of React may not be open when the user taps, and nobody else will open it. Do it below `pending = id`, with your own code.
+
+It may also be open, but under another screen. It does not answer from there, and it does not say `ready()` again when it comes back, because it never went away. Bring it to the front, and call `links.ready()` yourself when it appears: in `viewDidAppear` on iOS, and in `onWindowFocusChanged` on Android, as above.
 
 ## Make it a value
 
-When what matters is the last one and not every one, turn the call around. The app owns a value, sets it whenever it likes, and React reads it when it arrives:
+When what matters is the latest and not each one, turn the call around. The app owns a value, sets it whenever it likes, and React reads it when it arrives. For example, the store that the user picked in a native screen:
 
-```ts title="src/navigation.contract.ts"
+```ts title="src/stores.contract.ts"
 import type { Contract, Value } from '@gamitolab/contracts'
 
 /** The app provides it. */
-export interface Navigation extends Contract {
-  selectedOrder: Value<string | undefined>
+export interface Stores extends Contract {
+  selected: Value<string>
 }
 ```
 
-```tsx
-const selected = useValue(useContract(Navigation).selectedOrder)
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppStores: StoresProvider {
+  let selected = ProvidedValue("Madrid")
+}
 ```
 
-There is nothing to time. It does not matter who comes first.
+Provide it at launch, and set it each time the user picks one:
+
+```swift
+stores.selected.set("Valencia")
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+class AppStores : StoresProvider {
+  override val selected = ProvidedValue("Madrid")
+}
+```
+
+Provide it at launch, and set it each time the user picks one:
+
+```kotlin
+stores.selected.set("Valencia")
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+const store = useValue(useContract(Stores).selected)
+```
+
+There is nothing to time. It does not matter who comes first, and a screen that is covered gets it when the user sees it again.
+
+It is not for something that has to happen each time, such as opening an order: to set the same value twice tells nobody the second time.
 
 ## Do it in native code
 
@@ -208,7 +271,7 @@ Trying again every half second works on your phone and fails on a slow one. Reac
 
 ## Why the library does not wait for you
 
-Only your app knows how long it is worth to wait, and what to do if React never comes: it may not even be going to show a React screen. A call that waited without a limit would look like one that is lost.
+Only your app knows how long it is worth waiting, and what to do if React never comes: it may not even be going to show a React screen. A call that waited without a limit would look like one that is lost.
 
 ## Next
 

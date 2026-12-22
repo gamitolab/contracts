@@ -16,10 +16,10 @@ const steps: Record<string, Step[]> = {
     { label: 'too late', title: 'Then React arrives, and nobody asks it again.', why: 'The order is never shown. The call was right, only too early.' },
   ],
   ready: [
-    { label: 'provide', title: 'The app provides its own contract first.', why: 'It needs no React for that. Shop has one more member here: ready(): void.' },
+    { label: 'provide', title: 'The app provides its own contract first.', why: 'It needs no React for that. The contract is Shell, and it has one member: ready(): void.' },
     { label: 'keep', title: 'The user taps the notification, and the app keeps it.', why: 'One variable is enough: the order to open when React can.' },
     { label: 'mount', title: 'React arrives and provides Orders.', why: 'The screen is mounted, and useProvide has told the app about it.' },
-    { label: 'ready', title: 'And it says so.', why: 'An effect calls shop.ready(). The app is always there, so this call always finds it.' },
+    { label: 'ready', title: 'And it says so.', why: 'An effect calls shell.ready(). The app is always there, so this call always finds it.' },
     { label: 'ask', title: 'Now the app asks.', why: 'The same call as before, at the right moment.' },
     { label: 'true', title: 'React shows the order and answers true.', why: 'Nothing was lost, and no timer was involved.' },
   ],
@@ -41,10 +41,10 @@ const now: Item[] = [
 ];
 
 const ready: Item[] = [
-  { at: 1, on: 'app', text: 'provide(Shop, …)', sub: 'at launch' },
+  { at: 1, on: 'app', text: 'provide(Shell, …)', sub: 'at launch' },
   { at: 2, on: 'app', text: 'pending = "A-42"', sub: 'notification: keep it' },
   { at: 3, on: 'react', text: 'useProvide(Orders, …)', sub: 'the screen is mounted' },
-  { at: 4, from: 'react', to: 'app', text: 'shop.ready()' },
+  { at: 4, from: 'react', to: 'app', text: 'shell.ready()' },
   { at: 5, from: 'app', to: 'react', text: 'showOrder("A-42")' },
   { at: 6, on: 'react', text: 'order A-42 is on screen', look: 'good' },
   { at: 6, from: 'react', to: 'app', text: 'true', look: 'answer' },

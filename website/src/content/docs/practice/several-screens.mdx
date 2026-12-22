@@ -7,7 +7,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
 An app can have several React screens open, one on top of the other or in tabs. All of them are mounted, and two of them may provide the same contract. This page says who answers.
 
-**In short: the one that the user sees.** On React Native you do not have to do anything for it.
+**In short: the one that the user sees.** On React Native you do not have to do anything for it, with one exception: [tabs of React Navigation](#screens-inside-one-root-view).
 
 ## What a surface is
 
@@ -43,7 +43,7 @@ On React Native the library looks at the root view:
 | | The user sees it | Something covers it |
 | --- | --- | --- |
 | iOS | The view is in a window. A sheet over it does not matter. | Another screen is pushed on top, another tab is selected, or it is closed. |
-| Android | The view is attached and shown, and its activity or fragment is started. A dialog over it does not matter. | Another activity is on top, or its fragment is replaced or hidden. |
+| Android | The view is attached and shown, and its activity or fragment is started. A dialog over it does not matter. When the app comes back from the background, it counts as visible once the window is drawn, a moment after `onResume`. | Another activity is on top, or its fragment is replaced or hidden. |
 
 <Aside type="caution" title="On iOS, isHidden is not seen">
 A view that you hide with `isHidden` is still in the window, so it counts as visible. If you switch screens that way, say it yourself with `ContractIntegration.setSurface(_:isActive:)` and the id of the view, `view.contractSurfaceId`.
@@ -51,7 +51,7 @@ A view that you hide with `isHidden` is still in the window, so it counts as vis
 
 ## Screens inside one root view
 
-With React Navigation, many screens live inside one root view, so they are all in one surface. When two of them provide the same contract, the one that was mounted last answers.
+With React Navigation, many screens live inside one root view, so they are all in one surface, and all of them count as visible. When two of them provide the same contract, the one that was mounted last answers.
 
 In a stack that is what you want: the last one is on top. In tabs it is not, because all of them stay mounted. Say which one is active:
 
@@ -69,7 +69,7 @@ function OrdersTab() {
 
 ## Reach one screen in particular
 
-Give the surface when you call. On React Native, the root view knows its own:
+Give the surface when you call. On Nitro UI it is the id you chose: `Contracts.consume(Orders.self, surface: "cart")`. On React Native, the root view knows its own:
 
 <Tabs syncKey="lang">
 <TabItem label="Swift">
@@ -118,7 +118,7 @@ export function App() {
 }
 ```
 
-**In your native code,** say which one the user sees each time it changes, with the same ids:
+**In your native code,** say which one the user sees, with the same ids. Call it for the first screen too, and each time another one appears:
 
 <Tabs syncKey="lang">
 <TabItem label="Swift">
@@ -131,12 +131,14 @@ func didShow(_ screen: String) {
 }
 ```
 
-When a screen is closed for good, call `ContractIntegration.removeSurface(id)`.
+When a screen is closed for good, call `ContractIntegration.removeSurface(id)`, after React has unmounted it.
 
 </TabItem>
 <TabItem label="Kotlin">
 
 ```kotlin
+import com.gamitolab.contracts.ContractIntegration
+
 fun didShow(screen: String) {
   for (id in listOf("home", "cart")) {
     ContractIntegration.setSurface(id, isActive = id == screen)
@@ -144,18 +146,23 @@ fun didShow(screen: String) {
 }
 ```
 
-When a screen is closed for good, call `ContractIntegration.removeSurface(id)`.
+When a screen is closed for good, call `ContractIntegration.removeSurface(id)`, after React has unmounted it.
 
 </TabItem>
 </Tabs>
+
+If two screens are visible at the same time, set both as active: the last one that appeared answers.
+
+**To check it,** open the second screen and call `showOrder` from the app: that screen shows the order, and the one below does not.
 
 A surface that nobody has said anything about counts as visible, so you can start without this and add it when you have a second screen.
 
 ## What a covered screen does
 
-It stays mounted, and it can call the app as always. Two things are different:
+It stays mounted, and it can call the app as always. Three things are different:
 
 - It does not answer, unless the call names its surface.
+- The app does not hear the changes of its values, unless it [names the surface](#reach-one-screen-in-particular). For a number that has to be right always, such as a badge, provide the value [from a module](/react/provide/#outside-components).
 - `useValue` does not render it. When the user sees it again, it renders once, with the last value.
 
 ## Next

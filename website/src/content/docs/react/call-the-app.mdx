@@ -7,7 +7,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 The app provides a contract, and React calls it. Two hooks are enough for components, and one function for the rest of your code.
 
-The examples use the `Shop` contract of [your first contract](/start/first-contract/#the-contract).
+The examples use the `Shop` contract of [your first contract](/start/first-contract/#the-contract). If the library is not in your project yet, [pick your setup](/setup/overview/) first.
 
 ```tsx
 import { useContract, useValue } from '@gamitolab/contracts'
@@ -34,7 +34,7 @@ function PayButton({ order }: { order: Order }) {
 
 `useContract` gives the same object on every render and in every component. You can put it in a list of dependencies, or leave it out: it never changes.
 
-You can call it while you render, as `translate` does here, when the answer is quick to get. On React Native a call that answers at once stops JavaScript until the main thread is free, so do not do it for every row of a long list. Read a `Value` instead, which costs nothing, or ask once and keep the answer.
+You can call it while you render, as `translate` does here, when the answer is quick to get. On React Native a call that answers at once stops JavaScript until the main thread is free, so do not do it for every row of a long list. Read a `Value` instead, which waits only the first time, or ask once and keep the answer.
 
 ## Read a value that changes
 
@@ -50,8 +50,8 @@ function Greeting() {
 
 `useValue` renders the component again when the value changes. It is as simple as state, with an owner on the other side.
 
-- **It is `undefined` while nobody provides it.** If the app provides the contract before React starts, that never happens, but TypeScript makes you say what to draw.
-- **A screen that the user does not see does not render.** It catches up when it is shown again, once, with the last value.
+- **It is `undefined` until somebody provides it.** If the app provides the contract before React starts, that never happens, but TypeScript makes you say what to draw. If the provider goes away later, a mounted component keeps the last value.
+- **A screen of the native app that the user does not see does not render.** It catches up when it is shown again, once, with the last value. Screens of React Navigation share one root view, so they all render.
 - **You cannot set it from here.** The owner does. If React has to ask for a change, give the contract a member for that, such as `signOut(): void`.
 
 ## Outside components
@@ -72,14 +72,15 @@ A value has `get()` and `addListener()` there:
 ```ts
 const { session } = consume(Shop)
 
-const userId = session.get().userId   // throws while nobody provides it
 const subscription = session.addListener((next) => {
   updateHeaders(next.userId)
 })
+updateHeaders(session.get().userId)   // throws while nobody provides it
+
 subscription.remove()
 ```
 
-A listener hears the changes that come after it. Read the value first if you need the one of now.
+A listener hears the changes that come after it. If you need the current value too, add the listener first and then read: no change is lost in between.
 
 ## When a call fails
 

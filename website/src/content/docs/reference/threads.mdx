@@ -18,7 +18,7 @@ The library sees it by itself, and there is nothing to configure. The board [two
 | --- | --- | --- |
 | React → app, with an answer | JavaScript waits for the main thread. | Direct. |
 | React → app, `void` | It is sent, and JavaScript goes on. | Direct. |
-| React reads a value of the app | From a copy, without waiting. | Direct. |
+| React reads a value of the app | The first time it waits for the main thread, as a call does. After that, from a copy, without waiting. | Direct. |
 | App → React, with an answer | The main thread waits for JavaScript. | Direct. |
 | App → React, `void` | It is sent, and the app goes on. | Direct. |
 | `Promise`, both ways | Nobody waits. | Nobody waits. |

@@ -88,8 +88,8 @@ Built on [Nitro](https://nitro.margelo.com). The library needs no brownfield fra
 | React Native Brownfield (Callstack) | `@callstack/react-native-brownfield` 6.2.0, React Native 0.87.1 | 0.37 |
 
 Every row passes the same checks in both directions, on an iOS simulator and on an Android emulator, in Release and in
-development. They are the apps in [`examples/`](examples). In the last two rows, the checks run in a native app that knows
-React Native only as a binary.
+development. They are the apps in [`examples/`](examples). In the last two rows, the Release checks run in a native
+app that knows React Native only as a binary.
 
 iOS 16 with Nitro 1.0 and iOS 15.1 with Nitro 0.37, Android 7 (API 24), React 19.
 
@@ -98,7 +98,7 @@ iOS 16 with Nitro 1.0 and iOS 15.1 with Nitro 0.37, Android 7 (API 24), React 19
 ```sh
 npm install @gamitolab/contracts   # and Nitro: see the guide of your environment
 npx contracts generate             # writes the Swift, the Kotlin and the TypeScript in contracts/
-npm install ./contracts            # once: it is a module of your app
+npm install ./contracts            # once: it is a module of your app. With Nitro 0.37, add ./contracts/swift/facade
 ```
 
 Then build the app. `npx contracts generate` again after each change of a contract.

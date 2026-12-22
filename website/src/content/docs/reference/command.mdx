@@ -23,14 +23,14 @@ Reads the contracts, checks them, and writes a module with their TypeScript, Swi
 | `--out <dir>` | The folder of the module. By default `contracts`. |
 | `--module <name>` | The Swift module that the app imports, and the root of the other names. By default `AppContracts`. See [the generated module](/reference/generated-module/#names). |
 | `--env <name>` | `react-native` or `nitro-ui`. By default, the one that your `package.json` depends on. |
-| `--check` | Writes nothing. Fails when what is on disk is missing, out of date, or left over. For CI. |
+| `--check` | Writes nothing. Fails when what is on disk is missing, out of date, or left over. It does not look at `nitrogen/`. For CI. |
 
 What it guarantees:
 
 - **All or nothing.** If a contract has a problem, it prints every problem and writes nothing.
 - **Only what changed.** A file that would be the same is not touched, so Metro and Xcode do no extra work.
-- **It never overwrites your edits.** If you changed a generated file, it names the file and stops.
-- **It cleans up.** When you remove a contract, its files go. It only ever removes files that it wrote.
+- **It never overwrites your edits.** If you changed a generated file, it names the file and stops. The exception is `nitrogen/`, whose content is always replaced.
+- **It cleans up.** When you remove a contract, its files go. Outside `nitrogen/`, it only removes files that it wrote.
 
 A problem in a contract is one line with the place, a code, and what to write instead:
 
@@ -61,5 +61,5 @@ The code of the contracts is already in your binary. These frameworks have only 
 | Code | |
 | --- | --- |
 | `0` | Done, or already up to date. |
-| `1` | A contract has a problem, `--check` found something out of date, or the output cannot be written. |
+| `1` | A contract has a problem, `--check` found something out of date, nitrogen is missing or failed, or the output cannot be written. |
 | `2` | The command was called in the wrong way. |

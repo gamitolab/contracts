@@ -32,7 +32,7 @@ The return type decides how a member is called. Ask yourself when the answer exi
 | --- | --- | --- |
 | known right now | `translate(key: string): string` | a text, a setting, a permission already asked |
 | known later: the user decides, the network answers | `openCheckout(order: Order): Promise<Outcome>` | a screen with a result, a token to refresh |
-| nobody needs it | `trackEvent(name: string): void` | an event of analytics, "close yourself" |
+| nobody needs it | `trackEvent(name: string): void` | an analytics event, "close yourself" |
 | something that changes, and everybody wants the last one | `session: Value<Session>` | the session, the theme, a number in a badge |
 
 Two rules of thumb:
@@ -87,11 +87,13 @@ The ones that people meet most:
 | `any`, `unknown` | the real type, or a `string` with JSON if it has no shape |
 | a union of structs | one struct with optional fields, or two members |
 
+With Nitro 0.37 there are [a few more](/reference/contract-language/#what-nitro-037-does-not-build), such as `boolean[]`.
+
 The whole list is in [the contract language](/reference/contract-language/).
 
 ## Organise your contracts
 
-- **One contract for each subject,** not one for each screen and not one for everything. `Session`, `Orders` and `Checkout` age better than `AppBridge`: a change in one does not touch the others.
+- **One contract for each subject,** not one for each screen and not one for everything. `Accounts`, `Orders` and `Checkout` age better than `AppBridge`: a change in one does not touch the others.
 - **Do not mix who answers.** A contract is provided as a whole, by one side. If the app answers one half and React the other, they are two contracts.
 - **Name members by what they do,** not by who uses them: `openCheckout`, not `onCartButtonPressed`.
 - **Start small.** Adding a member later is easy: see [change a contract](/contracts/change/).

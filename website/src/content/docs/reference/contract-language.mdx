@@ -10,7 +10,7 @@ A contract file is TypeScript, with a part of its types. This page is the whole 
 ## The file
 
 - Its name ends in `.contract.ts`.
-- Every exported interface that extends `Contract` is a contract. A file can have several.
+- Every interface that extends `Contract` is a contract, and it needs `export`, as the types that it uses do. A file can have several.
 - It imports `Contract`, `Value`, `Int64` and `UInt64` from `@gamitolab/contracts`, always with `import type`.
 - It can import your own types from other files. Only the types that a contract reaches are read.
 
@@ -49,6 +49,19 @@ These need a name, with `type`, `interface` or `enum`:
 | A union of simple types: `string \| number` | An `enum` with a case for each one: `.string("a")`. | A `sealed class`: `Id.StringValue("a")`. |
 
 Structs can have other structs, arrays and records inside, but not themselves. An optional field has no default value in Swift or Kotlin: write `nil` or `null`.
+
+### What Nitro 0.37 does not build
+
+Projects that build for iOS with CocoaPods have Nitro 0.37: React Native with `pod install`, Expo Brownfield and React Native Brownfield. That version writes code that does not compile for a few types. The command refuses them with the code `NITRO_LIMIT`, and writes nothing. Nitro 1.0 builds all of them.
+
+| Instead of | Write |
+| --- | --- |
+| `boolean[]` | A list of a named type: `type Day = { isOpen: boolean }`, `Day[]` |
+| `UInt64[]`, `Record<string, UInt64>` | `Int64`, or a named type with a `UInt64` field |
+| `Record<string, string[]>` | A named type for the list: `type Tags = { items: string[] }` |
+| `Promise<string[][][]>`, `Promise<Record<string, string>[]>` | A named type for the inner list or record |
+| A union with a `UInt64` | `Int64` |
+| `'3d'`, a text or a name of an enum that starts with a digit | A name that starts with a letter |
 
 ## Rules
 

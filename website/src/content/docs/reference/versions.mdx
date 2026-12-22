@@ -3,7 +3,7 @@ title: Versions and limits
 description: What the library was tried with, the oldest systems it supports, and what it does not do.
 ---
 
-import { ANDROID, ENVIRONMENTS, IOS, NODE } from '../../../data/versions';
+import { ANDROID, ENVIRONMENTS, IOS, NODE, OLDEST_REACT_NATIVE } from '../../../data/versions';
 import { VERSION } from '../../../data/distribution';
 
 This page is about version {VERSION}.
@@ -21,7 +21,9 @@ This page is about version {VERSION}.
   </tbody>
 </table>
 
-Every row runs the same checks, in both directions, on an iOS 27 simulator and an Android 17 emulator: in a Release build, with R8 on Android, and in development with Fast Refresh. In the two brownfield setups, the checks run in a native app that gets React Native as a binary.
+Every row runs the same checks, in both directions, on an iOS 27 simulator and an Android 17 emulator: in a Release build, with R8 on Android, and in development with Fast Refresh. In the two brownfield setups, the Release checks run in a native app that gets React Native as a binary, and the ones in development in the React project itself.
+
+[Your first contract](/start/first-contract/) was also followed step by step in a new React Native 0.89.1 app, with CocoaPods and Nitro 0.37, on both systems.
 
 Other versions may work. The library supports Nitro 1.0 and 0.37, and the command says so if you have another one.
 
@@ -33,6 +35,7 @@ Other versions may work. The library supports Nitro 1.0 and 0.37, and the comman
 | Android | {ANDROID.version} (API {ANDROID.api}) |
 | Node, for the command | {NODE} |
 | React | 19 |
+| React Native | {OLDEST_REACT_NATIVE}. Older ones were not tried. |
 
 ## What it does not do
 
@@ -43,6 +46,10 @@ Other versions may work. The library supports Nitro 1.0 and 0.37, and the comman
 - **Callbacks.** Use a `Promise`, or a `Value` when it is called many times.
 
 ## Known limits
+
+**Nitro 0.37: some types are refused.** Among them `boolean[]` and `UInt64[]`. [The list](/reference/contract-language/#what-nitro-037-does-not-build) says what to write instead.
+
+**A member that React no longer has is not reported as a mismatch.** If you remove or rename a member of a contract that React provides and do not build the app, the reason is `provider-failed` in React and `no-provider` in the app.
 
 **iOS on React Native: a view with `isHidden` counts as visible.** The library looks at whether the root view is in a window, which is what navigation and tab controllers change. If you hide screens with `isHidden`, say it yourself: [several screens](/practice/several-screens/#what-the-user-sees-it-means).
 

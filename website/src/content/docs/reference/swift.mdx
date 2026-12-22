@@ -77,7 +77,7 @@ A value of somebody else, in a consumer. It follows whoever provides it.
 
 | | |
 | --- | --- |
-| `current` | The value of now. Throws when nobody provides it. |
+| `current` | The current value. Throws when nobody provides it. |
 | `addListener(_ listener: @escaping (T) -> Void) -> ValueSubscription` | Calls you with each change, on the main thread. If nobody provides the value yet, also with the first one. |
 
 `ValueSubscription` has `remove()`. If you do not call it, the listener stays for as long as the app runs.

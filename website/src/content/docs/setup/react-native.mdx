@@ -17,18 +17,18 @@ import ShopContract from '../../../components/docs/ShopContract.astro';
 
 For an app that you build from one React Native project. At the end, your app builds with a contract in it, ready for [your first contract](/start/first-contract/).
 
-**Is there a `Podfile` in your `ios` folder?** Then your project uses CocoaPods. If there is none, it uses Swift Package Manager. Pick the same tab in every step.
+**How does your app build for iOS today?** If you run `pod install`, it uses CocoaPods, as a new React Native app does. If you moved it to Swift Package Manager with `npx react-native spm`, it uses that. Pick the same tab in every step.
 
 <Steps>
 
 1. **Add the packages.** `nitrogen` is the code generator of Nitro: keep it at the same version as `react-native-nitro-modules`.
 
    <Tabs syncKey="ios">
-   <TabItem label="Swift Package Manager">
-   <Install nitro="v1" />
-   </TabItem>
    <TabItem label="CocoaPods">
    <Install nitro="v037" />
+   </TabItem>
+   <TabItem label="Swift Package Manager">
+   <Install nitro="v1" />
    </TabItem>
    </Tabs>
 
@@ -43,11 +43,11 @@ For an app that you build from one React Native project. At the end, your app bu
    ```
 
    <Tabs syncKey="ios">
-   <TabItem label="Swift Package Manager">
-   <Generated nitro="v1" />
-   </TabItem>
    <TabItem label="CocoaPods">
    <Generated nitro="v037" />
+   </TabItem>
+   <TabItem label="Swift Package Manager">
+   <Generated nitro="v1" />
    </TabItem>
    </Tabs>
 
@@ -56,14 +56,14 @@ For an app that you build from one React Native project. At the end, your app bu
 4. **Add that folder to your app.** It is a small module of its own. You do this once.
 
    <Tabs syncKey="ios">
-   <TabItem label="Swift Package Manager">
-   ```sh
-   npm install ./contracts
-   ```
-   </TabItem>
    <TabItem label="CocoaPods">
    ```sh
    npm install ./contracts ./contracts/swift/facade
+   ```
+   </TabItem>
+   <TabItem label="Swift Package Manager">
+   ```sh
+   npm install ./contracts
    ```
    </TabItem>
    </Tabs>
@@ -71,6 +71,14 @@ For an app that you build from one React Native project. At the end, your app bu
 5. **Build for iOS.** Autolinking finds the module, as it does with any other one.
 
    <Tabs syncKey="ios">
+   <TabItem label="CocoaPods">
+   ```sh
+   cd ios && pod install && cd ..
+   npx react-native run-ios
+   ```
+
+   Run `pod install` again each time you change a contract: a new member can bring new files, and CocoaPods keeps a list of them.
+   </TabItem>
    <TabItem label="Swift Package Manager">
    Nitro 1.0 needs iOS 16, and a new React Native app is made for iOS 15.1. In Xcode, select your target and set **General → Minimum Deployments** to 16.0. Then:
 
@@ -79,25 +87,28 @@ For an app that you build from one React Native project. At the end, your app bu
    npx react-native run-ios
    ```
    </TabItem>
-   <TabItem label="CocoaPods">
-   ```sh
-   cd ios && pod install && cd ..
-   npx react-native run-ios
-   ```
-
-   Run `pod install` again when you add or remove a contract, because CocoaPods keeps a list of the files. A change inside a contract does not need it.
-   </TabItem>
    </Tabs>
 
 6. **Build for Android.**
 
+   <Tabs syncKey="ios">
+   <TabItem label="CocoaPods">
    ```sh
    npx react-native run-android
    ```
-
-   With React Native 0.89 and Nitro 1.0, Nitro's own module does not compile without some flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add this before you build. Other versions do not need it.
+   </TabItem>
+   <TabItem label="Swift Package Manager">
+   With React Native 0.89 and Nitro 1.0, Nitro's own module does not compile without some flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add them first. Other versions of React Native do not need them.
 
    <FollyFlags />
+
+   Then:
+
+   ```sh
+   npx react-native run-android
+   ```
+   </TabItem>
+   </Tabs>
 
 </Steps>
 
@@ -119,7 +130,7 @@ import appcontracts.Shop
 </Tabs>
 
 <Aside type="tip" title="Screens need nothing else">
-On React Native the library follows each root view by itself, so it knows which screen the user sees. It works the same with one root view and with many.
+On React Native the library follows each root view by itself, so it knows which screen the user sees. It works the same with one root view and with many. If you use tabs of React Navigation, read [screens inside one root view](/practice/several-screens/#screens-inside-one-root-view).
 </Aside>
 
 ## Next

@@ -13,7 +13,7 @@ const steps: Record<string, Step[]> = {
     { label: 'React asks', title: 'React asks, and its thread waits.', why: 'translate has an answer, so JavaScript stops until the main thread is free to give it: 10 seconds at most.' },
     { label: 'answer', title: 'The app answers on the main thread.', why: 'Your Swift and Kotlin never have to think about another thread.' },
     { label: 'void', title: 'A call without an answer waits for nobody.', why: 'trackEvent is sent and JavaScript goes on. Calls still arrive in the order they were made.' },
-    { label: 'value', title: 'A value is read from a copy.', why: 'The app sends each change across, so reading shop.session does not cross at all.' },
+    { label: 'value', title: 'A value is read from a copy.', why: 'The app sends each change across, so reading shop.session does not cross. Only the first read of a value does.' },
     { label: 'app asks', title: 'The app asks React, and the main thread waits.', why: 'showOrder has an answer too. The limit is 2 seconds, then the call fails with timed-out.' },
     { label: 'nested', title: 'React asks the app back in the middle.', why: 'A thread that waits still serves what the other one asks. The two never block each other.' },
     { label: 'done', title: 'React answers, and the app goes on.', why: 'On the same line, with no await.' },

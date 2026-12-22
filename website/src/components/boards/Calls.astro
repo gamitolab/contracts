@@ -43,7 +43,7 @@ const texts: Record<string, Omit<Step, 'where' | 'whereCls'>[]> = {
     { label: 'ask', title: 'The app asks React to show an order.', why: 'It names no screen: it asks whoever provides Orders.', token: '"A-42"' },
     { label: 'who', title: 'The library picks who answers.', why: 'The React screen that the user sees, when it provides Orders.', token: '"A-42"' },
     { label: 'to JS', title: 'Nitro hands the string to JavaScript.', why: 'On React Native the call changes threads here, and the main thread waits for the answer: 2 seconds at most.', token: "'A-42'" },
-    { label: 'latest', title: 'The library calls the latest implementation.', why: 'The one of the last render, so it sees the props and the state of now.', token: "'A-42'" },
+    { label: 'latest', title: 'The library calls the latest implementation.', why: 'The one of the last render, so it sees the current props and state.', token: "'A-42'" },
     { label: 'your code', title: 'The screen opens the order and answers.', why: 'A plain function that returns a value.', token: 'openOrder' },
     { label: 'true', title: 'The answer goes back the same way.', why: 'It is the return value of the function, not a second message.', token: 'true' },
     { label: 'to Bool', title: 'Nitro turns it into a Swift Bool.', why: 'Or into a Kotlin Boolean.', token: 'true' },

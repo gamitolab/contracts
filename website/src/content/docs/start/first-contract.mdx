@@ -12,9 +12,13 @@ next:
 import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import ShopContract from '../../../components/docs/ShopContract.astro';
 
-You will make the app answer React, and then React answer the app. It takes one class in Swift or Kotlin and one component in React.
+You will make the app answer React, and then React answer the app. It takes one class for each platform, in Swift for iOS and in Kotlin for Android, and one component in React. You can start with one platform and add the other later.
 
 **Before you start:** your project builds with `src/shop.contract.ts` in it. If it does not yet, [pick your setup](/setup/overview/) and follow its guide first.
+
+<Aside type="note" title="If your app is two projects">
+With Expo Brownfield or React Native Brownfield, the Swift and the Kotlin of this page go in the **native app**, and `Cart.tsx` goes in the **React project**. After a change in React, build the library again or run Metro, as [your guide](/setup/overview/) says.
+</Aside>
 
 ## The contract
 
@@ -30,7 +34,10 @@ This is the file you created in the setup:
 
 <Steps>
 
-1. **Implement the contract in your native code.** The generated code has a `ShopProvider`: implement it in a new file.
+1. **Implement the contract in your native code.** The generated code has a `ShopProvider`: implement it in a new file, next to the classes that your app already has.
+
+   - **Xcode:** open the `.xcworkspace` of your `ios` folder, or the `.xcodeproj` if you use Swift Package Manager. Right-click the folder that has `AppDelegate.swift`, choose **New File from Template → Swift File**, and keep your app marked in **Targets**.
+   - **Android Studio:** open the `android` folder, right-click the package that has `MainApplication`, and choose **New → Kotlin Class/File**.
 
    <Tabs syncKey="lang">
    <TabItem label="Swift">
@@ -58,6 +65,8 @@ This is the file you created in the setup:
    </TabItem>
    <TabItem label="Kotlin">
    ```kotlin title="AppShop.kt"
+   package com.example.shop   // yours: Android Studio writes it
+
    import appcontracts.Order
    import appcontracts.Outcome
    import appcontracts.Session
@@ -154,13 +163,17 @@ This is the file you created in the setup:
    }
    ```
 
-   Show `<Cart />` in your app. With Nitro UI, use its own `View` and `Text`: the two hooks are the same.
+   Show it in your app: in a new React Native project, return `<Cart />` from `App.tsx`.
 
-4. **Build and run.** New native code always needs a build; after that, React code has Fast Refresh.
+4. **Build and run,** from Xcode or from Android Studio, so that you can read the log of the app: at the bottom of Xcode, or in **Logcat**. New native code always needs a build; after that, React code has Fast Refresh.
 
 </Steps>
 
-**What you should see:** *Your cart*, *Hello, guest*, *Pay* and *not paid*. Press *Pay*: it says *paid*, and the log of the app has `event: pay`.
+**What you should see:** *Your cart*, *Hello, guest*, *Pay* and *not paid*. Press *Pay*: it says *paid*, and the log has `event: pay`.
+
+<Aside type="note" title="With Nitro UI">
+The contract and the hooks are the same. Three things change: on Android, provide the contract in `onCreate` of your `MainActivity`; import `View` and `Text` from `nitro-ui-renderer`, which take `layout` and `style`; and for a tap use a `TapGestureRecognizer`. The [example](https://github.com/gamitolab/contracts/blob/main/examples/nitro-ui/src/App.tsx) has all three.
+</Aside>
 
 ### Change a value from the app
 
@@ -180,6 +193,11 @@ Task {
 <TabItem label="Kotlin">
 
 ```kotlin nocheck
+// With the other imports:
+import android.os.Handler
+import android.os.Looper
+import appcontracts.Session
+
 Handler(Looper.getMainLooper()).postDelayed({
   shop.session.set(Session(userId = "Ana", signedIn = true))
 }, 2000)
@@ -239,7 +257,7 @@ Handler(Looper.getMainLooper()).postDelayed({
    }
    ```
 
-2. **Call it from the app.** Ask React to show the order when the checkout ends. In `AppShop`:
+2. **Call it from the app.** Ask React to show the order when the checkout ends. Change this function of `AppShop`:
 
    <Tabs syncKey="lang">
    <TabItem label="Swift">
@@ -253,6 +271,10 @@ Handler(Looper.getMainLooper()).postDelayed({
    </TabItem>
    <TabItem label="Kotlin">
    ```kotlin title="AppShop.kt" nocheck
+   // With the other imports:
+   import appcontracts.Orders
+   import com.gamitolab.contracts.Contracts
+
    override suspend fun openCheckout(order: Order): Outcome {
      val shown = Contracts.consume(Orders).showOrder(order.id)
      println("React showed the order: $shown")
@@ -274,7 +296,10 @@ Handler(Looper.getMainLooper()).postDelayed({
    ```
    </TabItem>
    <TabItem label="Kotlin">
-   ```kotlin title="MainApplication.kt"
+   ```kotlin title="MainApplication.kt" nocheck
+   // With the other imports:
+   import appcontracts.Orders
+
    val orders = Contracts.consume(Orders)
    orders.cartCount.addListener { count ->
      println("cart: $count")
@@ -292,7 +317,7 @@ Handler(Looper.getMainLooper()).postDelayed({
 `showOrder` returned on the same line, with no `await`: React was asked, changed its state and answered, inside one function call.
 
 <Aside type="tip" title="Why the call is inside the checkout">
-Because React is surely there at that moment: it has just called. When the app asks by its own decision, for example from a notification, React may not have started yet. [Before React is ready](/practice/before-react-is-ready/) says what to do then.
+Because React is surely there at that moment: it has just called. When the app asks on its own, for example from a notification, React may not have started yet. [Before React is ready](/practice/before-react-is-ready/) says what to do then.
 </Aside>
 
 ## What you have now

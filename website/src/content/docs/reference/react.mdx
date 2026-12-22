@@ -30,7 +30,7 @@ It throws while it renders when the app does not have this version of the contra
 function consume<C>(contract: C): Consumer<C>
 ```
 
-The same object, outside components.
+The same object, outside components. It throws in the same cases as `useContract`.
 
 ### useValue
 
@@ -38,7 +38,7 @@ The same object, outside components.
 function useValue<T>(ref: ValueRef<T>): T | undefined
 ```
 
-The current value of a `Value<T>` member. The component renders again when it changes. `undefined` while nobody provides it. While the user does not see the screen of the component, it does not render: it catches up once, when it is shown again.
+The current value of a `Value<T>` member. The component renders again when it changes. `undefined` until somebody provides it; if the provider goes away later, a mounted component keeps the last value. While the user does not see the root view of the component, it does not render: it catches up once, when it is shown again.
 
 ### What an object of a contract has
 
@@ -53,7 +53,7 @@ The current value of a `Value<T>` member. The component renders again when it ch
 
 | | |
 | --- | --- |
-| `get()` | The value of now. Throws when nobody provides it. |
+| `get()` | The current value. Throws when nobody provides it. |
 | `addListener(listener)` | Calls you with each change. Returns an object with `remove()`. |
 
 ## Answer the app
@@ -70,6 +70,8 @@ function useProvide<C>(
 
 Provides the contract while the component is mounted, in the surface where the component is. The app always calls the implementation of the last render. With `enabled: false`, it is as if the component were not there.
 
+It throws right after the render when the app does not have this version of the contract.
+
 ### provide
 
 ```ts nocheck
@@ -79,7 +81,7 @@ function provide<C>(
 ): Provision
 ```
 
-Provides the contract outside components. It answers when no screen that the user sees does. A second call for the same contract takes the place of the first. `Provision` has `withdraw()` and `setEnabled(enabled)`.
+Provides the contract outside components. It answers when no screen that the user sees does. A second call for the same contract takes the place of the first. `Provision` has `withdraw()` and `setEnabled(enabled)`. It throws at once when the app does not have this version of the contract.
 
 ### providedValue
 

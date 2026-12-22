@@ -5,7 +5,7 @@ description: The reasons a call can fail, what each one means in practice, how t
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-A call has an answer, or it fails with one typed error. The error says which contract, which member, and a **reason** that your code can act on. There is no silent failure and no call that waits for ever for somebody who is not there.
+A call has an answer, or it fails with one typed error. The error says which contract, which member, and a **reason** that your code can act on. No call waits for ever for somebody who is not there.
 
 ## The reasons
 
@@ -13,7 +13,7 @@ A call has an answer, or it fails with one typed error. The error says which con
 | --- | --- | --- |
 | `no-provider` | Nobody provides the contract at this moment. React has not started, or its screen is not mounted, or the user does not see it. Or the app never provided it. | At launch it is normal: see [before React is ready](/practice/before-react-is-ready/). Otherwise, look for the `provide` that is missing. |
 | `provider-failed` | Whoever answers threw an error. Its message comes along. | Look at the message: the problem is on the other side. |
-| `contract-mismatch` | React and the app were built from two versions of the contract. | Run `npx contracts generate` and build the app again. See [change a contract](/contracts/change/). |
+| `contract-mismatch` | React and the app were built from two versions of the contract. | Run `npx contracts generate` and build the app again. See [change a contract](/contracts/change/). When React no longer has a member that the app expects, you get `provider-failed` in React and `no-provider` in the app instead: the cause is the same. |
 | `unknown-contract` | The app was built without this contract. Only React sees this one. | Build the app again. The first time, check that you [added the module](/setup/overview/) to the app. |
 | `runtime-gone` | JavaScript reloaded, or ended, before the answer came. | Ask again when React is back, if it still matters. |
 | `timed-out` | The other thread did not answer in time. Only on React Native, and only in calls that answer at once. | Something keeps that thread busy. Make the member a `Promise`. See [threads](/reference/threads/). |
@@ -82,12 +82,12 @@ A call that answers at once throws where you make it. A `Promise` member always 
 
 ## In a component
 
-- `useValue` does not fail when nobody provides the value: it gives `undefined`.
-- `useContract` fails while it renders, with `contract-mismatch` or `unknown-contract`, when the app does not have your version of the contract. In development you see it on the red screen, and the message says to build again. In production, an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) around the part that needs the contract keeps the rest alive.
+- `useValue` does not fail when nobody provides the value: it is `undefined` until somebody does. If the provider goes away later, a component that is mounted keeps the last value.
+- When the app does not have your version of the contract, `useContract` fails while it renders, `useProvide` right after, and `provide` when its file loads. In development you see it on the red screen, and the message says to build again. In production the whole screen goes with it, unless you put a `try` around `provide`, and an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) around the part that needs the contract.
 
 ## When nobody waits for the answer
 
-A member that returns `void` has no answer. Where its failure goes depends on where JavaScript runs:
+A member that returns `void` has no answer. If nobody can take the call, for example because React has not started, it still fails where the app makes it, with `no-provider`. If the call arrives and the code that runs it fails, it depends on where JavaScript runs:
 
 | | JavaScript on its own thread (React Native) | JavaScript on the main thread (Nitro UI) |
 | --- | --- | --- |
@@ -97,8 +97,10 @@ A member that returns `void` has no answer. Where its failure goes depends on wh
 The line in the log says which contract and which member:
 
 ```txt
-[Orders] a call without an answer failed: Nobody provides Orders.close.
+[Orders] a call without an answer failed: …
 ```
+
+In Kotlin, a `void` call that you make outside the main thread runs a moment later, and a failure of it is lost.
 
 If you need to know whether it worked, make the member return something, a `boolean` or a `Promise<void>`.
 

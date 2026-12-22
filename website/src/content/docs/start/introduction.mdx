@@ -34,6 +34,10 @@ What a member returns says how it is called:
 
 ## Two directions
 
+<Aside type="tip" title="Two words used in these pages">
+**Provide** means answering a contract, and the **provider** is whoever does it. **Consume** means calling it. **The app** is always your native code, in Swift or Kotlin.
+</Aside>
+
 A contract does not say who answers it. Here the app answers `Shop` and React answers `Orders`, but any contract works in both directions.
 
 **React calls the app.** The app provides `Shop` once, when it starts. A component calls it.
@@ -162,12 +166,8 @@ val subscription = orders.cartCount.addListener { count ->
 ## When you do not need it
 
 - **You want a device feature in JavaScript,** such as the camera, for many apps to install. That is a native module: use [Nitro](https://nitro.margelo.com) or an existing package.
-- **The two parts never talk.** An app that only opens React screens and passes them some initial properties has enough with those.
+- **The two parts never talk.** An app that only opens React screens and passes them some initial properties needs nothing more.
 - **You need a stream of data,** such as audio or a sensor at sixty times a second. A `Value` keeps the last value, not every one of them.
-
-<Aside type="tip" title="Two words used in these pages">
-**Provide** means answering a contract, and the **provider** is whoever does it. **Consume** means calling it. **The app** is always your native code, in Swift or Kotlin.
-</Aside>
 
 ## Next
 

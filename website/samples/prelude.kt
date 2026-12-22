@@ -8,6 +8,7 @@ import appcontracts.Outcome
 import appcontracts.Session
 import appcontracts.ShellProvider
 import appcontracts.ShopProvider
+import appcontracts.StoresProvider
 import com.gamitolab.contracts.Contracts
 import com.gamitolab.contracts.ProvidedValue
 
@@ -31,6 +32,7 @@ class AppShop(auth: Auth? = null) : ShopProvider {
   override fun trackEvent(name: String) {}
 }
 class OrderLinks : ShellProvider { override fun ready() {} }
+class AppStores : StoresProvider { override val selected = ProvidedValue("") }
 
 val auth = Auth()
 val analytics = Analytics()
@@ -41,6 +43,8 @@ val badge = Badge()
 val tabBar = TabBar()
 val checkoutScreen = CheckoutScreen()
 val shop = AppShop()
+val session = shop.session
+val stores = AppStores()
 val orders = Contracts.consume(Orders)
 val order = Order(id = "A-42", total = 24.0)
 

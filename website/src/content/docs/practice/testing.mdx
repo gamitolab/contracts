@@ -43,7 +43,7 @@ The structs of a contract compare by their content, so an assertion reads well.
 
 ## Test the code that calls React
 
-Either side can provide a contract, and a test can too. Provide a fake in the place of React, and your code does not see the difference.
+Either side can provide a contract, and a test can too. Provide a fake in place of React, and your code does not see the difference.
 
 This is a test of the `OrderLinks` class of [before React is ready](/practice/before-react-is-ready/#let-react-say-that-it-is-ready). It checks that an order that comes too early is not lost:
 
@@ -120,15 +120,9 @@ Withdraw the fake at the end, so the next test starts with nobody.
 
 ## Test a React component
 
-The real contracts need the app, which a JavaScript test does not have. With Jest, two small files take their place. Put them in a `__mocks__` folder next to `node_modules`, and Jest finds them by itself:
+The real contracts need the app, which a JavaScript test does not have. With Jest, three small files take their place. The first one keeps who answers:
 
-```ts title="__mocks__/app-contracts.ts" nocheck
-// Here a contract is only its name.
-export const Orders = { name: 'Orders' }
-export const Shop = { name: 'Shop' }
-```
-
-```ts title="__mocks__/@gamitolab/contracts.ts" nocheck
+```ts title="src/testing/answers.ts" nocheck
 type Contract = { name: string }
 
 /** Who answers each contract: what a test says, or what React provides. */
@@ -137,8 +131,21 @@ const answers = new Map<string, any>()
 export function answer(contract: Contract, implementation: object) {
   answers.set(contract.name, implementation)
 }
+export const answerOf = (contract: Contract) => answers.get(contract.name)
+```
 
-export const consume = (contract: Contract) => answers.get(contract.name)
+The other two go in a `__mocks__` folder next to `node_modules`, where Jest finds them by itself:
+
+```ts title="__mocks__/app-contracts.ts" nocheck
+// Here a contract is only its name.
+export const Orders = { name: 'Orders' }
+export const Shop = { name: 'Shop' }
+```
+
+```ts title="__mocks__/@gamitolab/contracts.ts" nocheck
+import { answer, answerOf } from '../../src/testing/answers'
+
+export const consume = answerOf
 export const useContract = consume
 export const useValue = (value: unknown) => value   // just a value here
 export const provide = answer
@@ -148,18 +155,20 @@ export const useProvide = answer
 Then a test says what the app answers, and calls the component as the app would:
 
 ```tsx title="src/Cart.test.tsx" nocheck
-import { answer, consume } from '@gamitolab/contracts'
+import { consume } from '@gamitolab/contracts'
 import {
   act, fireEvent, render, screen,
 } from '@testing-library/react-native'
 import { Orders, Shop } from 'app-contracts'
 import { Cart } from './Cart'
+import { answer } from './testing/answers'
 
 test('the cart calls the app, and answers it', async () => {
   const trackEvent = jest.fn()
   answer(Shop, {
     translate: (key: string) => key,
     trackEvent,
+    openCheckout: async () => 'paid',
     session: { userId: 'ana', signedIn: true },
   })
 

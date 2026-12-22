@@ -65,11 +65,12 @@ Both, each in its place. Callstack's tool builds the React Native project with *
 
    ```sh
    cd ios && pod install && cd ..
-   npx brownfield package:ios --add-spm-package
+   npx brownfield package:ios --scheme <yours> \
+     --configuration Release --add-spm-package
    npx contracts frameworks
    ```
 
-   The first command of the two makes the framework. Your contracts are already inside it, but not the Swift interface that the native app compiles against. The second one writes that interface in `build/contracts`. It has no code of its own, so it adds nothing to the size of the app.
+   `package:ios` makes the framework; `<yours>` is the scheme of your framework target. Your contracts are already inside it, but not the Swift interface that the native app compiles against. `contracts frameworks` writes that interface in `build/contracts`. It has no code of its own, so it adds nothing to the size of the app.
 
 6. **Build the library for Android.** There is nothing to add: the contracts are part of what it publishes.
 
@@ -86,12 +87,48 @@ Both, each in its place. Callstack's tool builds the React Native project with *
 
 In Xcode, choose **File → Add Package Dependencies → Add Local** and add two folders of the React Native project:
 
-- `ios/.brownfield/package/build`, the framework;
+- `ios/.brownfield/package/build`, the framework. Xcode hides folders that start with a dot: press **⇧⌘.** in the dialog to see it;
 - `build/contracts`, whose product is `AppContracts`.
 
 They come from the same build, so ship and version them together.
 
-Then provide your contract before you start React Native. `AppShop` is the class of [your first contract](/start/first-contract/).
+</TabItem>
+<TabItem label="Kotlin">
+
+Depend on the library as Callstack's guide says. Your contracts come with it:
+
+```kotlin title="app/build.gradle.kts" nocheck
+dependencies {
+  implementation("com.example:brownfieldlib:1.0.0")
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Check that it is there
+
+Add one import to the native app and build it. If it compiles, the setup is done.
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+```swift title="AppDelegate.swift"
+import AppContracts
+```
+</TabItem>
+<TabItem label="Kotlin">
+```kotlin title="NativeApplication.kt"
+import appcontracts.Shop
+```
+</TabItem>
+</Tabs>
+
+## Where you will provide your contracts
+
+At launch, before React Native starts, so React can call them from its first render. You do not have `AppShop` yet: you write it in [your first contract](/start/first-contract/). With it, the file looks like this:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
 
 ```swift title="AppDelegate.swift" nocheck
 import AppContracts
@@ -114,18 +151,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 ```
 
+In a SwiftUI app without an `AppDelegate`, put the same lines in the `init` of your `App`.
+
 </TabItem>
 <TabItem label="Kotlin">
-
-Depend on the library as Callstack's guide says. Your contracts come with it:
-
-```kotlin title="app/build.gradle.kts" nocheck
-dependencies {
-  implementation("com.example:brownfieldlib:1.0.0")
-}
-```
-
-Then provide your contract before you start React Native. `AppShop` is the class of [your first contract](/start/first-contract/).
 
 ```kotlin title="NativeApplication.kt" nocheck
 import android.app.Application
@@ -147,19 +176,14 @@ class NativeApplication : Application() {
 </TabItem>
 </Tabs>
 
-## Check that it is there
-
-Build the native app. If `import AppContracts`, or `import appcontracts.Shop`, compiles, the setup is done.
-
 ## When something changes
 
 | You changed | Do this |
 | --- | --- |
 | React code | What Callstack's guide says: build the library again, or run Metro in development. |
-| A contract | `npx contracts generate`, build the library again, and `npx contracts frameworks` for iOS. |
-| You added or removed a contract | The same, with a `pod install` before the iOS build. |
+| A contract | `npx contracts generate`, `pod install`, build the library again, and `npx contracts frameworks` for iOS. |
 
-For a library built in another configuration, give it to the command: `npx contracts frameworks --configuration Debug`.
+For a library built in Debug, say it to the command: `npx contracts frameworks --configuration Debug`.
 
 ## Next
 

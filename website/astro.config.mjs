@@ -62,8 +62,6 @@ export default defineConfig({
           label: 'Start',
           items: [
             { label: 'Introduction', slug: 'start/introduction' },
-            { label: 'Your first contract', slug: 'start/first-contract' },
-            { label: 'Examples', slug: 'start/examples' },
           ],
         },
         {
@@ -80,6 +78,7 @@ export default defineConfig({
         {
           label: 'Contracts',
           items: [
+            { label: 'Your first contract', slug: 'start/first-contract' },
             { label: 'Write a contract', slug: 'contracts/write' },
             { label: 'Generate the code', slug: 'contracts/generate' },
             { label: 'Change a contract', slug: 'contracts/change' },
@@ -107,6 +106,7 @@ export default defineConfig({
             { label: 'When a call fails', slug: 'practice/failures' },
             { label: 'Recipes', slug: 'practice/recipes' },
             { label: 'Test your code', slug: 'practice/testing' },
+            { label: 'Examples', slug: 'start/examples' },
           ],
         },
         {

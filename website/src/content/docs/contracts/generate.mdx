@@ -36,7 +36,7 @@ A module, in the folder `contracts/` of your app:
   - contracts.manifest.json what was written, with a hash of each contract
 </FileTree>
 
-You can read all of it, and `facade` is worth a look: it is the exact API that your code gets. You never edit it. If you do, the command sees it and stops instead of overwriting your change:
+You can read all of it, and `facade` is worth a look: it is the exact API that your code gets. You never edit it. If you do, the command sees it and stops instead of overwriting your change, except in `nitrogen/`, which is always replaced:
 
 ```txt
 contracts: contracts/swift/facade/Shop.swift was changed since it was generated, and this run would overwrite it;
@@ -49,7 +49,7 @@ The first time, the last line of the output says how to add the module to your a
 
 ## After it
 
-New Swift and Kotlin need a new build of the app. With CocoaPods, run `pod install` before it when you added or removed a contract. React sees the new code at once.
+New Swift and Kotlin need a new build of the app. With CocoaPods, run `pod install` before it, because a new member can bring new files. With Expo, `npx expo prebuild`. React sees the new code at once.
 
 You can leave Metro running. The command replaces only the files that changed, so nothing disappears in the middle.
 
@@ -68,6 +68,8 @@ contracts: output is out of date; run without --check
 ```
 
 So nobody can merge a contract without its code.
+
+`--check` does not look at `contracts/nitrogen/`. To check that folder too, run `npx contracts generate` in CI and fail if `git status --porcelain contracts` prints something.
 
 <Aside type="tip" title="Give it a name in package.json">
 A script such as `"contracts": "contracts generate"` is easier to remember, and is the place for your own path when you have one.

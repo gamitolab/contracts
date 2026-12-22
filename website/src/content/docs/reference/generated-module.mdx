@@ -28,7 +28,7 @@ The contract, its members, its types and their fields keep the name you wrote. T
 | `'paid'` | `.paid` | `PAID` |
 | `'home delivery'` | `.homeDelivery` | `HOME_DELIVERY` |
 | `'in-store'` | `.inStore` | `IN_STORE` |
-| `'3d'` | `._3d` | `_3D` |
+| `'3d'`, only with Nitro 1.0 | `._3d` | `_3D` |
 
 The text that crosses is always the original one. In Swift it is the `rawValue`, and in Kotlin the `value`.
 
@@ -46,7 +46,7 @@ The text that crosses is always the original one. In Swift it is the `rawValue`,
     - core/ joins it to JavaScript
   - specs/ the same contracts, as Nitro reads them
   - nitrogen/generated/ what Nitro's generator writes from them
-  - contracts.manifest.json every file with its hash, and every contract with its own
+  - contracts.manifest.json every file with its hash, except those of `nitrogen/`, and every contract with its own
   - package.json, android/, Package.swift or the .podspec files how your app builds it
 </FileTree>
 
