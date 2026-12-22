@@ -16,7 +16,7 @@
     "codegen",
     "contract"
   ],
-  "homepage": "https://github.com/gamitolab/contracts",
+  "homepage": "https://contracts.gamitolab.com",
   "bugs": {
     "url": "https://github.com/gamitolab/contracts/issues"
   },
@@ -59,6 +59,7 @@
     "android/nitro-ui.gradle",
     "android/consumer-rules.pro",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
