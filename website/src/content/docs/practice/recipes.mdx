@@ -1,6 +1,329 @@
 ---
 title: Recipes
-description: STUB
+description: Complete contracts for the things that apps ask for most. A session, a checkout, feature flags, the back button, closing a screen, a file.
 ---
 
-STUB
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each recipe has the contract, the native side and the React side. Copy the ones you need and change them.
+
+Two more are in other pages: [open an order from a notification](/practice/before-react-is-ready/#let-react-say-that-it-is-ready) and [a native badge with a number of React](/native/call-react/#follow-a-value).
+
+## The session
+
+The app knows who is signed in. React shows it, and can ask to sign out.
+
+```ts title="src/account.contract.ts"
+import type { Contract, Value } from '@gamitolab/contracts'
+
+export type Account = { name: string; email: string }
+
+/** The app provides it. */
+export interface Accounts extends Contract {
+  current: Value<Account | undefined>
+  token(): Promise<string>
+  signOut(): void
+}
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppAccounts: AccountsProvider {
+  let current = ProvidedValue<Account?>(nil)
+
+  func token() async throws -> String { try await auth.freshToken() }
+
+  func signOut() {
+    auth.signOut()
+    current.set(nil)
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+class AppAccounts : AccountsProvider {
+  override val current = ProvidedValue<Account?>(null)
+
+  override suspend fun token(): String = auth.freshToken()
+
+  override fun signOut() {
+    auth.signOut()
+    current.set(null)
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+function Profile() {
+  const accounts = useContract(Accounts)
+  const account = useValue(accounts.current)
+
+  if (!account) return <Text>You are signed out.</Text>
+  return (
+    <>
+      <Text>{account.name}</Text>
+      <Button title="Sign out" onPress={() => accounts.signOut()} />
+    </>
+  )
+}
+
+/** Outside components: every request with a token that is still good. */
+export async function request(url: string) {
+  const token = await consume(Accounts).token()
+  return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+}
+```
+
+The token is a `Promise` and not a value because it expires: the app gives a fresh one each time.
+
+## A native screen with a result
+
+React opens a checkout that is native, and goes on with its result.
+
+```ts title="src/checkout.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+export type Cart = { total: number; items: string[] }
+export type CheckoutResult = 'paid' | 'cancelled' | 'declined'
+
+/** The app provides it. */
+export interface Checkout extends Contract {
+  start(cart: Cart): Promise<CheckoutResult>
+}
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppCheckout: CheckoutProvider {
+  func start(cart: Cart) async throws -> CheckoutResult {
+    await withCheckedContinuation { continuation in
+      let screen = PaymentViewController(total: cart.total) { result in
+        continuation.resume(returning: result)
+      }
+      navigation.present(screen, animated: true)
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+class AppCheckout(private val payments: PaymentScreen) : CheckoutProvider {
+  override suspend fun start(cart: Cart): CheckoutResult =
+    suspendCancellableCoroutine { continuation ->
+      payments.show(cart.total) { result -> continuation.resume(result) }
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+const checkout = useContract(Checkout)
+
+const pay = async () => {
+  const result = await checkout.start({ total: 24, items: ['coffee'] })
+  if (result === 'paid') navigate('Thanks')
+  if (result === 'declined') setMessage('Try another card.')
+}
+```
+
+Answer in every way out of the native screen, the gesture that closes it included.
+
+## Feature flags
+
+One value with all of them. React follows a change without a restart.
+
+```ts title="src/flags.contract.ts"
+import type { Contract, Value } from '@gamitolab/contracts'
+
+/** The app provides it. */
+export interface Flags extends Contract {
+  all: Value<Record<string, boolean>>
+}
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppFlags: FlagsProvider {
+  let all = ProvidedValue<[String: Bool]>(["new-cart": false])
+
+  func didFetch(_ flags: [String: Bool]) { all.set(flags) }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+class AppFlags : FlagsProvider {
+  override val all = ProvidedValue(mapOf("new-cart" to false))
+
+  fun didFetch(flags: Map<String, Boolean>) = all.set(flags)
+}
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+export function useFlag(name: string): boolean {
+  return useValue(useContract(Flags).all)?.[name] ?? false
+}
+```
+
+## The back button
+
+On Android, the app decides what the back button does. Ask React first: a screen with an open editor wants to close it.
+
+```ts title="src/back-button.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+/** React provides it. True when it has done something with the press. */
+export interface BackButton extends Contract {
+  goBack(): boolean
+}
+```
+
+```tsx title="React"
+const [isEditing, setEditing] = useState(false)
+
+useProvide(
+  BackButton,
+  {
+    goBack() {
+      setEditing(false)
+      return true
+    },
+  },
+  { enabled: isEditing },
+)
+```
+
+```kotlin title="Kotlin, in the activity" nocheck
+onBackPressedDispatcher.addCallback(this) {
+  val handled = try {
+    Contracts.consume(BackButton).goBack()
+  } catch (error: ContractException) {
+    false   // no screen of React wants it
+  }
+  if (!handled) finish()
+}
+```
+
+With `enabled`, the contract is provided only while there is something to close. The rest of the time the call fails with `no-provider`, and the app does what it always does.
+
+## Close the screen
+
+React asks the app to close the native screen that it lives in.
+
+```ts title="src/screen.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+/** The app provides it. */
+export interface NativeScreen extends Contract {
+  close(): void
+  setTitle(title: string): void
+}
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppScreen: NativeScreenProvider {
+  func close() { navigation.popViewController(animated: true) }
+  func setTitle(title: String) { navigation.topViewController?.title = title }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+class AppScreen(private val activity: FragmentActivity) : NativeScreenProvider {
+  override fun close() = activity.supportFragmentManager.popBackStack()
+  override fun setTitle(title: String) { activity.title = title }
+}
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+const screen = useContract(NativeScreen)
+useEffect(() => screen.setTitle(product.name), [screen, product.name])
+```
+
+## A file
+
+Bytes cross as an `ArrayBuffer`: `Data` in Swift and `ByteArray` in Kotlin, with no base64.
+
+```ts title="src/files.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+/** The app provides it. */
+export interface Files extends Contract {
+  read(name: string): Promise<ArrayBuffer>
+  write(name: string, bytes: ArrayBuffer): Promise<void>
+}
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+final class AppFiles: FilesProvider {
+  private let folder = URL.documentsDirectory
+
+  func read(name: String) async throws -> Data {
+    try Data(contentsOf: folder.appending(path: name))
+  }
+
+  func write(name: String, bytes: Data) async throws {
+    try bytes.write(to: folder.appending(path: name))
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+class AppFiles(private val folder: File) : FilesProvider {
+  override suspend fun read(name: String): ByteArray =
+    withContext(Dispatchers.IO) { File(folder, name).readBytes() }
+
+  override suspend fun write(name: String, bytes: ByteArray) =
+    withContext(Dispatchers.IO) { File(folder, name).writeBytes(bytes) }
+}
+```
+
+</TabItem>
+</Tabs>
+
+```ts title="React"
+const bytes = await consume(Files).read('receipt.pdf')
+```
+
+Your members start on the main thread. For a big file, move the reading to another one, as the Kotlin side does.
+
+## Next
+
+- [Write a contract](/contracts/write/): how to choose between a call, a `Promise` and a `Value`
+- [Test your code](/practice/testing/)

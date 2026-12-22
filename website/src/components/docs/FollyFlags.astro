@@ -1,0 +1,10 @@
+---
+// The flags Nitro's Android module needs on React Native 0.89, taken from the example that is built with them.
+import { Code } from '@astrojs/starlight/components';
+import gradle from '../../../../examples/react-native/android/build.gradle?raw';
+
+const start = gradle.indexOf('// margelo/nitro#2104');
+if (start < 0) throw new Error('examples/react-native/android/build.gradle no longer has the flags of margelo/nitro#2104');
+---
+
+<Code code={gradle.slice(start).trimEnd()} lang="groovy" title="android/build.gradle, at the end" />

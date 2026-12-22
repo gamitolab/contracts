@@ -1,6 +1,156 @@
 ---
-title: Introduction
-description: STUB
+title: What a contract is
+description: A contract is a TypeScript interface that native code and React share. What it gives you, how it looks on each side, and when you do not need it.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import ShopContract from '../../../components/docs/ShopContract.astro';
+
+A contract is a TypeScript interface that your native app and your React code share. One side implements it and the other one calls it. The library writes the Swift, the Kotlin and the TypeScript between the two, so a call from one language to another looks like any other call.
+
+## The problem it solves
+
+Many apps are native in one part and React in another. The two parts need each other all the time: React wants to know who is signed in, the app wants React to open an order.
+
+The usual answer is an event with a name and a JSON payload, or a native module written by hand in three languages. Nothing checks that both ends agree. You rename a field on one side, everything compiles, and the other side finds out in production.
+
+With a contract, the interface is the agreement, and three compilers check it.
+
+## One interface
+
+<ShopContract />
+
+What a member returns says how it is called:
+
+| Member | It is | In Swift | In Kotlin |
+| --- | --- | --- | --- |
+| `translate(key): string` | A call that answers at once. | a function | a function |
+| `openCheckout(order): Promise<Outcome>` | A call that answers later. | an `async` function | a `suspend` function |
+| `trackEvent(name): void` | A call with no answer. | a function | a function |
+| `session: Value<Session>` | A value that changes. | a value to set, read or listen to | the same |
+
+## Two directions
+
+A contract does not say who answers it. Here the app answers `Shop` and React answers `Orders`, but any contract works in both directions.
+
+**React calls the app.** The app provides `Shop` once, when it starts. A component calls it.
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+import AppContracts
+import Foundation
+
+final class AppShop: ShopProvider {
+  let session = ProvidedValue(Session(userId: "guest", signedIn: false))
+
+  func translate(key: String) -> String { NSLocalizedString(key, comment: "") }
+  func openCheckout(order: Order) async throws -> Outcome { try await checkout.present(order) }
+  func trackEvent(name: String) { analytics.log(name) }
+}
+
+Contracts.provide(Shop.self, AppShop())
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+import appcontracts.*
+import com.gamitolab.contracts.Contracts
+import com.gamitolab.contracts.ProvidedValue
+
+class AppShop : ShopProvider {
+  override val session = ProvidedValue(Session(userId = "guest", signedIn = false))
+
+  override fun translate(key: String) = strings.get(key)
+  override suspend fun openCheckout(order: Order) = checkout.present(order)
+  override fun trackEvent(name: String) = analytics.log(name)
+}
+
+Contracts.provide(Shop, AppShop())
+```
+
+</TabItem>
+</Tabs>
+
+```tsx title="React"
+import { useContract, useValue } from '@gamitolab/contracts'
+import { Shop, type Order } from 'app-contracts'
+
+function Cart({ order }: { order: Order }) {
+  const shop = useContract(Shop)
+  const session = useValue(shop.session)      // renders again when it changes
+
+  const pay = async () => {
+    const outcome = await shop.openCheckout(order)
+    if (outcome === 'paid') thankYou()
+  }
+
+  return <Button title={shop.translate('pay')} disabled={!session?.signedIn} onPress={pay} />
+}
+```
+
+**The app calls React.** A component provides `Orders` while it is on screen. The app calls it.
+
+```tsx title="React"
+import { useProvide } from '@gamitolab/contracts'
+import { Orders } from 'app-contracts'
+
+useProvide(Orders, {
+  showOrder(id) {
+    openOrder(id)
+    return true
+  },
+  cartCount: items.length,
+})
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let orders = Contracts.consume(Orders.self)
+
+let shown = try orders.showOrder(id: "A-42")          // true, on the same line
+let subscription = orders.cartCount.addListener { badge.count = Int($0) }
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val orders = Contracts.consume(Orders)
+
+val shown = orders.showOrder("A-42")                  // true, on the same line
+val subscription = orders.cartCount.addListener { badge.count = it.toInt() }
+```
+
+</TabItem>
+</Tabs>
+
+## What it takes care of
+
+- **Who answers.** With several React screens open, the one that the user sees answers. See [several screens](/practice/several-screens/).
+- **What went wrong.** A call that fails throws one typed error, with a reason. See [when a call fails](/practice/failures/).
+- **Threads.** Your native code always runs on the main thread, also when JavaScript has a thread of its own. See [threads](/reference/threads/).
+- **Reloads.** What the app provides is still there after JavaScript starts again. See [change a contract](/contracts/change/#when-javascript-reloads).
+- **Versions.** If the JavaScript and the app were built from two versions of a contract, the call says so instead of reading the wrong data. See [change a contract](/contracts/change/).
+
+## When you do not need it
+
+- **You want a device feature in JavaScript,** such as the camera, for many apps to install. That is a native module: use [Nitro](https://nitro.margelo.com) or an existing package.
+- **The two parts never talk.** An app that only opens React screens and passes them some initial properties has enough with those.
+- **You need a stream of data,** such as audio or a sensor at sixty times a second. A `Value` keeps the last value, not every one of them.
+
+<Aside type="tip" title="Two words used in these pages">
+**Provide** means answering a contract, and the **provider** is whoever does it. **Consume** means calling it. **The app** is always your native code, in Swift or Kotlin.
+</Aside>
+
+## Next
+
+1. [Pick your setup](/setup/overview/) and follow its guide until your project builds.
+2. Then write [your first contract](/start/first-contract/).
+
+If you prefer pictures first, start with the board [one interface, three languages](/learn/generate/).

@@ -1,6 +1,77 @@
 ---
 title: Change a contract
-description: STUB
+description: The daily loop, what happens between the change and the next build, updates over the air, and what a reload of JavaScript does.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+
+Contracts change like any other code. This page is about the moments when one side has changed and the other has not.
+
+## The daily loop
+
+1. Edit the interface.
+2. Run `npx contracts generate`.
+3. Fix what no longer compiles, on both sides.
+4. Build the app.
+
+While you only change React code, or the body of your Swift and Kotlin, you do not touch the contract and none of this applies. Fast Refresh works as always: when you save a component that provides a contract, the app gets the new implementation at once.
+
+## Between the change and the build
+
+Suppose Metro is running and you change `Orders`. React gets the new TypeScript immediately. The app on your phone still has the old Swift or Kotlin, until you build it again.
+
+The library notices. Every contract has a **hash**, a fingerprint of its shape, and both halves carry it. When they differ, the calls of that contract fail with the reason `contract-mismatch`:
+
+```txt
+Contract Orders does not match: bundle 4f1c…, binary 90ff…. Rebuild the one that is out of date.
+```
+
+Only that contract stops. The others keep working, so you can leave the build for later.
+
+What changes the hash is what changes the generated code: a member or a type that you add, remove, rename or reorder, or the name of a parameter. Comments, spaces and moving a type to another file do not. The complete list is in [the contract language](/reference/contract-language/#what-changes-the-hash).
+
+## Updates over the air
+
+If you send JavaScript to phones without a new version of the app, the same rule protects you: a contract that changed fails with `contract-mismatch` instead of reading the wrong data, and all the others work.
+
+So a change in a contract needs a new version of the app. To ship React code that works with both versions:
+
+- **Add a new contract** instead of changing the old one. The old app has nothing about it, and a call fails with `unknown-contract`.
+- **Ask, and have an answer for the old app:**
+
+```ts
+import { consume, ContractError } from '@gamitolab/contracts'
+import { Shop, type Order, type Outcome } from 'app-contracts'
+
+export async function pay(order: Order): Promise<Outcome> {
+  try {
+    return await consume(Shop).openCheckout(order)
+  } catch (error) {
+    if (error instanceof ContractError && (error.reason === 'contract-mismatch' || error.reason === 'unknown-contract')) {
+      return payOnTheWeb(order)   // this version of the app cannot
+    }
+    throw error
+  }
+}
+```
+
+`consume` fails too when the contract does not match, so keep it inside the `try`.
+
+## When JavaScript reloads
+
+JavaScript starts again when you press *R* in development, and some apps do it in production, for example to apply an update. The app itself does not restart.
+
+| | After the reload |
+| --- | --- |
+| What the app provides | Still there. You do not provide it again. |
+| What React provides | Gone, until the new React provides it. |
+| Objects from `Contracts.consume`, and listeners in the app | Still good. They reach the new React by themselves. |
+| A call that was waiting for React | Fails with `runtime-gone`. |
+| A call without an answer that React had not run yet | Dropped. |
+
+If the app calls React in the middle, before the new one is there, the reason is `runtime-gone` or `no-provider`. It is the same situation as at launch: see [before React is ready](/practice/before-react-is-ready/).
+
+## Next
+
+- [When a call fails](/practice/failures/)
+- [Provide a contract from the app](/native/provide/)

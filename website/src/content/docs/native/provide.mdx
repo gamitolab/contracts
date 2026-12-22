@@ -1,6 +1,222 @@
 ---
-title: Provide a contract
-description: STUB
+title: Provide a contract to React
+description: Answer React from Swift or Kotlin. Implement the generated provider, hand it over once, change its values, and return errors.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+React asks, and your app answers. You write one class for each contract and hand it over when the app starts.
+
+The examples use the `Shop` contract of [your first contract](/start/first-contract/#the-contract).
+
+## Implement it
+
+The generated code has a protocol in Swift and an interface in Kotlin, called `ShopProvider`. Implement every member:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+import AppContracts
+import Foundation
+
+final class AppShop: ShopProvider {
+  let session: ProvidedValue<Session>
+
+  init(auth: Auth) {
+    session = ProvidedValue(Session(userId: auth.userId, signedIn: auth.isSignedIn))
+  }
+
+  func translate(key: String) -> String { NSLocalizedString(key, comment: "") }
+  func openCheckout(order: Order) async throws -> Outcome { try await checkout.present(order) }
+  func trackEvent(name: String) { analytics.log(name) }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+import appcontracts.Order
+import appcontracts.Outcome
+import appcontracts.Session
+import appcontracts.ShopProvider
+import com.gamitolab.contracts.ProvidedValue
+
+class AppShop(auth: Auth) : ShopProvider {
+  override val session = ProvidedValue(Session(userId = auth.userId, signedIn = auth.isSignedIn))
+
+  override fun translate(key: String): String = strings.get(key)
+  override suspend fun openCheckout(order: Order): Outcome = checkout.present(order)
+  override fun trackEvent(name: String) = analytics.log(name)
+}
+```
+
+</TabItem>
+</Tabs>
+
+It is a class of yours. It can take what it needs in its `init`, and you can test it without React.
+
+Your members run on the **main thread**, always. You can touch the UI in them. For the same reason, a member that answers at once has to be quick: while it runs, the interface is stopped, and React may be waiting. Put slow work in a `Promise` member.
+
+## Hand it over
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let shop = AppShop(auth: auth)
+Contracts.provide(Shop.self, shop)
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val shop = AppShop(auth)
+Contracts.provide(Shop, shop)
+```
+
+</TabItem>
+</Tabs>
+
+- **Do it at launch, before React starts.** `didFinishLaunching` in iOS and `Application.onCreate` in Android are good places. React can then call from its first render.
+- **Once is enough.** It stays for as long as the app runs, and a reload of JavaScript does not remove it.
+- **One for each contract.** If you provide the same contract again, the new class takes the place of the old one.
+
+To stop answering, keep what `provide` returns:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let provision = Contracts.provide(Shop.self, shop)
+
+provision.setEnabled(false)   // nobody answers for now
+provision.setEnabled(true)
+provision.withdraw()          // for good
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val provision = Contracts.provide(Shop, shop)
+
+provision.setEnabled(false)   // nobody answers for now
+provision.setEnabled(true)
+provision.withdraw()          // for good
+```
+
+</TabItem>
+</Tabs>
+
+## Provide a value that changes
+
+A `Value<T>` in the contract is a `ProvidedValue<T>` in your class. Set it when it changes, and every React screen that uses it follows:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+func didSignIn(_ user: User) {
+  shop.session.set(Session(userId: user.id, signedIn: true))
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+fun didSignIn(user: User) {
+  shop.session.set(Session(userId = user.id, signedIn = true))
+}
+```
+
+</TabItem>
+</Tabs>
+
+- It always has a value, so give it a first one. If there may be nothing, say it in the contract: `Value<Session | undefined>`.
+- `shop.session.value` reads it back.
+- Setting an equal value tells nobody. Structs and data classes are compared by their content.
+- Set it on the main thread. In Kotlin, another thread gets an exception; in Swift, the compiler tells you.
+
+## Answer later
+
+A `Promise` in the contract is an `async` function in Swift and a `suspend` function in Kotlin. Take the time you need: nothing is blocked while you wait.
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+func openCheckout(order: Order) async throws -> Outcome {
+  await withCheckedContinuation { continuation in
+    let screen = CheckoutViewController(order: order) { paid in
+      continuation.resume(returning: paid ? .paid : .cancelled)
+    }
+    navigation.present(screen, animated: true)
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+override suspend fun openCheckout(order: Order): Outcome =
+  suspendCancellableCoroutine { continuation ->
+    checkoutScreen.open(order) { paid ->
+      continuation.resume(if (paid) Outcome.PAID else Outcome.CANCELLED)
+    }
+  }
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="Every way out needs an answer">
+If the user can close your screen with a gesture or with the back button, answer there too. Otherwise React waits for ever.
+</Aside>
+
+## Say that something went wrong
+
+Throw an error from a `Promise` member, and the `Promise` rejects in React with your message. The reason is `provider-failed`:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+struct CardDeclined: Error, CustomStringConvertible {
+  let description = "The card was declined."
+}
+
+func openCheckout(order: Order) async throws -> Outcome {
+  guard try await bank.accepts(order) else { throw CardDeclined() }
+  return .paid
+}
+```
+
+React gets the text that describes the error, so give it a `description`.
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+override suspend fun openCheckout(order: Order): Outcome {
+  check(bank.accepts(order)) { "The card was declined." }
+  return Outcome.PAID
+}
+```
+
+React gets the message of the exception. In Kotlin, a member that answers at once can throw too.
+
+</TabItem>
+</Tabs>
+
+An error is for what you did not expect. If React has to act on it, make it part of the answer: `Outcome = 'paid' | 'cancelled' | 'declined'` is checked by the compiler, and a message is not.
+
+## Next
+
+- [Call React](/native/call-react/), the other direction
+- [Recipes](/practice/recipes/): a session, a checkout, a badge
+- Every type and function: [Swift](/reference/swift/), [Kotlin](/reference/kotlin/)

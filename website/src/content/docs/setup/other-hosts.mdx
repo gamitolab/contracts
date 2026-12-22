@@ -1,6 +1,105 @@
 ---
 title: Another host
-description: STUB
+description: Use contracts when your own code puts React in the app. How to ship the code, and the three things to tell the library.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+The library does not need a brownfield framework and does not prefer one. If your own code decides how React gets into the app and where it is shown, two questions are left: how the contracts get there, and what the library has to know about your screens.
+
+## How the contracts get there
+
+**Your app builds React Native from source.** Then it is a React Native app for this purpose: follow [that guide](/setup/react-native/).
+
+**Your app gets React Native as a binary.** The code of the contracts is one more module of the project that makes the binary, so it ends up inside. On iOS the app also needs their Swift interface:
+
+```sh
+npx contracts frameworks --products <folder of the Xcode build products>
+```
+
+The folder is the one that has `Release-iphoneos` in it. The command writes a Swift package in `build/contracts`: add it to the app next to your binary. On Android, the generated module is one more Android library of your project: publish it with the others, and let the app depend on it.
+
+## What to tell the library
+
+Every one of these calls is optional. With none of them there is one surface that is always active, and a new JavaScript runtime ends the one before it.
+
+### Which screen the user sees
+
+A **surface** is one place where React renders: a screen, a tab, a card inside a native list. On React Native the library follows each root view by itself, and there is nothing to do. Anywhere else, say it from your native code:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+ContractIntegration.setSurface("cart", isActive: true)    // the user sees it now
+ContractIntegration.setSurface("cart", isActive: false)   // something covers it
+ContractIntegration.removeSurface("cart")                 // it is closed for good
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+ContractIntegration.setSurface("cart", isActive = true)    // the user sees it now
+ContractIntegration.setSurface("cart", isActive = false)   // something covers it
+ContractIntegration.removeSurface("cart")                  // it is closed for good
+```
+
+</TabItem>
+</Tabs>
+
+And in React, put what belongs to that surface inside it, with the same id:
+
+```tsx
+import { ContractSurface } from '@gamitolab/contracts'
+
+<ContractSurface id="cart">
+  <Cart />
+</ContractSurface>
+```
+
+The id is any text you choose. [Several screens](/practice/several-screens/) says what the library does with it.
+
+### When JavaScript is about to end
+
+If your code destroys the JavaScript runtime, say it just before:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+ContractIntegration.runtimeWillEnd()
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+ContractIntegration.runtimeWillEnd()
+```
+
+</TabItem>
+</Tabs>
+
+The calls that wait for React fail at that moment, with the reason `runtime-gone`. Without it they fail when the next runtime starts.
+
+### How to draw at once
+
+When the app calls a sync member and the React provider changes its state in it, the change is on screen a moment later, as with any other state. If your renderer can commit on demand, give that function to the surface, and the change is on screen when the call returns:
+
+```tsx
+<ContractSurface id="cart" flush={commitNow}>
+  <Cart />
+</ContractSurface>
+```
+
+`flush` receives a function, runs it, commits what it changed, and returns its result.
+
+<Aside type="note" title="Where JavaScript runs">
+You do not have to say it. The library sees from which thread JavaScript calls it for the first time, and works with both: [threads](/reference/threads/).
+</Aside>
+
+## Next
+
+- [Your first contract](/start/first-contract/)
+- [Several screens](/practice/several-screens/)

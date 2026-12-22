@@ -1,6 +1,48 @@
 ---
 title: Examples
-description: STUB
+description: Four example apps, one for each environment, that run the same checks in both directions. What they show and how to run them.
 ---
 
-STUB
+
+The repository has one example for each environment. They are small, complete projects: when something does not work in yours, compare it with the one that is like it.
+
+| Example | What it is |
+| --- | --- |
+| [`react-native`](https://github.com/gamitolab/contracts/tree/main/examples/react-native) | A React Native app with a native part that opens React screens. Swift Package Manager, Nitro 1.0. |
+| [`nitro-ui`](https://github.com/gamitolab/contracts/tree/main/examples/nitro-ui) | A Nitro UI app whose native part says which screen the user sees. |
+| [`expo-brownfield`](https://github.com/gamitolab/contracts/tree/main/examples/expo-brownfield) | An Expo project packed as a library, and two native apps that use it, in `host/ios` and `host/android`. |
+| [`react-native-brownfield`](https://github.com/gamitolab/contracts/tree/main/examples/react-native-brownfield) | The same with Callstack's tool. On its own, the project is also the example of React Native with CocoaPods. |
+
+## What they do
+
+All of them have the same contracts, and run the same checks when they start: every kind of member in both directions, two React screens on top of each other, a native screen that covers them, a reload with a call in flight. Each check prints a line, and the last one says `DONE failed=0`.
+
+## Run one
+
+You need [Bun](https://bun.sh), and Node 22.13 or later. In the folder of the example:
+
+```sh
+npm run setup        # bun run setup, in the Nitro UI one
+```
+
+It builds the library, installs it as you would, and generates the contracts. Then:
+
+| Example | iOS | Android |
+| --- | --- | --- |
+| `react-native` | `npm run ios` | `npm run android` |
+| `nitro-ui` | `bun run ios` | `bun run android` |
+| `react-native-brownfield` | `(cd ios && pod install)`, `npm run package:ios`, then open `host/ios/Host.xcodeproj` | `npm run package:android`, then open `host/android` |
+| `expo-brownfield` | `npx expo prebuild`, `npm run package:ios`, then open `host/ios/Host.xcodeproj` | `npx expo prebuild`, `npm run package:android`, then open `host/android` |
+
+Read the checks as they run:
+
+```sh
+xcrun simctl spawn booted log stream --predicate 'eventMessage CONTAINS "[contracts]"'   # iOS
+adb logcat | grep '\[contracts\]'                                                        # Android
+```
+
+## Where to look
+
+- `src/*.contract.ts`: the contracts.
+- `src/Screen.tsx`: a React screen that calls the app and provides a contract.
+- `Checks.swift` and `Checks.kt`: the native side, with every kind of call from the app to React.

@@ -1,6 +1,80 @@
 ---
 title: Generate the code
-description: STUB
+description: What npx contracts generate reads and writes, when to run it, and how to check it in CI.
 ---
 
-STUB
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+One command turns your contracts into Swift, Kotlin and TypeScript. Run it in the folder of your app, the first time and after every change of a contract:
+
+```sh
+npx contracts generate
+```
+
+It takes a second or two. When a contract has a problem, it prints the line and what to write instead, and writes nothing.
+
+## What it reads
+
+Every file in `src/` whose name ends in `.contract.ts`. If yours are somewhere else, say where, in quotes:
+
+```sh
+npx contracts generate 'features/**/*.contract.ts'
+```
+
+It also looks at your project, to know which framework it uses and which Nitro is installed.
+
+## What it writes
+
+A module, in the folder `contracts/` of your app:
+
+<FileTree>
+- contracts/
+  - index.ts what React imports, as `app-contracts`
+  - swift/facade/ what Swift imports, as `AppContracts`
+  - kotlin/facade/ what Kotlin imports, as `appcontracts`
+  - swift/core/, kotlin/core/, nitrogen/ what joins the two sides
+  - contracts.manifest.json what was written, with a hash of each contract
+</FileTree>
+
+You can read all of it, and `facade` is worth a look: it is the exact API that your code gets. You never edit it. If you do, the command sees it and stops instead of overwriting your change:
+
+```txt
+contracts: contracts/swift/facade/Shop.swift was changed since it was generated, and this run would overwrite it;
+delete it or move it away, then run again
+```
+
+**Commit the folder.** Your `package.json` depends on it, so a fresh clone needs it to install.
+
+The first time, the last line of the output says how to add the module to your app. Your [setup guide](/setup/overview/) has that step.
+
+## After it
+
+New Swift and Kotlin need a new build of the app. With CocoaPods, run `pod install` before it when you added or removed a contract. React sees the new code at once.
+
+You can leave Metro running. The command replaces only the files that changed, so nothing disappears in the middle.
+
+## In CI
+
+`--check` writes nothing. It fails when the folder is not what the contracts say, and names each file:
+
+```sh
+npx contracts generate --check
+```
+
+```txt
+stale: contracts/swift/facade/Orders.swift
+stale: contracts/kotlin/facade/appcontracts/Orders.kt
+contracts: output is out of date; run without --check
+```
+
+So nobody can merge a contract without its code.
+
+<Aside type="tip" title="Give it a name in package.json">
+A script such as `"contracts": "contracts generate"` is easier to remember, and is the place for your own path when you have one.
+</Aside>
+
+## Next
+
+- [Change a contract](/contracts/change/)
+- All the options: [command line](/reference/command/)
+- Board: [one interface, three languages](/learn/generate/)

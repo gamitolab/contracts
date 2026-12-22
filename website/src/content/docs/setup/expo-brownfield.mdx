@@ -1,6 +1,184 @@
 ---
-title: Expo Brownfield
-description: STUB
+title: Set up Expo Brownfield
+description: Use contracts between a native app and an Expo project packed with expo-brownfield, from npm install to the first import in the native app.
 ---
 
-STUB
+import { FileTree, Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import Generated from '../../../components/docs/Generated.astro';
+import Install from '../../../components/docs/Install.astro';
+import ShopContract from '../../../components/docs/ShopContract.astro';
+
+For a native app that gets an Expo app as a library, made with [`expo-brownfield`](https://docs.expo.dev/brownfield/overview/). At the end, the native app imports your contract, ready for [your first contract](/start/first-contract/).
+
+This guide starts where Expo's own guide ends: `expo-brownfield` is in your project, with its plugin in `app.json`.
+
+## Two projects
+
+<FileTree>
+- my-expo-app/ has React and the contracts
+  - src/shop.contract.ts you write it
+  - contracts/ generated
+  - build/ios/MyApp-release/ the framework, a Swift package
+  - build/contracts/ the Swift of your contracts, a Swift package
+  - build/maven/ the Android library
+- my-native-app/ no JavaScript, no Node, no CocoaPods
+</FileTree>
+
+<Aside type="tip" title="CocoaPods or Swift packages?">
+Both, each in its place. Expo builds its own project with **CocoaPods**, so that project needs Nitro 0.37. What comes out is **Swift packages**, and that is all the native app sees.
+</Aside>
+
+## In the Expo project
+
+<Steps>
+
+1. **Add the packages.** `nitrogen` is the code generator of Nitro: keep it at the same version as `react-native-nitro-modules`.
+
+   <Install nitro="v037" />
+
+2. **Write a contract.** Create this file. The next page explains it line by line; for now it is something to generate.
+
+   <ShopContract />
+
+3. **Generate the code**, in the folder of the Expo project:
+
+   ```sh
+   npx contracts generate
+   ```
+
+   <Generated nitro="v037" />
+
+   There is a new folder, `contracts/`, with the Swift, the Kotlin and the TypeScript of your contract. Commit it. You never edit it: you run the command again when a contract changes.
+
+4. **Add that folder to the project.** You do this once.
+
+   ```sh
+   npm install ./contracts ./contracts/swift/facade
+   ```
+
+5. **Build the library for iOS, and then the Swift of the contracts.**
+
+   ```sh
+   npx expo prebuild
+   npx expo-brownfield build:ios --release --package MyApp --artifacts build/ios
+   npx contracts frameworks
+   ```
+
+   The second command makes the framework. Your contracts are already inside it, but not the Swift interface that the native app compiles against. The third one writes that interface in `build/contracts`. It has no code of its own, so it adds nothing to the size of the app.
+
+6. **Build the library for Android.** Say in `app.json` where to publish it. The `name` is required.
+
+   ```json title="app.json, in the options of the expo-brownfield plugin"
+   "android": {
+     "group": "com.example",
+     "libraryName": "mylibrary",
+     "package": "com.example.mylibrary",
+     "version": "1.0.0",
+     "publishing": [{ "type": "localDirectory", "name": "local", "path": "./build/maven" }]
+   }
+   ```
+
+   ```sh
+   npx expo-brownfield build:android --release
+   ```
+
+   There is nothing else to add: the contracts are part of what it publishes.
+
+</Steps>
+
+## In the native app
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+In Xcode, choose **File → Add Package Dependencies → Add Local** and add two folders of the Expo project:
+
+- `build/ios/MyApp-release`, the framework;
+- `build/contracts`, whose product is `AppContracts`.
+
+They come from the same build, so ship and version them together. Expo 58 needs iOS 16.4, and so does your app.
+
+Then provide your contract before you start React Native. `AppShop` is the class of [your first contract](/start/first-contract/).
+
+```swift title="AppDelegate.swift" nocheck
+import AppContracts
+import MyAppLib   // the target name in app.json
+import UIKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+  private let shop = AppShop()
+
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    Contracts.provide(Shop.self, shop)
+    ReactNativeHostManager.shared.initialize()
+    return true
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+Add the repository and the library. Your contracts come with it:
+
+```kotlin title="settings.gradle.kts" nocheck
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+    maven { url = uri("../my-expo-app/build/maven") }
+  }
+}
+```
+
+```kotlin title="app/build.gradle.kts" nocheck
+dependencies {
+  implementation("com.example:mylibrary:1.0.0")
+}
+```
+
+Then provide your contract before you start React Native. `AppShop` is the class of [your first contract](/start/first-contract/).
+
+```kotlin title="NativeApplication.kt" nocheck
+import android.app.Application
+import appcontracts.Shop
+import com.example.mylibrary.ReactNativeHostManager   // from your library
+import com.gamitolab.contracts.Contracts
+
+class NativeApplication : Application() {
+  private val shop = AppShop()
+
+  override fun onCreate() {
+    super.onCreate()
+    Contracts.provide(Shop, shop)
+    ReactNativeHostManager.shared.initialize(this)
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Check that it is there
+
+Build the native app. If `import AppContracts`, or `import appcontracts.Shop`, compiles, the setup is done.
+
+## When something changes
+
+| You changed | Do this |
+| --- | --- |
+| React code | What Expo's guide says: build the library again, or run Metro in development. |
+| A contract | `npx contracts generate`, build the library again, and `npx contracts frameworks` for iOS. |
+| You added or removed a contract | The same, with an `npx expo prebuild` before the iOS build. |
+
+The Expo project also runs on its own, with `npx expo run:ios` and `npx expo run:android`. Your contracts are in it too, so you can work on the React side without the native app.
+
+## Next
+
+Write [your first contract](/start/first-contract/). The native code goes in the native app, and the React code in the Expo project.
+
+The whole thing working is in the repository: [`examples/expo-brownfield`](https://github.com/gamitolab/contracts/tree/main/examples/expo-brownfield) is the Expo project, and its `host` folder has the two native apps.

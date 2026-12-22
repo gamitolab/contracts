@@ -1,6 +1,210 @@
 ---
 title: Before React is ready
-description: STUB
+description: Your app is on screen before JavaScript has loaded. What happens to a call that comes too early, and three ways to deal with it.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+An app starts in two moments. First the native part, in an instant. Then JavaScript loads, React renders, and a component provides its contract. In between, there is nobody to answer.
+
+**A call that the app makes in that time fails at once, with the reason `no-provider`.** The library does not wait, and it does not keep the call for later.
+
+The typical case is a notification that starts the app: the user taps *Your order is ready*, the app asks React to show the order, and React does not exist yet. The board [a call that comes too early](/learn/early-calls/) shows it step by step.
+
+## Is this about you?
+
+| | Can it come too early? |
+| --- | --- |
+| The app **calls** a member of React: `orders.showOrder(…)` | **Yes.** Read on. |
+| The app **listens** to a value of React: `orders.cartCount.addListener` | No. The listener waits, and gets the value when React provides it. |
+| React calls the app, or reads its values | No, if the app provides its contracts at launch, before it starts React. |
+
+## Pick a way
+
+| If the call… | Then |
+| --- | --- |
+| must not be lost: a link, a notification | [Let React say that it is ready](#let-react-say-that-it-is-ready) |
+| gives React the latest of something: the user, a filter | [Make it a value](#make-it-a-value) |
+| can be done without React too | [Do it in native code](#do-it-in-native-code) |
+
+## Let React say that it is ready
+
+The app is always there, so React can always call it. Give the app a contract for that:
+
+```ts title="src/shell.contract.ts"
+import type { Contract } from '@gamitolab/contracts'
+
+/** The app provides it. React calls it when it can answer. */
+export interface Shell extends Contract {
+  ready(): void
+}
+```
+
+**In the app,** try the call. If nobody is there, keep it, and try again when React says so:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift title="OrderLinks.swift"
+import AppContracts
+
+final class OrderLinks: ShellProvider {
+  private let orders = Contracts.consume(Orders.self)
+  private var pending: String?
+
+  /// From a notification or a link, at any moment.
+  func open(_ id: String) {
+    do {
+      _ = try orders.showOrder(id: id)
+    } catch let error as ContractError where error.reason == .noProvider || error.reason == .runtimeGone {
+      pending = id
+    } catch {
+      print("React could not show the order:", error)
+    }
+  }
+
+  /// React calls it.
+  func ready() {
+    guard let id = pending else { return }
+    pending = nil
+    open(id)
+  }
+}
+```
+
+Provide it at launch, with your other contracts, and call `open` from your notification code:
+
+```swift
+let links = OrderLinks()
+Contracts.provide(Shell.self, links)
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin title="OrderLinks.kt"
+import appcontracts.Orders
+import appcontracts.ShellProvider
+import com.gamitolab.contracts.ContractException
+import com.gamitolab.contracts.ContractFailureReason.NoProvider
+import com.gamitolab.contracts.ContractFailureReason.RuntimeGone
+import com.gamitolab.contracts.Contracts
+
+class OrderLinks : ShellProvider {
+  private val orders = Contracts.consume(Orders)
+  private var pending: String? = null
+
+  /** From a notification or a link, at any moment. */
+  fun open(id: String) {
+    try {
+      orders.showOrder(id)
+    } catch (error: ContractException) {
+      if (error.reason == NoProvider || error.reason == RuntimeGone) pending = id
+      else println("React could not show the order: ${error.message}")
+    }
+  }
+
+  /** React calls it. */
+  override fun ready() {
+    val id = pending ?: return
+    pending = null
+    open(id)
+  }
+}
+```
+
+Provide it at launch, with your other contracts, and call `open` from your notification code:
+
+```kotlin
+val links = OrderLinks()
+Contracts.provide(Shell, links)
+```
+
+</TabItem>
+</Tabs>
+
+**In React,** say it from an effect of the component that provides `Orders`:
+
+```tsx title="src/OrdersScreen.tsx"
+function OrdersScreen() {
+  const [selected, select] = useState<string>()
+
+  useProvide(Orders, {
+    showOrder(id) {
+      select(id)
+      return true
+    },
+    cartCount: 0,
+  })
+
+  const shell = useContract(Shell)
+  useEffect(() => shell.ready(), [shell])
+
+  return <OrderList selected={selected} />
+}
+```
+
+The order of the two hooks does not matter: `useProvide` always registers before the effect runs.
+
+It keeps working later. If JavaScript reloads with an order on its way, the new React says `ready()` too, and gets it.
+
+## Make it a value
+
+When what matters is the last one and not every one, turn the call around. The app owns a value, sets it whenever it likes, and React reads it when it arrives:
+
+```ts title="src/navigation.contract.ts"
+import type { Contract, Value } from '@gamitolab/contracts'
+
+/** The app provides it. */
+export interface Navigation extends Contract {
+  selectedOrder: Value<string | undefined>
+}
+```
+
+```tsx
+const selected = useValue(useContract(Navigation).selectedOrder)
+```
+
+There is nothing to time. It does not matter who comes first.
+
+## Do it in native code
+
+If your app can manage without React, let it. The error tells you:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+do {
+  _ = try orders.showOrder(id: "A-42")
+} catch {
+  showNativeOrder("A-42")
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+try {
+  orders.showOrder("A-42")
+} catch (error: ContractException) {
+  showNativeOrder("A-42")
+}
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="Do not wait with a timer">
+Trying again every half second works on your phone and fails on a slow one. React knows exactly when it is ready: let it say so.
+</Aside>
+
+## Why the library does not wait for you
+
+Only your app knows how long it is worth to wait, and what to do if React never comes: it may not even be going to show a React screen. A call that waited without a limit would look like one that is lost.
+
+## Next
+
+- [Several screens](/practice/several-screens/)
+- [When a call fails](/practice/failures/)

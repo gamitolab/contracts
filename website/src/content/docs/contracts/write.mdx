@@ -1,6 +1,99 @@
 ---
 title: Write a contract
-description: STUB
+description: The four kinds of member and how to choose one, the types that can cross, and how to organise your contracts.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+
+A contract is an exported interface that extends `Contract`, in a file whose name ends in `.contract.ts`, anywhere in `src/`.
+
+```ts title="src/profile.contract.ts"
+import type { Contract, Value } from '@gamitolab/contracts'
+
+export type User = { id: string; name: string; email?: string }
+
+export interface Profile extends Contract {
+  user: Value<User | undefined>
+  signIn(): Promise<boolean>
+  signOut(): void
+}
+```
+
+A file can have several contracts. It imports only types, so it adds nothing to your bundle.
+
+## Choose the kind of member
+
+The return type decides how a member is called. Ask yourself when the answer exists.
+
+| The answer is… | Write | For example |
+| --- | --- | --- |
+| known right now | `translate(key: string): string` | a text, a setting, a permission already asked |
+| known later: the user decides, the network answers | `openCheckout(order: Order): Promise<Outcome>` | a screen with a result, a token to refresh |
+| nobody needs it | `trackEvent(name: string): void` | an event of analytics, "close yourself" |
+| something that changes, and everybody wants the last one | `session: Value<Session>` | the session, the theme, a number in a badge |
+
+Two rules of thumb:
+
+- **If it can take time, make it a `Promise`.** A call that answers at once makes the other side wait for it. That is fine for something in memory, and wrong for a network request.
+- **If you would send an event each time something changes, make it a `Value`.** Whoever arrives late still finds the current one.
+
+<Aside type="tip" title="From the app to React, prefer a Promise">
+On React Native, JavaScript has its own thread. When the app calls a member that answers at once, the main thread waits for React. It works, and it is limited to 2 seconds, but a `Promise` never holds the main thread. See [threads](/reference/threads/).
+</Aside>
+
+## The types you can use
+
+| In the contract | Swift | Kotlin |
+| --- | --- | --- |
+| `string` | `String` | `String` |
+| `number` | `Double` | `Double` |
+| `boolean` | `Bool` | `Boolean` |
+| `Int64`, `UInt64` | `Int64`, `UInt64` | `Long`, `ULong` |
+| `ArrayBuffer` | `Data` | `ByteArray` |
+| `T[]` | `[T]` | `List<T>` |
+| `Record<string, T>` | `[String: T]` | `Map<String, T>` |
+| `T \| undefined`, `name?: T` | `T?` | `T?` |
+| `type User = { … }` | a `struct` | a `data class` |
+| `type Outcome = 'paid' \| 'cancelled'` | an `enum` | an `enum class` |
+| `enum Level { Low, High }` | an `enum` | an `enum class` |
+| `type Id = string \| number` | an `enum` with one case for each type | a `sealed class` |
+
+Give a name to every struct, enum and union: the name is what Swift and Kotlin call it. You can import types from other files, and a contract takes only the ones it uses.
+
+`Int64` and `UInt64` come from `@gamitolab/contracts`, and are a `bigint` in JavaScript. A plain `number` is a double, which is exact for whole numbers up to 9,007,199,254,740,991.
+
+## What it refuses
+
+A type that would lose something on the way, or that one of the languages does not have, is refused when you generate, with the line and what to write instead:
+
+```txt
+src/shop.contract.ts:4:21: NULL_TYPE (rule 3): `null` is not a type of the contract language, alone or in
+a union. contract "Shop", member "find": null is not allowed in a contract; write `T | undefined` or `name?: T`
+```
+
+The ones that people meet most:
+
+| Instead of | Write |
+| --- | --- |
+| `string \| null` | `string \| undefined`, or `name?: string` |
+| `Date` | a `number` with the time, or a `string` |
+| a callback: `load(done: () => void)` | a `Promise`, or a `Value` if it is called many times |
+| `status: 'a' \| 'b'` inside a type | a named type: `type Status = 'a' \| 'b'` |
+| an object written in place: `find(q: { text: string })` | a named type: `type Query = { text: string }` |
+| `Map`, `Set` | `Record<string, T>`, `T[]` |
+| `any`, `unknown` | the real type, or a `string` with JSON if it has no shape |
+| a union of structs | one struct with optional fields, or two members |
+
+The whole list is in [the contract language](/reference/contract-language/).
+
+## Organise your contracts
+
+- **One contract for each subject,** not one for each screen and not one for everything. `Session`, `Orders` and `Checkout` age better than `AppBridge`: a change in one does not touch the others.
+- **Do not mix who answers.** A contract is provided as a whole, by one side. If the app answers one half and React the other, they are two contracts.
+- **Name members by what they do,** not by who uses them: `openCheckout`, not `onCartButtonPressed`.
+- **Start small.** Adding a member later is easy: see [change a contract](/contracts/change/).
+
+## Next
+
+- [Generate the code](/contracts/generate/)
+- [Provide it from the app](/native/provide/), or [from React](/react/provide/)

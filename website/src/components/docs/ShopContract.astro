@@ -1,0 +1,8 @@
+---
+// The contract that the whole site uses. The file is also what the samples of the site are compiled against
+// (samples/src, scripts/check-samples.ts), so it is written once.
+import { Code } from '@astrojs/starlight/components';
+import source from '../../../samples/src/shop.contract.ts?raw';
+---
+
+<Code code={source.trimEnd()} lang="ts" title="src/shop.contract.ts" />

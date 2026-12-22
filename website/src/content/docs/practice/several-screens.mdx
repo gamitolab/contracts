@@ -1,6 +1,163 @@
 ---
 title: Several screens
-description: STUB
+description: What a surface is, which provider answers when several screens provide the same contract, and what you have to tell the library in each environment.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+An app can have several React screens open, one on top of the other or in tabs. All of them are mounted, and two of them may provide the same contract. This page says who answers.
+
+**In short: the one that the user sees.** On React Native you do not have to do anything for it.
+
+## What a surface is
+
+A **surface** is one place where React renders into your app: a screen, a tab, a card inside a native list. It is not a concept of React. It is the native view where a piece of React lives.
+
+Each surface has an id, a short text. What a component provides belongs to the surface where that component is.
+
+| | What is a surface | Its id | Who reports it |
+| --- | --- | --- | --- |
+| React Native, Expo, Callstack | Each root view of React Native. | Given by React Native. You read it when you need it. | The library, by itself. |
+| Nitro UI | What you put inside a `<ContractSurface>`. | You choose it. | You, from native code. |
+| An app that says nothing | All of it, one surface. | `app` | Nobody: it is always active. |
+
+If your app has one React screen, you can forget the word.
+
+## Who answers
+
+One call goes to one provider. The library looks in this order and stops at the first one it finds:
+
+1. **The surface that the call names.** Then only that one can answer, whether the user sees it or not. If it does not provide the contract, the call fails with `not-provided-here`.
+2. **A surface that the user sees.** With several, the one that appeared last.
+3. **A provider outside any surface:** the app itself, or a `provide` in a module. With both, the last one that was provided.
+4. **Nobody.** The call fails with `no-provider`.
+
+A screen that is covered never answers by surprise. The board [who answers](/learn/who-answers/) shows the same with pictures.
+
+The same order decides whose value you read. When the answer changes, listeners and `useValue` move to the new provider by themselves.
+
+## What "the user sees it" means
+
+On React Native the library looks at the root view:
+
+| | The user sees it | Something covers it |
+| --- | --- | --- |
+| iOS | The view is in a window. A sheet over it does not matter. | Another screen is pushed on top, another tab is selected, or it is closed. |
+| Android | The view is attached and shown, and its activity or fragment is started. A dialog over it does not matter. | Another activity is on top, or its fragment is replaced or hidden. |
+
+<Aside type="caution" title="On iOS, isHidden is not seen">
+A view that you hide with `isHidden` is still in the window, so it counts as visible. If you switch screens that way, say it yourself with `ContractIntegration.setSurface(_:isActive:)` and the id of the view, `view.contractSurfaceId`.
+</Aside>
+
+## Screens inside one root view
+
+With React Navigation, many screens live inside one root view, so they are all in one surface. When two of them provide the same contract, the one that was mounted last answers.
+
+In a stack that is what you want: the last one is on top. In tabs it is not, because all of them stay mounted. Say which one is active:
+
+```tsx
+import { useProvide } from '@gamitolab/contracts'
+import { useIsFocused } from '@react-navigation/native'
+import { Orders } from 'app-contracts'
+
+function OrdersTab() {
+  const isFocused = useIsFocused()
+
+  useProvide(Orders, orders, { enabled: isFocused })
+}
+```
+
+## Reach one screen in particular
+
+Give the surface when you call. On React Native, the root view knows its own:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+if let surface = ordersScreen.view.contractSurfaceId {
+  let shown = try Contracts.consume(Orders.self, surface: surface).showOrder(id: "A-42")
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+import com.gamitolab.contracts.reactnative.contractSurfaceId
+
+ordersFragment.view?.contractSurfaceId?.let { surface ->
+  val shown = Contracts.consume(Orders, surface).showOrder("A-42")
+}
+```
+
+</TabItem>
+</Tabs>
+
+You can ask any view that contains the root view. It has no id until a component inside it has used a contract.
+
+## Tell the library about your screens
+
+This is for Nitro UI, and for [any other way to host React](/setup/other-hosts/). On React Native, skip it.
+
+The native part opens and closes the screens, so it is the one that knows. It takes two pieces.
+
+**In React,** put each screen inside its surface:
+
+```tsx
+import { ContractSurface } from '@gamitolab/contracts'
+
+export function App() {
+  return (
+    <>
+      <ContractSurface id="home"><Home /></ContractSurface>
+      <ContractSurface id="cart"><Cart /></ContractSurface>
+    </>
+  )
+}
+```
+
+**In your native code,** say which one the user sees each time it changes, with the same ids:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+func didShow(_ screen: String) {
+  for id in ["home", "cart"] {
+    ContractIntegration.setSurface(id, isActive: id == screen)
+  }
+}
+```
+
+When a screen is closed for good, call `ContractIntegration.removeSurface(id)`.
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+fun didShow(screen: String) {
+  for (id in listOf("home", "cart")) {
+    ContractIntegration.setSurface(id, isActive = id == screen)
+  }
+}
+```
+
+When a screen is closed for good, call `ContractIntegration.removeSurface(id)`.
+
+</TabItem>
+</Tabs>
+
+A surface that nobody has said anything about counts as visible, so you can start without this and add it when you have a second screen.
+
+## What a covered screen does
+
+It stays mounted, and it can call the app as always. Two things are different:
+
+- It does not answer, unless the call names its surface.
+- `useValue` does not render it. When the user sees it again, it renders once, with the last value.
+
+## Next
+
+- [Before React is ready](/practice/before-react-is-ready/)
+- Board: [who answers](/learn/who-answers/)

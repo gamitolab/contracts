@@ -1,6 +1,175 @@
 ---
 title: Test your code
-description: STUB
+description: Test the code around a contract without the other side. A fake React in a native test, a fake app in a React test.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+A contract is the line between two worlds, so it is also a good place to cut in a test. On each side you can put something simple where the other one would be.
+
+## Test the class that answers React
+
+It is a class of yours, and it knows nothing about React. Create it and call it:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift nocheck
+@MainActor
+func testTheSessionFollowsTheSignIn() {
+  let shop = AppShop(auth: FakeAuth())
+  shop.didSignIn(ana)
+  XCTAssertEqual(shop.session.value, Session(userId: "ana", signedIn: true))
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+@Test @UiThreadTest
+fun theSessionFollowsTheSignIn() {
+  val shop = AppShop(FakeAuth())
+  shop.didSignIn(ana)
+  assertEquals(Session("ana", signedIn = true), shop.session.value)
+}
+```
+
+</TabItem>
+</Tabs>
+
+The structs of a contract compare by their content, so an assertion reads well.
+
+## Test the code that calls React
+
+Either side can provide a contract, and a test can too. Provide a fake in the place of React, and your code does not see the difference.
+
+This is a test of the `OrderLinks` class of [before React is ready](/practice/before-react-is-ready/#let-react-say-that-it-is-ready). It checks that an order that comes too early is not lost:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift nocheck
+import AppContracts
+import XCTest
+@testable import MyApp
+
+/// React, for a test.
+@MainActor
+final class FakeOrders: OrdersProvider {
+  let cartCount = ProvidedValue(0.0)
+  private(set) var shown: [String] = []
+
+  func showOrder(id: String) -> Bool {
+    shown.append(id)
+    return true
+  }
+}
+
+@MainActor
+final class OrderLinksTests: XCTestCase {
+  func testAnOrderWaitsUntilReactIsReady() {
+    let links = OrderLinks()
+    links.open("A-42")   // nobody provides Orders yet
+
+    let react = FakeOrders()
+    let provision = Contracts.provide(Orders.self, react)
+    defer { provision.withdraw() }
+    links.ready()
+
+    XCTAssertEqual(react.shown, ["A-42"])
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+/** React, for a test. */
+class FakeOrders : OrdersProvider {
+  override val cartCount = ProvidedValue(0.0)
+  val shown = mutableListOf<String>()
+
+  override fun showOrder(id: String): Boolean = shown.add(id)
+}
+
+class OrderLinksTest {
+  @Test @UiThreadTest
+  fun anOrderWaitsUntilReactIsReady() {
+    val links = OrderLinks()
+    links.open("A-42")   // nobody provides Orders yet
+
+    val react = FakeOrders()
+    val provision = Contracts.provide(Orders, react)
+    links.ready()
+    provision.withdraw()
+
+    assertEquals(listOf("A-42"), react.shown)
+  }
+}
+```
+
+The library needs the main thread of Android, so this is an instrumented test, in `androidTest`, with `@UiThreadTest`.
+
+</TabItem>
+</Tabs>
+
+Withdraw the fake at the end, so the next test starts with nobody.
+
+## Test a React component
+
+The real contracts need the app, which a JavaScript test does not have. With Jest, two small files take their place. Put them in a `__mocks__` folder next to `node_modules`, and Jest finds them by itself:
+
+```ts title="__mocks__/app-contracts.ts" nocheck
+// Here a contract is only its name.
+export const Orders = { name: 'Orders' }
+export const Shop = { name: 'Shop' }
+```
+
+```ts title="__mocks__/@gamitolab/contracts.ts" nocheck
+type Contract = { name: string }
+
+/** Who answers each contract in a test: what the test says, and what React provides. */
+const answers = new Map<string, any>()
+
+export function answer(contract: Contract, implementation: object) {
+  answers.set(contract.name, implementation)
+}
+
+export const consume = (contract: Contract) => answers.get(contract.name)
+export const useContract = consume
+export const useValue = (value: unknown) => value   // in a test, a value is just a value
+export const provide = answer
+export const useProvide = answer
+```
+
+Then a test says what the app answers, and calls the component as the app would:
+
+```tsx title="src/Cart.test.tsx" nocheck
+import { answer, consume } from '@gamitolab/contracts'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { Orders, Shop } from 'app-contracts'
+import { Cart } from './Cart'
+
+test('the cart calls the app, and answers it', async () => {
+  const trackEvent = jest.fn()
+  answer(Shop, { translate: (key: string) => key, trackEvent, session: { userId: 'ana', signedIn: true } })
+
+  await render(<Cart />)
+  await fireEvent.press(screen.getByText('pay'))
+  expect(trackEvent).toHaveBeenCalledWith('pay')
+
+  await act(async () => { consume(Orders).showOrder('A-42') })
+  expect(screen.getByText('order A-42')).toBeTruthy()
+})
+```
+
+<Aside type="note" title="What these tests do not see">
+They check your code, not the crossing between the two sides. For that, let your end-to-end tests go through one screen that uses a contract in each direction. The [examples](/start/examples/) of the repository are built that way.
+</Aside>
+
+## Next
+
+- `npx contracts generate --check` belongs in the same pipeline: [in CI](/contracts/generate/#in-ci)
+- [When a call fails](/practice/failures/)

@@ -1,0 +1,14 @@
+---
+// The packages an app adds, with the versions of src/data/versions.ts. `nitro` is the line of Nitro.
+import { Code } from '@astrojs/starlight/components';
+import { PACKAGE } from '../../data/distribution';
+import { NITRO } from '../../data/versions';
+
+interface Props {
+  nitro: keyof typeof NITRO;
+}
+const version = NITRO[Astro.props.nitro];
+const code = `npm install ${PACKAGE} react-native-nitro-modules@${version}\nnpm install --save-dev nitrogen@${version}`;
+---
+
+<Code {code} lang="sh" />

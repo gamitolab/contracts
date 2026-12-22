@@ -1,6 +1,297 @@
 ---
 title: Your first contract
-description: STUB
+description: Answer React from Swift or Kotlin, then ask React something back. Step by step, with what you should see after each part.
 ---
 
-STUB
+import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import ShopContract from '../../../components/docs/ShopContract.astro';
+
+You will make the app answer React, and then React answer the app. It takes one class in Swift or Kotlin and one component in React.
+
+**Before you start:** your project builds with `src/shop.contract.ts` in it. If it does not yet, [pick your setup](/setup/overview/) and follow its guide first.
+
+## The contract
+
+This is the file you created in the setup:
+
+<ShopContract />
+
+- `Order`, `Outcome` and `Session` are your own types. They become a struct or an enum in Swift, and a data class or an enum in Kotlin.
+- What each member returns says how it is called: at once, later with a `Promise`, or with no answer. A `Value` is something that changes.
+- An interface that extends `Contract` is a contract. A file can have several.
+
+## Part 1: React calls the app
+
+<Steps>
+
+1. **Implement the contract in your native code.** The generated code has a `ShopProvider`: implement it in a new file.
+
+   <Tabs syncKey="lang">
+   <TabItem label="Swift">
+   ```swift title="AppShop.swift"
+   import AppContracts
+
+   final class AppShop: ShopProvider {
+     let session = ProvidedValue(Session(userId: "guest", signedIn: false))
+
+     func translate(key: String) -> String {
+       ["cart": "Your cart", "pay": "Pay"][key] ?? key
+     }
+
+     func openCheckout(order: Order) async throws -> Outcome {
+       .paid   // your checkout screen will go here
+     }
+
+     func trackEvent(name: String) {
+       print("event:", name)
+     }
+   }
+   ```
+   </TabItem>
+   <TabItem label="Kotlin">
+   ```kotlin title="AppShop.kt"
+   import appcontracts.Order
+   import appcontracts.Outcome
+   import appcontracts.Session
+   import appcontracts.ShopProvider
+   import com.gamitolab.contracts.ProvidedValue
+
+   class AppShop : ShopProvider {
+     override val session = ProvidedValue(Session(userId = "guest", signedIn = false))
+
+     override fun translate(key: String) =
+       mapOf("cart" to "Your cart", "pay" to "Pay")[key] ?: key
+
+     override suspend fun openCheckout(order: Order): Outcome {
+       return Outcome.PAID   // your checkout screen will go here
+     }
+
+     override fun trackEvent(name: String) {
+       println("event: $name")
+     }
+   }
+   ```
+   </TabItem>
+   </Tabs>
+
+2. **Provide it when the app starts.** Add these lines to the class your app already has. Once is enough: it stays there for as long as the app runs.
+
+   <Tabs syncKey="lang">
+   <TabItem label="Swift">
+   ```swift title="AppDelegate.swift" ins={1,5,11} nocheck
+   import AppContracts
+
+   @main
+   class AppDelegate: UIResponder, UIApplicationDelegate {
+     let shop = AppShop()
+
+     func application(
+       _ application: UIApplication,
+       didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+     ) -> Bool {
+       Contracts.provide(Shop.self, shop)
+       // …what was here before
+       return true
+     }
+   }
+   ```
+   </TabItem>
+   <TabItem label="Kotlin">
+   ```kotlin title="MainApplication.kt" ins={1,2,5,9} nocheck
+   import appcontracts.Shop
+   import com.gamitolab.contracts.Contracts
+
+   class MainApplication : Application(), ReactApplication {
+     val shop = AppShop()
+
+     override fun onCreate() {
+       super.onCreate()
+       Contracts.provide(Shop, shop)
+       // …what was here before
+     }
+   }
+   ```
+   </TabItem>
+   </Tabs>
+
+3. **Call it from React.** `Shop` comes from the generated module, and the hooks from the library.
+
+   ```tsx title="src/Cart.tsx"
+   import { useContract, useValue } from '@gamitolab/contracts'
+   import { Shop } from 'app-contracts'
+   import { useState } from 'react'
+   import { Pressable, Text, View } from 'react-native'
+
+   export function Cart() {
+     const shop = useContract(Shop)
+     const session = useValue(shop.session)
+     const [outcome, setOutcome] = useState('not paid')
+
+     const pay = async () => {
+       shop.trackEvent('pay')
+       setOutcome(await shop.openCheckout({ id: 'A-42', total: 24 }))
+     }
+
+     return (
+       <View style={{ padding: 60, gap: 16 }}>
+         <Text>{shop.translate('cart')}</Text>
+         <Text>Hello, {session?.userId}</Text>
+         <Pressable onPress={pay}>
+           <Text>{shop.translate('pay')}</Text>
+         </Pressable>
+         <Text>{outcome}</Text>
+       </View>
+     )
+   }
+   ```
+
+   Show `<Cart />` in your app. With Nitro UI, use its own `View` and `Text`: the two hooks are the same.
+
+4. **Build and run.** New native code always needs a build; after that, React code has Fast Refresh.
+
+</Steps>
+
+**What you should see:** *Your cart*, *Hello, guest*, *Pay* and *not paid*. Press *Pay*: it says *paid*, and the log of the app has `event: pay`.
+
+### Change a value from the app
+
+`session` is a value, so React follows it. Set another one two seconds after the start, below the line that provides the contract:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+Task {
+  try await Task.sleep(nanoseconds: 2_000_000_000)
+  shop.session.set(Session(userId: "Ana", signedIn: true))
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+Handler(Looper.getMainLooper()).postDelayed({
+  shop.session.set(Session(userId = "Ana", signedIn = true))
+}, 2000)
+```
+
+</TabItem>
+</Tabs>
+
+**What you should see:** *Hello, guest* turns into *Hello, Ana*. You did not send an event, and React did not ask again.
+
+## Part 2: the app calls React
+
+<Steps>
+
+1. **Provide `Orders` from the component.** This is the whole file, with the new lines marked:
+
+   ```tsx title="src/Cart.tsx" ins="useProvide, " ins="Orders, " ins={10-11,18-24,33-36}
+   import { useContract, useProvide, useValue } from '@gamitolab/contracts'
+   import { Orders, Shop } from 'app-contracts'
+   import { useState } from 'react'
+   import { Pressable, Text, View } from 'react-native'
+
+   export function Cart() {
+     const shop = useContract(Shop)
+     const session = useValue(shop.session)
+     const [outcome, setOutcome] = useState('not paid')
+     const [items, setItems] = useState(1)
+     const [order, setOrder] = useState('no order')
+
+     const pay = async () => {
+       shop.trackEvent('pay')
+       setOutcome(await shop.openCheckout({ id: 'A-42', total: 24 }))
+     }
+
+     useProvide(Orders, {
+       showOrder(id) {
+         setOrder(`order ${id}`)
+         return true
+       },
+       cartCount: items,
+     })
+
+     return (
+       <View style={{ padding: 60, gap: 16 }}>
+         <Text>{shop.translate('cart')}</Text>
+         <Text>Hello, {session?.userId}</Text>
+         <Pressable onPress={pay}>
+           <Text>{shop.translate('pay')}</Text>
+         </Pressable>
+         <Pressable onPress={() => setItems(items + 1)}>
+           <Text>Add one ({items})</Text>
+         </Pressable>
+         <Text>{order}</Text>
+         <Text>{outcome}</Text>
+       </View>
+     )
+   }
+   ```
+
+2. **Call it from the app.** Ask React to show the order when the checkout ends. In `AppShop`:
+
+   <Tabs syncKey="lang">
+   <TabItem label="Swift">
+   ```swift title="AppShop.swift" nocheck
+   func openCheckout(order: Order) async throws -> Outcome {
+     let shown = try Contracts.consume(Orders.self).showOrder(id: order.id)
+     print("React showed the order:", shown)
+     return .paid
+   }
+   ```
+   </TabItem>
+   <TabItem label="Kotlin">
+   ```kotlin title="AppShop.kt" nocheck
+   override suspend fun openCheckout(order: Order): Outcome {
+     val shown = Contracts.consume(Orders).showOrder(order.id)
+     println("React showed the order: $shown")
+     return Outcome.PAID
+   }
+   ```
+   </TabItem>
+   </Tabs>
+
+3. **Listen to a value of React.** Below the line that provides `Shop`:
+
+   <Tabs syncKey="lang">
+   <TabItem label="Swift">
+   ```swift title="AppDelegate.swift"
+   let subscription = Contracts.consume(Orders.self).cartCount.addListener { count in
+     print("cart:", count)
+   }
+   ```
+   </TabItem>
+   <TabItem label="Kotlin">
+   ```kotlin title="MainApplication.kt"
+   Contracts.consume(Orders).cartCount.addListener { count ->
+     println("cart: $count")
+   }
+   ```
+   </TabItem>
+   </Tabs>
+
+4. **Build and run again.**
+
+</Steps>
+
+**What you should see:** the log says `cart: 1.0` when the screen appears, and a new number each time you press *Add one*. Press *Pay*: the screen shows *order A-42*, and the log says `React showed the order: true`.
+
+`showOrder` returned on the same line, with no `await`: React was asked, changed its state and answered, inside one function call.
+
+<Aside type="tip" title="Why the call is inside the checkout">
+Because React is surely there at that moment: it has just called. When the app asks by its own decision, for example from a notification, React may not have started yet. [Before React is ready](/practice/before-react-is-ready/) says what to do then.
+</Aside>
+
+## What you have now
+
+- A contract with two directions, checked by three compilers. Rename `showOrder` in the file, run `npx contracts generate`, and build: all the places that used it are errors.
+- A class in your app that you can test like any other, because it knows nothing about React.
+- A component that provides a contract only while it is mounted.
+
+## Next
+
+- [Write a contract](/contracts/write/): the types you can use, and how to choose between a call, a `Promise` and a `Value`.
+- [Recipes](/practice/recipes/): a session, a checkout, a badge, the back button.
+- [Before React is ready](/practice/before-react-is-ready/): the one thing that surprises everybody.

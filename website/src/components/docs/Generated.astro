@@ -1,0 +1,16 @@
+---
+// What `contracts generate` prints for the contract of the site, the first time, with each line of Nitro.
+import { Code } from '@astrojs/starlight/components';
+import { NITRO } from '../../data/versions';
+
+interface Props {
+  nitro: keyof typeof NITRO;
+}
+const { nitro } = Astro.props;
+const [files, add] = nitro === 'v1' ? [30, './contracts'] : [32, './contracts ./contracts/swift/facade'];
+const code = `contracts: wrote ${files} files
+contracts: nitrogen ${NITRO[nitro]} wrote the bindings
+contracts: add the module to the app: npm install ${add}`;
+---
+
+<Code {code} lang="txt" title="What it prints" />

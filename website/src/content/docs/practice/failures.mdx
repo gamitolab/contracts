@@ -1,6 +1,107 @@
 ---
 title: When a call fails
-description: STUB
+description: The reasons a call can fail, what each one means in practice, how to handle them in Swift, Kotlin and React, and where a failure goes when nobody waits for it.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+A call has an answer, or it fails with one typed error. The error says which contract, which member, and a **reason** that your code can act on. There is no silent failure and no call that waits for ever for somebody who is not there.
+
+## The reasons
+
+| Reason | What happened | What to do |
+| --- | --- | --- |
+| `no-provider` | Nobody provides the contract at this moment. React has not started, or its screen is not mounted, or the user does not see it. Or the app never provided it. | At launch it is normal: see [before React is ready](/practice/before-react-is-ready/). Otherwise, look for the `provide` that is missing. |
+| `provider-failed` | Whoever answers threw an error. Its message comes along. | Look at the message: the problem is on the other side. |
+| `contract-mismatch` | React and the app were built from two versions of the contract. | Run `npx contracts generate` and build the app again. See [change a contract](/contracts/change/). |
+| `unknown-contract` | The app was built without this contract. Only React sees this one. | Build the app again. The first time, check that you [added the module](/setup/overview/) to the app. |
+| `runtime-gone` | JavaScript reloaded, or ended, before the answer came. | Ask again when React is back, if it still matters. |
+| `timed-out` | The other thread did not answer in time. Only on React Native, and only in calls that answer at once. | Something keeps that thread busy. Make the member a `Promise`. See [threads](/reference/threads/). |
+| `not-provided-here` | The surface that you named does not provide the contract. | It is closed, or the component is in another one. See [several screens](/practice/several-screens/). |
+| `wrong-thread` | A call that answers at once was made outside the main thread. Only in native code. | Call from the main thread. |
+
+In Swift and Kotlin the same reasons are cases of an enum: `.noProvider`, `NoProvider`, and so on.
+
+## Handle them
+
+Most calls need no handling at all: let the error reach the place where you already handle errors. When you want to act on one reason, compare it:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+do {
+  _ = try Contracts.consume(Orders.self).showOrder(id: "A-42")
+} catch let error as ContractError {
+  switch error.reason {
+  case .noProvider: showNativeOrder("A-42")
+  case .providerFailed(let message): print("React says:", message)
+  default: print(error.message)
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+try {
+  Contracts.consume(Orders).showOrder("A-42")
+} catch (error: ContractException) {
+  when (val reason = error.reason) {
+    ContractFailureReason.NoProvider -> showNativeOrder("A-42")
+    is ContractFailureReason.ProviderFailed -> println("React says: ${reason.message}")
+    else -> println(reason)
+  }
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```ts
+try {
+  await consume(Shop).openCheckout(order)
+} catch (error) {
+  if (!(error instanceof ContractError)) throw error
+  if (error.reason === 'no-provider') payOnTheWeb(order)
+  else console.warn(error.message)
+}
+```
+
+</TabItem>
+</Tabs>
+
+A call that answers at once throws where you make it. A `Promise` member always rejects, so a `catch` on the `await` is enough.
+
+## In a component
+
+- `useValue` does not fail when nobody provides the value: it gives `undefined`.
+- `useContract` fails while it renders, with `contract-mismatch` or `unknown-contract`, when the app does not have your version of the contract. In development you see it on the red screen, and the message says to build again. In production, an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) around the part that needs the contract keeps the rest alive.
+
+## When nobody waits for the answer
+
+A member that returns `void` has no answer. Where its failure goes depends on where JavaScript runs:
+
+| | JavaScript on its own thread (React Native) | JavaScript on the main thread (Nitro UI) |
+| --- | --- | --- |
+| React calls the app | To the log of the app. | It throws in React. |
+| The app calls React | To the log of the app. | It throws in the app. |
+
+The line in the log says which contract and which member:
+
+```txt
+[Orders] a call without an answer failed: Nobody provides Orders.close.
+```
+
+If you need to know whether it worked, make the member return something, a `boolean` or a `Promise<void>`.
+
+<Aside type="note" title="A Promise that nobody can finish">
+If a React component returns a `Promise` and then loses every way to resolve it, JavaScript throws it away. The app gets `provider-failed`, with the message *React dropped the promise without an answer*, instead of waiting for ever.
+</Aside>
+
+## Next
+
+- [Before React is ready](/practice/before-react-is-ready/)
+- The exact types in each language: [errors](/reference/errors/)
+- [Troubleshooting](/troubleshooting/), for problems when you install and build

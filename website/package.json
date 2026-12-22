@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check:links": "python3 -I scripts/check-links.py dist"
+    "check:links": "python3 -I scripts/check-links.py dist",
+    "check:samples": "bun scripts/check-samples.ts"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",

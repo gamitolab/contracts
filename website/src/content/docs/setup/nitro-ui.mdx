@@ -1,6 +1,86 @@
 ---
-title: Nitro UI
-description: STUB
+title: Set up a Nitro UI app
+description: Add contracts to a Nitro UI app, from bun add to a build that has your contract in it, and tell the library about your screens.
 ---
 
-STUB
+import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import ShopContract from '../../../components/docs/ShopContract.astro';
+
+For an app whose screens are made with Nitro UI. At the end, your app builds with a contract in it, ready for [your first contract](/start/first-contract/).
+
+<Steps>
+
+1. **Add the package.** Nitro UI brings its own Nitro and its own generator, so there is nothing else to install.
+
+   ```sh
+   bun add @gamitolab/contracts
+   ```
+
+2. **Write a contract.** Create this file. The next page explains it line by line; for now it is something to generate.
+
+   <ShopContract />
+
+3. **Generate the code.** Run this in the folder of your app:
+
+   ```sh
+   bunx contracts generate
+   ```
+
+   There is a new folder, `contracts/`, with the Swift, the Kotlin and the TypeScript of your contract. Commit it. You never edit it: you run the command again when a contract changes.
+
+4. **Add that folder to your app** as a workspace. You do this once.
+
+   ```json title="package.json" ins={2,4}
+   {
+     "workspaces": ["contracts"],
+     "dependencies": {
+       "app-contracts": "workspace:*",
+       "@gamitolab/contracts": "…"
+     }
+   }
+   ```
+
+   ```sh
+   bun install
+   ```
+
+5. **Prepare and build**, as always:
+
+   ```sh
+   bunx nitro-ui prepare
+   bunx nitro-ui ios
+   bunx nitro-ui android
+   ```
+
+</Steps>
+
+## Check that it is there
+
+Add one import to each side and build again. If both compile, the setup is done.
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+```swift title="ios/NitroUI/AppDelegate.swift"
+import AppContracts
+```
+</TabItem>
+<TabItem label="Kotlin">
+```kotlin title="android/app/src/main/java/<package>/MainActivity.kt"
+import appcontracts.Shop
+```
+</TabItem>
+</Tabs>
+
+## If your app has several screens
+
+With one screen there is nothing to do: everything React provides is in one place that is always active.
+
+When the native part opens and closes several React screens, tell the library which one the user sees, so that one answers. It takes one call in your native code and one component in React: see [tell the library about your screens](/practice/several-screens/#tell-the-library-about-your-screens).
+
+<Aside type="note" title="JavaScript runs on the main thread">
+That is how Nitro UI works, and it makes every call a direct one: nothing crosses to another thread and nothing waits. [Threads](/reference/threads/) has the details.
+</Aside>
+
+## Next
+
+Write [your first contract](/start/first-contract/): answer React from Swift or Kotlin, and then ask React something back.

@@ -1,6 +1,105 @@
 ---
-title: Provide a contract
-description: STUB
+title: Provide a contract to the app
+description: Let Swift and Kotlin call React. useProvide while a component is mounted, provide for the rest of the time, and values that React owns.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+
+The app asks, and React answers. A component does it while it is mounted, and a module does it when no component can.
+
+The examples use the `Orders` contract of [your first contract](/start/first-contract/#the-contract): `showOrder(id)` and `cartCount`.
+
+## From a component
+
+```tsx
+import { useProvide } from '@gamitolab/contracts'
+import { Orders } from 'app-contracts'
+
+function OrdersScreen() {
+  const [items, setItems] = useState<Item[]>([])
+  const [selected, select] = useState<string>()
+
+  useProvide(Orders, {
+    showOrder(id) {
+      select(id)
+      return true
+    },
+    cartCount: items.length,
+  })
+
+  return <OrderList items={items} selected={selected} />
+}
+```
+
+- **It answers while it is mounted.** When the component goes, the app finds the next one that provides `Orders`, or nobody.
+- **The app always reaches the last render.** The functions see the props and the state of now. There is no list of dependencies to keep, and nothing to memoize.
+- **A value is just a value.** `cartCount: items.length` is sent to the app after each render that changed it.
+
+All the members are required. TypeScript tells you when one is missing or returns something else.
+
+A member with a `Promise` is an `async` function. If it throws, the call in Swift or Kotlin throws, with your message.
+
+## Only sometimes
+
+A component can be mounted and not want to answer. Say it with `enabled`:
+
+```tsx
+useProvide(BackButton, { goBack: () => { closeEditor(); return true } }, { enabled: isEditing })
+```
+
+While it is `false`, the app finds the next provider, as if the component were not there.
+
+## Outside components
+
+What does not belong to a screen goes in a module, with `provide`:
+
+```ts title="src/orders.ts"
+import { provide, providedValue } from '@gamitolab/contracts'
+import { Orders } from 'app-contracts'
+
+export const cartCount = providedValue(0)
+
+provide(Orders, {
+  showOrder(id) {
+    navigationRef.navigate('Order', { id })
+    return true
+  },
+  cartCount,
+})
+
+store.subscribe(() => cartCount.set(store.getState().cart.length))
+```
+
+Import the file from your `index.js`, so it runs when JavaScript starts.
+
+- It answers when no screen that the user sees provides the same contract. The screen always comes first.
+- There is one for each contract: a second `provide` takes the place of the first, which is also why Fast Refresh works here.
+- A value is a constant, or a `providedValue` that you change with `set`. The app hears each change at once.
+- `provide` returns an object with `withdraw()` and `setEnabled(…)`.
+
+You can use a `providedValue` in a component too, when the value does not come from its state.
+
+## Two screens that provide the same
+
+Nothing special happens and you do not have to coordinate them. The one that the user sees answers: [several screens](/practice/several-screens/) has the rules.
+
+## Tell the app that you are ready
+
+React starts later than the app. If the app may ask as soon as it can, give it a member to call from an effect:
+
+```tsx
+const shell = useContract(Shell)
+useEffect(() => shell.ready(), [shell])
+```
+
+[Before React is ready](/practice/before-react-is-ready/) has the whole pattern.
+
+<Aside type="note" title="State that changes inside a call">
+When `showOrder` changes the state and returns `true`, the app has its answer on the same line, and the new state is on screen a moment later, as with any other `setState`.
+</Aside>
+
+## Next
+
+- [Several screens](/practice/several-screens/)
+- [Before React is ready](/practice/before-react-is-ready/)
+- Every function and type: [React reference](/reference/react/)

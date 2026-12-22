@@ -1,6 +1,210 @@
 ---
 title: Call React
-description: STUB
+description: Ask React something from Swift or Kotlin. Consume a contract, listen to a value, choose a screen, and handle the case when nobody answers.
 ---
 
-STUB
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Your app asks, and React answers. You call a typed object, and the library finds the component that answers.
+
+The examples use the `Orders` contract of [your first contract](/start/first-contract/#the-contract): `showOrder(id)` and `cartCount`.
+
+## Ask
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let orders = Contracts.consume(Orders.self)
+
+let shown = try orders.showOrder(id: "A-42")
+```
+
+A member with a `Promise` is `async`:
+
+```swift
+let outcome = try await Contracts.consume(Shop.self).openCheckout(order: order)
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val orders = Contracts.consume(Orders)
+
+val shown = orders.showOrder("A-42")
+```
+
+A member with a `Promise` is a `suspend` function:
+
+```kotlin
+val outcome = Contracts.consume(Shop).openCheckout(order)
+```
+
+</TabItem>
+</Tabs>
+
+Create `orders` when you like and keep it for as long as you like. It never holds on to a component: each call looks for who answers at that moment. It works before React exists, after a reload, and when screens come and go.
+
+**Any call can fail,** because React may not be there. In Swift the compiler makes you write `try`. In Kotlin, catch `ContractException` where it can happen. See [when nobody answers](#when-nobody-answers).
+
+## Follow a value
+
+`cartCount` is a value that React owns. Read it, or listen to it:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let subscription = orders.cartCount.addListener { count in
+  tabBar.badge = Int(count)
+}
+
+let now = try orders.cartCount.current   // fails while nobody provides it
+
+subscription.remove()
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val subscription = orders.cartCount.addListener { count ->
+  tabBar.badge = count.toInt()
+}
+
+val now = orders.cartCount.current   // fails while nobody provides it
+
+subscription.remove()
+```
+
+</TabItem>
+</Tabs>
+
+- **Listen as early as you want.** With nobody there, the listener waits, and gets the value when a component provides it.
+- **It hears changes, not the present.** If somebody provides the value already, the listener starts with the next change. Read `current` first when you need the one of now.
+- It follows the provider: when another screen starts to answer and its value is different, the listener gets it.
+- It runs on the main thread, and it lives until you remove it. It survives a reload.
+
+## Choose the thread
+
+Call from the main thread. That is where your UI code already runs.
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+The object is `@MainActor`, so the compiler tells you when you are somewhere else. From another task, use `await`:
+
+```swift
+Task.detached {
+  let shown = try await Contracts.consume(Orders.self).showOrder(id: "A-42")
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+A member that answers at once needs the main thread, and anywhere else fails with the reason `WrongThread`. A `suspend` member works from any dispatcher:
+
+```kotlin
+withContext(Dispatchers.Main) {
+  Contracts.consume(Orders).showOrder("A-42")
+}
+```
+
+</TabItem>
+</Tabs>
+
+On React Native, a call that answers at once makes the main thread wait for JavaScript. It is usually well under a millisecond, but if JavaScript is busy your interface stops with it. After 2 seconds the call fails with `timed-out`. When you write the contract, prefer a `Promise` for what the app asks React.
+
+## Stop waiting
+
+When your screen goes away, cancel the task or the scope that waits. The call ends at once, and what React answers later is ignored:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+let call = Task { try await Contracts.consume(Shop.self).openCheckout(order: order) }
+call.cancel()   // the await ends with CancellationError
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+val outcome = withTimeoutOrNull(60_000) {
+  Contracts.consume(Shop).openCheckout(order)
+}   // null after a minute
+```
+
+</TabItem>
+</Tabs>
+
+## Choose the screen
+
+With several React screens open, the one that the user sees answers. To reach one in particular, give its surface:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+if let surface = ordersScreen.view.contractSurfaceId {
+  let shown = try Contracts.consume(Orders.self, surface: surface).showOrder(id: "A-42")
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin nocheck
+import com.gamitolab.contracts.reactnative.contractSurfaceId
+
+ordersFragment.view?.contractSurfaceId?.let { surface ->
+  val shown = Contracts.consume(Orders, surface).showOrder("A-42")
+}
+```
+
+</TabItem>
+</Tabs>
+
+[Several screens](/practice/several-screens/) explains what a surface is and who answers when.
+
+## When nobody answers
+
+Until React has started and a component provides `Orders`, a call fails at once with the reason `no-provider`. Decide what your app does then:
+
+<Tabs syncKey="lang">
+<TabItem label="Swift">
+
+```swift
+do {
+  _ = try orders.showOrder(id: "A-42")
+} catch let error as ContractError where error.reason == .noProvider {
+  showNativeOrder("A-42")
+}
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+try {
+  orders.showOrder("A-42")
+} catch (error: ContractException) {
+  if (error.reason == ContractFailureReason.NoProvider) showNativeOrder("A-42") else throw error
+}
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="tip" title="At launch this is normal">
+Your app is on screen before JavaScript has loaded. [Before React is ready](/practice/before-react-is-ready/) shows how to keep a call until React can take it.
+</Aside>
+
+## Next
+
+- [Before React is ready](/practice/before-react-is-ready/)
+- [When a call fails](/practice/failures/)
+- Every type and function: [Swift](/reference/swift/), [Kotlin](/reference/kotlin/)

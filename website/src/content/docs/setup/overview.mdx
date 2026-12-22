@@ -1,6 +1,64 @@
 ---
 title: Pick your setup
-description: STUB
+description: Choose the guide for your project. Each one goes from the first npm install to a build that has your contract in it.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+import Grid from '../../../components/home/Grid.astro';
+import Sheet from '../../../components/home/Sheet.astro';
+import { ANDROID, ENVIRONMENTS, IOS, NODE } from '../../../data/versions';
+
+The code you write is the same everywhere. What changes is how your project gets built, so there is one guide for each case. Each guide is complete: follow one and skip the others.
+
+<Grid min="260px">
+  <Sheet tab="react native" title="A React Native app" href="/setup/react-native/">
+    You build the whole app, native part included, from one project.
+  </Sheet>
+  <Sheet tab="nitro ui" title="A Nitro UI app" href="/setup/nitro-ui/">
+    Your screens are made with Nitro UI instead of React Native.
+  </Sheet>
+  <Sheet tab="expo brownfield" title="Expo inside a native app" href="/setup/expo-brownfield/">
+    `expo-brownfield` packs your Expo app as a library, and a native app uses it.
+  </Sheet>
+  <Sheet tab="callstack" title="React Native inside a native app" href="/setup/react-native-brownfield/">
+    The same, with `@callstack/react-native-brownfield`.
+  </Sheet>
+  <Sheet tab="another host" title="Something else" href="/setup/other-hosts/">
+    Your own way to put React in a native app. What you have to tell the library.
+  </Sheet>
+</Grid>
+
+## What each one was tried with
+
+<table>
+  <thead>
+    <tr><th>Setup</th><th>Tried with</th><th>Nitro</th></tr>
+  </thead>
+  <tbody>
+    {ENVIRONMENTS.map((e) => (
+      <tr><td><a href={e.href}>{e.name}</a></td><td>{e.with}</td><td>{e.nitro}</td></tr>
+    ))}
+  </tbody>
+</table>
+
+Every row passed the same checks in both directions, on an iOS simulator and an Android emulator. The apps are in the repository: see [examples](/start/examples/).
+
+## Why there are two versions of Nitro
+
+The library is built on [Nitro](https://nitro.margelo.com), which has two lines today:
+
+- **Nitro 1.0** builds its iOS part with Swift Package Manager. It is still a prerelease, so you give its exact version.
+- **Nitro 0.37** builds it with CocoaPods. It is the stable one.
+
+Your project decides which one you need, and its guide has the right version. The `contracts` command looks at the one you have installed and writes the code for it. What you import and call is the same with both.
+
+## What you need
+
+- Node {NODE} or later, for the command.
+- iOS {IOS.nitro1} or later with Nitro 1.0, iOS {IOS.nitro037} or later with Nitro 0.37.
+- Android {ANDROID.version} (API {ANDROID.api}) or later.
+- The New Architecture of React Native, which every version in the table has.
+
+<Aside type="note" title="Where the native code of these guides goes">
+In a React Native or Nitro UI app, the native code is in the same project, in its `ios` and `android` folders. In the brownfield setups there are two projects: the one with React, and the native app that uses what the first one builds. Each guide says which of the two you are in.
+</Aside>

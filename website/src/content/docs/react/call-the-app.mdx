@@ -1,6 +1,108 @@
 ---
 title: Call the app
-description: STUB
+description: Call Swift and Kotlin from React. useContract for calls, useValue for values that change, consume outside components, and what to do when a call fails.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+
+The app provides a contract, and React calls it. Two hooks are enough for components, and one function for the rest of your code.
+
+The examples use the `Shop` contract of [your first contract](/start/first-contract/#the-contract).
+
+```tsx
+import { useContract, useValue } from '@gamitolab/contracts'
+import { Shop } from 'app-contracts'
+```
+
+The hooks come from the library. `Shop` comes from `app-contracts`, the module that `npx contracts generate` writes. It is also the type, so you do not import the interface.
+
+## Call it from a component
+
+```tsx
+function PayButton({ order }: { order: Order }) {
+  const shop = useContract(Shop)
+
+  const pay = async () => {
+    shop.trackEvent('pay')
+    const outcome = await shop.openCheckout(order)
+    if (outcome === 'paid') thankYou()
+  }
+
+  return <Button title={shop.translate('pay')} onPress={pay} />
+}
+```
+
+`useContract` gives the same object on every render and in every component. You can put it in a list of dependencies, or leave it out: it never changes.
+
+You can call it while you render, as `translate` does here, when the answer is quick to get. On React Native a call that answers at once stops JavaScript until the main thread is free, so do not do it for every row of a long list. Read a `Value` instead, which costs nothing, or ask once and keep the answer.
+
+## Read a value that changes
+
+```tsx
+function Greeting() {
+  const shop = useContract(Shop)
+  const session = useValue(shop.session)
+
+  if (!session) return null   // nobody provides it yet
+  return <Text>Hello, {session.userId}</Text>
+}
+```
+
+`useValue` renders the component again when the value changes. It is as simple as state, with an owner on the other side.
+
+- **It is `undefined` while nobody provides it.** If the app provides the contract before React starts, that never happens, but TypeScript makes you say what to draw.
+- **A screen that the user does not see does not render.** It catches up when it is shown again, once, with the last value.
+- **You cannot set it from here.** The owner does. If React has to ask for a change, give the contract a member for that, such as `signOut(): void`.
+
+## Outside components
+
+`consume` gives the same object, anywhere:
+
+```ts
+import { consume } from '@gamitolab/contracts'
+import { Shop } from 'app-contracts'
+
+export function track(name: string) {
+  consume(Shop).trackEvent(name)
+}
+```
+
+A value has `get()` and `addListener()` there:
+
+```ts
+const { session } = consume(Shop)
+
+const userId = session.get().userId   // throws while nobody provides it
+const subscription = session.addListener((next) => updateHeaders(next.userId))
+subscription.remove()
+```
+
+A listener hears the changes that come after it. Read the value first if you need the one of now.
+
+## When a call fails
+
+A call throws a `ContractError`, and a `Promise` rejects with one. `reason` says why:
+
+```ts
+import { consume, ContractError } from '@gamitolab/contracts'
+import { Shop } from 'app-contracts'
+
+try {
+  await consume(Shop).openCheckout(order)
+} catch (error) {
+  if (error instanceof ContractError && error.reason === 'provider-failed') showMessage(error.raw)
+  else throw error
+}
+```
+
+With an app that provides its contracts at launch, the only one you meet in daily life is `provider-failed`: your own Swift or Kotlin threw an error. The others are in [when a call fails](/practice/failures/).
+
+<Aside type="note" title="A call without an answer">
+On React Native, `trackEvent` is sent and JavaScript goes on, so it cannot tell you that it failed: the failure goes to the log of the app. If you need to know, make the member return something.
+</Aside>
+
+## Next
+
+- [Provide a contract](/react/provide/), the other direction
+- [Recipes](/practice/recipes/)
+- Every function and type: [React reference](/reference/react/)
