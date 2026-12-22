@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { createElement as h, memo, useLayoutEffect, useState } from 'react'
+import { createElement as h, memo, StrictMode, useLayoutEffect, useState } from 'react'
 import { ContractSurface, useContract, useValue } from '../../src/index'
 import { createTestRoot, settle } from './support/renderer'
 import { markedMessage } from './support/fakes'
@@ -37,6 +37,23 @@ describe('useValue', () => {
     }
     expect(renders).toEqual(['u0', 'u1', 'u2', 'u3'])
     expect(root.text()).toBe('u3')
+  })
+
+  test('in StrictMode, useValue keeps one listener and leaves none at the end', async () => {
+    const env = setup()
+    const session = new HostValue<Session>({ userId: 'u0', signedIn: true })
+    env.native.provideHost('Shop', hostShop({ session }))
+    function Reader() {
+      return h('text', null, useValue(useContract(env.shop).session)?.userId ?? 'none')
+    }
+    const root = createTestRoot()
+    root.render(h(StrictMode, null, env.integration.inside('s1', h(Reader))))
+    session.set({ userId: 'u1', signedIn: true })
+    await settle()
+    expect(root.text()).toBe('u1')
+    expect(session.listenerCount).toBe(1)
+    root.unmount()
+    expect(session.listenerCount).toBe(0)
   })
 
   test('useValue does not render while covered', async () => {

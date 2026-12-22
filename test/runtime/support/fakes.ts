@@ -43,6 +43,9 @@ export class HostValue<T> {
   private listeners = new Set<(value: T) => void>()
   constructor(private value: T) {}
   get = () => this.value
+  get listenerCount() {
+    return this.listeners.size
+  }
   set(value: T) {
     this.value = value
     for (const l of [...this.listeners]) l(value)

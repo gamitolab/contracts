@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { createElement as h, useEffect, useState } from 'react'
+import { createElement as h, StrictMode, useEffect, useState } from 'react'
 import { ContractError, consume, provide, providedValue, useProvide, type ProviderOf } from '../../src/index'
 import { createTestRoot, settle } from './support/renderer'
 import { Boundary, ORDERS, setup, type OrdersShape } from './support/setup'
@@ -66,6 +66,26 @@ describe('component-scoped provide', () => {
     root.unmount()
     expect(native.log.filter((l) => l.startsWith('withdraw '))).toEqual(['withdraw Orders'])
     expect(() => native.callReact('Orders', 'showOrder', 'a')).toThrow()
+  })
+
+  test('in StrictMode, which mounts everything twice, one line answers and none is left at the end', () => {
+    const { native, integration, orders: token } = setup()
+    const heard: unknown[] = []
+    function Screen({ status }: { status: string }) {
+      useProvide(token, orders({ status }))
+      return null
+    }
+    const open = () => native.lines.filter((line) => !line.withdrawn)
+    const root = createTestRoot()
+    root.render(h(StrictMode, null, integration.inside('s1', h(Screen, { status: 'idle' }))))
+    expect(native.log.filter((l) => l.startsWith('provide '))).toHaveLength(2) // or StrictMode is not on
+    expect(open()).toHaveLength(1)
+    expect(native.callReact('Orders', 'showOrder', 'a')).toBe(true)
+    native.callReact('Orders', 'addOnStatusChangedListener', (value: unknown) => heard.push(value))
+    root.render(h(StrictMode, null, integration.inside('s1', h(Screen, { status: 'busy' }))))
+    expect(heard).toEqual(['busy'])
+    root.unmount()
+    expect(open()).toHaveLength(0)
   })
 
   test('useProvide enabled toggles without re-registering', () => {
