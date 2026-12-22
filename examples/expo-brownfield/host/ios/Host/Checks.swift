@@ -118,8 +118,9 @@ final class Checks: ResultsProvider {
     await check("nested-react-calls-the-app") { expect(try orders.greet(key: "hello"), "screen:A says hola") }
     await check("promise") { expect(try await orders.summarize(order: Order(id: "A-1", total: 5, items: ["a", "b"])), Summary(id: "A-1", lines: 2)) }
     await check("unions") {
-      try expect(await orders.describe(id: .number(7), label: nil), .number(7))
-        ?? expect(await orders.describe(id: .number(7), label: .string("seven")), .string("seven"))
+      let plain = try await orders.describe(id: .number(7), label: nil)
+      let labeled = try await orders.describe(id: .number(7), label: .string("seven"))
+      return expect(plain, .number(7)) ?? expect(labeled, .string("seven"))
     }
     await check("void-keeps-order") {
       for i in 0..<20 { try orders.note(text: "\(i)") }
