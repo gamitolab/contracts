@@ -6,6 +6,7 @@ package com.margelo.nitro.appcontracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
+import com.margelo.nitro.core.callSync
 import com.gamitolab.contracts.ContractCore
 import com.gamitolab.contracts.InternalContractsApi
 import com.gamitolab.contracts.Provision
@@ -31,7 +32,7 @@ class HybridContracts : HybridContractsSpec() {
     }
 
     override fun connect(drain: Callback<() -> Unit>, surfaceChanged: Callback<(id: String, isActive: Boolean) -> Unit>) =
-      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) })
+      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) }, { drain.callSync() })
 
     override fun drain() = ContractCore.drain()
 

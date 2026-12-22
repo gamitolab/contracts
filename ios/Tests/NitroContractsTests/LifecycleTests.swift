@@ -30,6 +30,43 @@ final class LifecycleTests: XCTestCase {
     XCTAssertEqual(env.log, [])
   }
 
+  /// Nitro UI does not say that its runtime ends, and while an app is developed the next one comes when its bundle does.
+  func test_aRuntimeOnMain_thatEndedAndNobodyTold_isNoticedByTheFirstCallThatFails() async throws {
+    let destroyed = FakeNitroError(description: "Cannot call Callback<void()> - the underlying `Dispatcher` has already been destroyed!")
+    let dropped = FakeNitroError(description: "Timeouted! Promise<void> was destroyed in native.")
+    let functions = GreeterFunctions(
+      greet: { _ in
+        CallLog.shared.entries.append("asked")
+        return try ContractCore.callJS(nil, Greeter.self, member: "greet") { throw destroyed }
+      },
+      fetch: { try await ContractCore.awaitJS(nil, Greeter.self, member: "fetch") { $0.reject(dropped) } },
+      ping: {},
+      count: FakeJSValue(0).source()
+    )
+    for isPromiseFirst in [true, false] {
+      let env = Env()
+      var isGone = false
+      ContractCore.connect(wake: {}, ping: { if isGone { throw destroyed } })
+      _ = try ContractCore.provideFromJS(Greeter.self, bundleHash: Greeter.hash, functions: functions, scope: nil, enabled: true)
+      // It still lives, so its provider failed.
+      XCTAssertReason(try env.any.greet(name: "x"), .providerFailed(message: destroyed.description))
+      let alive = await reasonOf { _ = try await env.any.fetch() }
+      XCTAssertEqual(alive, .providerFailed(message: "React dropped the promise without an answer."))
+      isGone = true
+      if isPromiseFirst {
+        let reason = await reasonOf { _ = try await env.any.fetch() }
+        XCTAssertEqual(reason, .runtimeGone)
+      } else {
+        XCTAssertReason(try env.any.greet(name: "x"), .runtimeGone)
+      }
+      let asked = env.log.count
+      XCTAssertReason(try env.any.greet(name: "x"), .runtimeGone)
+      XCTAssertEqual(env.log.count, asked) // it is not asked again
+      env.host("h")
+      XCTAssertEqual(try env.any.greet(name: "x"), "host:h")
+    }
+  }
+
   func test_surfaces_areToldToJavaScript_andAgainToTheNextRuntime() {
     let env = Env()
     var told: [String] = []

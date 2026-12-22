@@ -30,7 +30,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "76365a7fdd7fc7c070a1895d68feb151f4c5a619b7e8465b14e761113540bab1"
+      "sha256": "476d78766b3ec9e4574341374827961ef647c03dc66cc712593e85ceb5cbaac6"
     },
     {
       "path": "../kotlin/facade/appcontracts/Accents.kt",
@@ -42,7 +42,7 @@
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "f93fad2f518a8ac79ba74475a460951a18635f5aab5105b4398f03f1f1dc23fc"
+      "sha256": "853f763aaa5fa19c239b76994bc9e9d7c0477ae0876b516e47da3c369d1000ea"
     },
     {
       "path": "../swift/facade/Accents.swift",

@@ -82,6 +82,19 @@ final class ErrorTests: XCTestCase {
     XCTAssertEqual(direct, ContractError(contract: "Greeter", member: "greet", reason: .providerFailed(message: "nope")))
   }
 
+  /// JavaScript's collector takes a promise that nothing can settle any more, and each Nitro line ends the wait in words
+  /// of its own.
+  func test_providerFailed_aPromiseReactDropped_saysSo() {
+    let reason = { (text: String) in
+      (ContractCore.providerFailed(Greeter.self, member: "fetch", FakeNitroError(description: text)) as? ContractError)?.reason
+    }
+    let dropped = ContractError.Reason.providerFailed(message: "React dropped the promise without an answer.")
+    XCTAssertEqual(reason("Timeouted! margelo::nitro::Promise<std::string> was destroyed in native."), dropped)
+    XCTAssertEqual(reason("Timeouted! Promise<void> was destroyed in native."), dropped)
+    XCTAssertEqual(reason("Timeouted: Promise<std::string> was destroyed!"), dropped)
+    XCTAssertEqual(reason("The Promise<void> was destroyed"), .providerFailed(message: "The Promise<void> was destroyed"))
+  }
+
   func test_wire_parser_readsRecordedBridgeShapes() {
     // How a JS throw reaches Swift, as recorded on a device: sync = "<message>\n\nError: <message>\n    at …" (message
     // twice, then the stack); Promise = "Error: <message>". The message starts with the marked object.

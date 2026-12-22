@@ -14,10 +14,11 @@ object ContractCore {
 
   /**
    * JavaScript says hello, before its first consume or provide. [wake] makes it call [drain] later, on its own thread;
-   * JavaScript that runs on main is never woken. [surfaceChanged] tells it which surfaces are active.
+   * JavaScript that runs on main is never woken. [surfaceChanged] tells it which surfaces are active. [ping] calls it at
+   * once, and throws when it is not there any more.
    */
-  fun connect(wake: () -> Unit, surfaceChanged: ((String, Boolean) -> Unit)? = null) {
-    JSRuntime.connect(wake, surfaceChanged)
+  fun connect(wake: () -> Unit, surfaceChanged: ((String, Boolean) -> Unit)? = null, ping: (() -> Unit)? = null) {
+    JSRuntime.connect(wake, surfaceChanged, ping)
   }
 
   /** JavaScript runs what main asked of it. */
@@ -214,7 +215,9 @@ object ContractCore {
   /** The typed failure for an error a JavaScript provider raised (the payload when the marker is present). */
   fun providerFailed(contract: Contract<*, *, *>, member: String, error: Throwable): ContractException {
     if (error is ContractException) return error
-    return Wire.fromJavaScript(contract.name, member, error.message ?: error.toString())
+    val text = error.message ?: error.toString()
+    if (Wire.parse(text) == null && JSRuntime.endIfGone()) return ContractException(contract.name, member, ContractFailureReason.RuntimeGone)
+    return Wire.fromJavaScript(contract.name, member, text)
   }
 
   /**

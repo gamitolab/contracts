@@ -75,6 +75,27 @@ class LifecycleAndThreadsTest {
     assertEquals(ContractFailureReason.NoProvider, expectFailure { Contracts.consume(Orders).showOrder("A-1") }.reason)
   }
 
+  /** Nitro UI does not say that its runtime ends, and while an app is developed the next one comes when its bundle does. */
+  @Test fun a_runtime_on_main_that_ended_and_nobody_told_is_noticed_by_the_first_call_that_fails() {
+    val destroyed = "Cannot call Callback<void ()> - the underlying `Dispatcher` has already been destroyed!"
+    val dropped = "Timeouted! Promise<void> was destroyed in native."
+    for (failure in listOf(destroyed, dropped)) {
+      var isGone = false
+      ContractCore.connect({}, ping = { if (isGone) error(destroyed) })
+      ContractCore.provideFromJS(Orders, Orders.hash, ordersFunctions { log += "asked"; throw ContractCore.providerFailed(Orders, "showOrder", RuntimeException(failure)) }, null, true)
+      val ask = { Contracts.consume(Orders).showOrder("A-1") }
+      assertTrue(expectFailure { ask() }.reason is ContractFailureReason.ProviderFailed) // it still lives
+      isGone = true
+      assertEquals(ContractFailureReason.RuntimeGone, expectFailure { ask() }.reason)
+      assertEquals(ContractFailureReason.RuntimeGone, expectFailure { ask() }.reason)
+      assertEquals(listOf("asked", "asked"), log) // and then it is not asked again
+      val host = Contracts.provide(Orders, HostOrders())
+      assertEquals(true, ask())
+      host.withdraw()
+      log.clear()
+    }
+  }
+
   /** The new bundle evaluates before "ready": its module-level provide must land and answer, as on iOS. */
   @Test fun module_provide_during_evaluation_after_restart_answers() {
     reactOrders(null, "old")

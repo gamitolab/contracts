@@ -57,7 +57,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "05df1ad9bab7d023bd6630d2e86419047327a7d9527dfd5732a92f3ed42c0b3a"
+      "sha256": "326f0a971a839432111672c80442433d5f11dc453a57684c6a6919335e3631f6"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLoyalty.kt",
@@ -93,7 +93,7 @@
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "df6a1bef0a19006a1b879925aeffd860a58c9095701311a4c930eeac75b1ae7d"
+      "sha256": "92dc1b60e78f9edd39bf91adc5fc294d1ac89477d65dc2bb32be30214417c889"
     },
     {
       "path": "../swift/core/HybridLoyalty.swift",

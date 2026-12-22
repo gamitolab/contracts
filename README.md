@@ -161,7 +161,7 @@ A failure is a typed error with the contract, the member and a reason: `Contract
 | --- | --- |
 | `no-provider` | Nobody provides the contract now. |
 | `not-provided-here` | The surface you named does not provide it. |
-| `provider-failed` | The provider threw or rejected; its message comes along. |
+| `provider-failed` | The provider threw or rejected; its message comes along. Or React dropped a promise that nothing can settle. |
 | `runtime-gone` | JavaScript reloaded, or ended, before the answer came. |
 | `timed-out` | The other thread did not answer in time. |
 | `contract-mismatch` | The JavaScript and the binary were built from different versions of the contract. |

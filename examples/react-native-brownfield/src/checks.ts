@@ -5,6 +5,9 @@ import { hopToMain } from './hop-to-main'
 
 const countTo = (size: number) => Uint8Array.from({ length: size }, (_, i) => i)
 
+/** Keeps the promises of `never` alive: JavaScript collects one that nothing can settle, and the call fails then. */
+const unanswered: unknown[] = []
+
 type Calls = Omit<ProviderOf<Orders>, 'cartCount' | 'renders'>
 
 export function ordersFor(who: string): Calls {
@@ -24,7 +27,7 @@ export function ordersFor(who: string): Calls {
       consume(Shop).trackEvent(event)
       return 'announced'
     },
-    never: () => new Promise(() => {}),
+    never: () => new Promise((resolve) => void unanswered.push(resolve)),
     askSlow: () => void consume(Shop).slow(),
     hopToMain,
   }

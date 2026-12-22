@@ -6,10 +6,12 @@ import Foundation
   // MARK: JavaScript's thread
 
   /// JS says hello (static `connect(drain, surfaceChanged)`), before its first consume or provide. `wake` makes JS
-  /// call `drain()` later, on its own thread; JavaScript that runs on main is never woken. `surfaceChanged` tells it
-  /// which surfaces are active.
-  public nonisolated static func connect(wake: @escaping () -> Void, surfaceChanged: ((String, Bool) -> Void)? = nil) {
-    JSRuntime.connect(wake: wake, tellJS: surfaceChanged)
+  /// call `drain()` later, on its own thread; JavaScript that runs on main is never woken. `ping` calls it at once, and
+  /// throws when it is not there any more. `surfaceChanged` tells it which surfaces are active.
+  public nonisolated static func connect(
+    wake: @escaping () -> Void, ping: (() throws -> Void)? = nil, surfaceChanged: ((String, Bool) -> Void)? = nil
+  ) {
+    JSRuntime.connect(wake: wake, ping: ping, tellJS: surfaceChanged)
   }
 
   /// JS runs what main asked of it (static `drain()`).
@@ -255,8 +257,12 @@ import Foundation
     if let error = error as? ContractError { return error }
     // Nitro's `RuntimeError` describes itself with its message (nitro-core `RuntimeError.swift`).
     let text = String(describing: error)
-    return Wire.parse(text, contract: C.name, member: member)
-      ?? ContractError(contract: C.name, member: member, reason: .providerFailed(message: text))
+    if let error = Wire.parse(text, contract: C.name, member: member) { return error }
+    if JSRuntime.endIfGone() { return ContractError(contract: C.name, member: member, reason: .runtimeGone) }
+    // What Nitro, 0.37 and 1.0, says of a promise that JavaScript's collector took before it settled.
+    let isDropped = text.range(of: "Timeouted.*Promise.*was destroyed", options: .regularExpression) != nil
+    let message = isDropped ? "React dropped the promise without an answer." : text
+    return ContractError(contract: C.name, member: member, reason: .providerFailed(message: message))
   }
 }
 

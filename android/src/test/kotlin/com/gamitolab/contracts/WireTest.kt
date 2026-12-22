@@ -99,6 +99,19 @@ class WireTest {
     assertEquals("Shop", plain.contract)
   }
 
+  /**
+   * JavaScript's collector takes a promise that nothing can settle any more, and each Nitro line ends the wait in words
+   * of its own.
+   */
+  @Test fun a_promise_react_dropped_says_so() {
+    fun reason(text: String) = (ContractCore.providerFailed(Shop, "translate", RuntimeException(text)) as ContractException).reason
+    val dropped = ContractFailureReason.ProviderFailed("React dropped the promise without an answer.")
+    assertEquals(dropped, reason("Timeouted! margelo::nitro::Promise<std::string> was destroyed in native."))
+    assertEquals(dropped, reason("Timeouted! Promise<void> was destroyed in native."))
+    assertEquals(dropped, reason("Timeouted: Promise<std::string> was destroyed!"))
+    assertEquals(ContractFailureReason.ProviderFailed("The Promise<void> was destroyed"), reason("The Promise<void> was destroyed"))
+  }
+
   /** The sentences after the object are the JS runtime's (`describe` in src/runtime/errors.ts), word for word. */
   @Test fun sentences_match_the_js_runtime() {
     fun after(reason: ContractFailureReason, member: String? = "translate") =

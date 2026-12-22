@@ -16,7 +16,7 @@ public struct ContractError: Error, Sendable, Equatable, CustomStringConvertible
     case wrongThread
     /// The other side did not answer a synchronous call in time. Only when JavaScript has its own thread.
     case timedOut
-    /// The provider threw or rejected.
+    /// The provider threw or rejected, or React dropped its Promise and nothing can settle it any more.
     case providerFailed(message: String)
   }
 

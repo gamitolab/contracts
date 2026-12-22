@@ -25,6 +25,8 @@ class JSRuntime private constructor(
   /** Whether JavaScript has a thread of its own. Otherwise it lives on main. */
   internal val hasOwnThread: Boolean,
   private val wake: () -> Unit,
+  /** Calls JavaScript, for nothing but to know that it answers. Throws when it does not. */
+  private val ping: (() -> Unit)?,
 ) {
   private enum class Side { MAIN, SCRIPT }
 
@@ -244,12 +246,12 @@ class JSRuntime private constructor(
      * JavaScript of a new runtime says hello from its thread. [wake] makes that thread call [drain], later and in
      * order; [tellJS] reports a surface to it. The runtime before it, if it is still open, ends.
      */
-    internal fun connect(wake: () -> Unit, tellJS: ((String, Boolean) -> Unit)?): JSRuntime {
+    internal fun connect(wake: () -> Unit, tellJS: ((String, Boolean) -> Unit)?, ping: (() -> Unit)? = null): JSRuntime {
       val previous: JSRuntime?
       val runtime: JSRuntime
       synchronized(this) {
         lastGeneration += 1
-        runtime = JSRuntime(lastGeneration, isOwnThreadAnnounced || !MainThread.isCurrent(), wake)
+        runtime = JSRuntime(lastGeneration, isOwnThreadAnnounced || !MainThread.isCurrent(), wake, ping)
         isOwnThreadAnnounced = false
         runtime.isThreadKnown = !MainThread.isCurrent()
         previous = connected
@@ -259,6 +261,19 @@ class JSRuntime private constructor(
       previous?.close()
       runtime.onMainInOrder { ContractRuntime.shared.runtimeStarted(runtime.generation, tellJS) }
       return runtime
+    }
+
+    /**
+     * JavaScript that lives on main can end without anybody telling: React Native says so, Nitro UI does not. The first
+     * sign is an error that no provider raised. Ends the runtime if its JavaScript does not answer any more.
+     */
+    internal fun endIfGone(): Boolean {
+      if (!MainThread.isCurrent()) return false
+      val runtime = current?.takeIf { !it.hasOwnThread } ?: return false
+      val ping = runtime.ping ?: return false
+      if (runCatching(ping).isSuccess) return false
+      runtime.end()
+      return true
     }
 
     internal fun disconnectForTests() {

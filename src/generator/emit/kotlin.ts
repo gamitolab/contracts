@@ -299,7 +299,9 @@ export function kotlinFile(header: string, names: ModuleNames, text: string, run
     ...uses('callAndForget', '.callAndForget('),
     ...uses('callAsync', '.callAsync('),
     ...uses('callSync', '.callSync('),
-    ...['ConsumerTarget', 'ContractCore', KOTLIN.optIn, ...runtime].map((name) => `${KOTLIN.runtimePackage}.${name}`),
+    ...['ConsumerTarget', 'ContractCore', KOTLIN.optIn, ...runtime]
+      .filter((name) => name === KOTLIN.optIn || text.includes(name))
+      .map((name) => `${KOTLIN.runtimePackage}.${name}`),
   ]
   return [header, `@file:OptIn(${KOTLIN.optIn}::class)`, '', `package ${names.kotlinCore}`, '', ...imports.map((name) => `import ${name}`), '', text].join('\n')
 }
@@ -308,18 +310,6 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
   const p = SPEC.staticParameters
   const registration = SPEC.implementation(SPEC.registrationClass)
   const lines = [
-    header,
-    `@file:OptIn(${KOTLIN.optIn}::class)`,
-    '',
-    `package ${names.kotlinCore}`,
-    '',
-    'import com.margelo.nitro.core.Callback',
-    'import com.margelo.nitro.core.Promise',
-    'import com.margelo.nitro.core.callAndForget',
-    `import ${KOTLIN.runtimePackage}.ContractCore`,
-    `import ${KOTLIN.runtimePackage}.${KOTLIN.optIn}`,
-    `import ${KOTLIN.runtimePackage}.Provision`,
-    '',
     '/** The handle JS keeps for a provider it registered. */',
     `class ${registration} @${KOTLIN.optIn} constructor(private val provision: Provision) : ${registration}Spec() {`,
     `  override fun ${SPEC.registrationMethods.setEnabled}(enabled: Boolean) = ContractCore.setEnabled(provision, enabled)`,
@@ -335,7 +325,7 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     ...KOTLIN.promiseClasses.map((line) => `    ${line}`),
     '',
     `    override fun ${SPEC.connectStatic}(drain: Callback<() -> Unit>, surfaceChanged: Callback<(id: String, isActive: Boolean) -> Unit>) =`,
-    '      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) })',
+    '      ContractCore.connect({ drain.callAndForget() }, { id, isActive -> surfaceChanged.callAndForget(id, isActive) }, { drain.callSync() })',
     '',
     `    override fun ${SPEC.drainStatic}() = ContractCore.drain()`,
   ]
@@ -350,5 +340,5 @@ export function kotlinRegistryFile(contracts: readonly ContractModel[], header: 
     )
   })
   lines.push('  }', '}', '')
-  return lines.join('\n')
+  return kotlinFile(header, names, lines.join('\n'), ['Provision'])
 }

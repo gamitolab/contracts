@@ -26,7 +26,7 @@
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridContracts.kt",
-      "sha256": "0ee05f323e4e754db70dc8b9477bdc28bd6b891245f81435590ddf008fcf057a"
+      "sha256": "ed92702568b9a89afd3b99f4e29bf6b541d2ecd135e52170d1f937da768548c0"
     },
     {
       "path": "../kotlin/core/com/margelo/nitro/appcontracts/HybridLengthy.kt",
@@ -38,7 +38,7 @@
     },
     {
       "path": "../swift/core/HybridContracts.swift",
-      "sha256": "30c6ba1857bde288789073436fd410af78ec10d43af2a28ea44a20d2c846d5fc"
+      "sha256": "2f1ff6268f55212d6a21ad341da82ec52d32d060ef7c757aa8748d4477ecd3c0"
     },
     {
       "path": "../swift/core/HybridLengthy.swift",

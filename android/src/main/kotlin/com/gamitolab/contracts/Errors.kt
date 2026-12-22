@@ -20,7 +20,7 @@ sealed class ContractFailureReason {
   /** The other side did not answer a synchronous call in time. Only when JavaScript has its own thread. */
   data object TimedOut : ContractFailureReason()
 
-  /** The provider threw, or its Promise rejected. */
+  /** The provider threw, or its Promise rejected, or React dropped that Promise and nothing can settle it any more. */
   data class ProviderFailed(val message: String) : ContractFailureReason()
 }
 
@@ -43,6 +43,9 @@ class ContractException internal constructor(
 /** The marked-JSON wire convention, both directions. */
 internal object Wire {
   private val pattern = Regex(Regex.escape(WireNames.MARKER) + "(\\{[^{}]*\\})")
+
+  /** What Nitro, 0.37 and 1.0, says of a promise that JavaScript's collector took before it settled. */
+  private val dropped = Regex("Timeouted.*Promise.*was destroyed")
 
   /** What a failure of this runtime says: the marker, the flat JSON payload, a space, a sentence. */
   fun message(contract: String, member: String?, reason: ContractFailureReason, sentence: String? = null): String {
@@ -78,7 +81,10 @@ internal object Wire {
    * reason, contract, member and message; without it, `ProviderFailed` with the whole text.
    */
   fun fromJavaScript(contract: String, member: String, raw: String): ContractException {
-    val (payload, after) = find(raw) ?: return ContractException(contract, member, ContractFailureReason.ProviderFailed(raw))
+    val (payload, after) = find(raw) ?: run {
+      val message = if (dropped.containsMatchIn(raw)) "React dropped the promise without an answer." else raw
+      return ContractException(contract, member, ContractFailureReason.ProviderFailed(message))
+    }
     fun text(key: String) = payload[key] as? String
     val message = text(WireNames.KEY_MESSAGE) ?: after
     val bundleHash = text(WireNames.KEY_BUNDLE_HASH)

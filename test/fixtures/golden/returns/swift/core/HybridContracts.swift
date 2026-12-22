@@ -23,7 +23,7 @@ final class HybridRegistration: HybridRegistrationSpec {
 /// One static per contract; each delegates to the contract's adapter.
 final class HybridContracts: HybridContractsSpec {
   static func connect(drain: any Callback<(), Void>, surfaceChanged: any Callback<(String, Bool), Void>) throws {
-    ContractCore.connect(wake: { drain.callAndForget() }, surfaceChanged: { id, isActive in surfaceChanged.callAndForget(id, isActive) })
+    ContractCore.connect(wake: { drain.callAndForget() }, ping: { try drain.callSync() }, surfaceChanged: { id, isActive in surfaceChanged.callAndForget(id, isActive) })
   }
 
   static func drain() throws {

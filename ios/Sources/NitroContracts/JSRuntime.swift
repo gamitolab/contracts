@@ -56,10 +56,10 @@ import Foundation
   /// JavaScript of a new runtime says hello from its thread. `wake` makes that thread call `drain`, later and in
   /// order; `tellJS` reports a surface to it. The runtime before it, if it is still open, ends.
   @discardableResult
-  static func connect(wake: @escaping () -> Void, tellJS: ((String, Bool) -> Void)?) -> JSRuntime {
+  static func connect(wake: @escaping () -> Void, ping: (() throws -> Void)? = nil, tellJS: ((String, Bool) -> Void)?) -> JSRuntime {
     let (runtime, previous) = registry.withLock {
       lastGeneration += 1
-      let runtime = JSRuntime(generation: lastGeneration, hasOwnThread: isOwnThreadAnnounced || !Thread.isMainThread, wake: wake)
+      let runtime = JSRuntime(generation: lastGeneration, hasOwnThread: isOwnThreadAnnounced || !Thread.isMainThread, wake: wake, ping: ping)
       isOwnThreadAnnounced = false
       runtime.isThreadKnown = !Thread.isMainThread
       let previous = connected
@@ -80,6 +80,15 @@ import Foundation
     onMainInOrder { [generation] in ContractRuntime.shared.runtimeEnded(generation) }
   }
 
+  /// JavaScript that lives on main can end without anybody telling: React Native says so, Nitro UI does not. The first
+  /// sign is an error that no provider raised. Ends the runtime if its JavaScript does not answer any more.
+  static func endIfGone() -> Bool {
+    guard Thread.isMainThread, let current, !current.hasOwnThread, let ping = current.ping else { return false }
+    if (try? ping()) != nil { return false }
+    current.end()
+    return true
+  }
+
   /// At once on main, otherwise after everything this runtime asked of main before.
   private func onMainInOrder(_ body: @escaping @MainActor () -> Void) {
     if Thread.isMainThread { MainActor.assumeIsolated(body) } else { postToMain(body) }
@@ -96,6 +105,8 @@ import Foundation
   /// Changes with each runtime; the generation of every line this runtime provides.
   let generation: UInt64
   private let wake: () -> Void
+  /// Calls JavaScript, for nothing but to know that it answers. Throws when it does not.
+  private let ping: (() throws -> Void)?
   /// Whether JavaScript has a thread of its own. Otherwise it lives on main.
   let hasOwnThread: Bool
   /// False while such a runtime has only called from main. With the registry's lock held.
@@ -103,10 +114,11 @@ import Foundation
   /// Calls that JavaScript makes from main during a synchronous event, one inside another. Main only.
   private var callsInEvent = 0
 
-  private init(generation: UInt64, hasOwnThread: Bool, wake: @escaping () -> Void) {
+  private init(generation: UInt64, hasOwnThread: Bool, wake: @escaping () -> Void, ping: (() throws -> Void)?) {
     self.generation = generation
     self.hasOwnThread = hasOwnThread
     self.wake = wake
+    self.ping = ping
   }
 
   /// Whether this runtime's JavaScript can run on the calling thread now.
