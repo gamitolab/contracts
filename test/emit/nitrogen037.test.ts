@@ -75,6 +75,11 @@ for (const set of Object.keys(SETS) as SetName[]) {
       }
     })
 
+    test('a call to JavaScript, which reports its failure in the answer, is not marked with `try`: the app would see a warning', () => {
+      expect(adapters('swift-core')).toContain('= provider.')
+      expect(adapters('swift-core')).not.toContain('= try provider.')
+    })
+
     test('the Kotlin adapters override every abstract method of its classes, with the same signature', () => {
       const emitted = new Set(adapters('kotlin-core').split('\n').map(kotlinSignature))
       for (const name of hybrids) {

@@ -102,14 +102,14 @@ function swiftFunction(contract: string, m: Member, helpers: HelperSet, shape: P
   const call = `provider.${m.name}(${args})`
   switch (m.kind) {
     case 'syncCall':
-      return [`${m.name}: ${head}`, `  try ${enter('callJS')}) {`, `    let answer = ${args.includes('try ') ? 'try ' : ''}${call}`, ...indent(swiftAnswer(m.result, helpers), '    '), '  }', '}']
+      return [`${m.name}: ${head}`, `  try ${enter('callJS')}) {`, `    let answer = ${call}`, ...indent(swiftAnswer(m.result, helpers), '    '), '  }', '}']
     case 'voidCall':
       return [`${m.name}: ${head}`, `  try ${enter('sendToJS')}) { try ContractCore.check(${call}) }`, '}']
     case 'promiseCall':
       return [
         `${m.name}: ${head}`,
         `  try await ${enter('awaitJS')}) { answer in`,
-        `    let promise = ${args.includes('try ') ? 'try ' : ''}${call}.${SPEC.promiseField}`,
+        `    let promise = ${call}.${SPEC.promiseField}`,
         m.result.kind === 'void' ? '    promise.then { answer.resolve {} }' : `    promise.then { value in answer.resolve { ${swiftConvert(m.result, `value.${SPEC.resultField}`, 'toFacade', helpers, 'field')} } }`,
         '    promise.catch { error in answer.reject(error) }',
         '  }',
