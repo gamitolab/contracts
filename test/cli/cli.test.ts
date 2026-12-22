@@ -356,7 +356,9 @@ describe('@gamitolab/contracts usage', () => {
     install('0.37.2')
     expect(generate().code).toBe(0)
     expect(files()).not.toContain('Package.swift')
-    expect(readFileSync(join(dir, 'out', 'AppContractsCore.podspec'), 'utf8')).toContain('s.dependency "AppContracts"')
+    const core = readFileSync(join(dir, 'out', 'AppContractsCore.podspec'), 'utf8')
+    expect(core).toContain('s.dependency "AppContracts"')
+    expect(core).toContain('"SWIFT_EMIT_MODULE_INTERFACE" => "NO"') // or an app that also builds a framework does not compile
     expect(files()).toContain('swift/facade/AppContracts.podspec')
     expect(JSON.parse(readFileSync(join(dir, 'out', 'swift', 'facade', 'package.json'), 'utf8')).name).toBe('app-contracts-swift')
     expect(JSON.parse(readFileSync(join(dir, 'out', 'nitro.json'), 'utf8')).autolinking.AppContractsRegistry.ios.language).toBe('swift')
