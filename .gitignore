@@ -6,6 +6,8 @@ build/
 .gradle/
 .kotlin/
 .cxx/
+.wrangler/
+.idea/
 .DS_Store
 DerivedData/
 xcuserdata/

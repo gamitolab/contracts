@@ -1,0 +1,15 @@
+{
+  // Static-assets Worker for the documentation site: no script, no bindings, no variables, no secrets.
+  "name": "contracts-docs",
+  "compatibility_date": "2026-11-01",
+  // The only public address: a Custom Domain of the zone gamitolab.com. The first deploy creates its DNS record and
+  // its certificate.
+  "routes": [{ "pattern": "contracts.gamitolab.com", "custom_domain": true }],
+  "workers_dev": false,
+  "assets": {
+    // Output of `bun run build`. Everything in it is uploaded.
+    "directory": "./dist",
+    // Starlight writes dist/404.html; serve it with status 404 for unknown paths.
+    "not_found_handling": "404-page"
+  }
+}
