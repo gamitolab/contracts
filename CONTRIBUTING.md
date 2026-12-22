@@ -44,7 +44,8 @@ adb logcat | grep '\[contracts\]'
 ```
 
 `checks.ts`, `Checks.swift` and `Checks.kt` are the same file in every example, and a test keeps them so. A change of
-the runtime is done when all of them pass.
+the runtime is done when all of them pass, in a Release build and in a Debug one with the framework's server: a reload
+does not end JavaScript in the same way in the two.
 
 ## Commits
 

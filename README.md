@@ -67,6 +67,8 @@ Every row passed the same checks, in both directions, in a Release build on an i
 with R8. They are the apps in [`examples/`](examples). In the last two rows the checks run in a native app that knows React
 Native only as a binary, an XCFramework or an AAR; the third row is the React Native app of the last one, on its own.
 
+The four apps passed them in development too: a Debug build with Fast Refresh, and a contract that changes meanwhile.
+
 The app's own Nitro decides the third column. What your code imports and calls is the same on both.
 
 It needs iOS 16 with Nitro 1.0 and iOS 15.1 with Nitro 0.37, and Android 7 (API 24). A new React Native app targets iOS
@@ -108,6 +110,9 @@ it. The first time, it prints how to add that module to the app:
 
 **4. Build the app** as always (`react-native spm`, `pod install`, `nitro-ui prepare`). Autolinking finds the module.
 With CocoaPods, run `pod install` again after you add or remove a contract: it keeps a list of the files.
+
+Fast Refresh works: native code gets the new provider at once. A contract that changed fails with `contract-mismatch`
+until you build the app again, and the others keep working.
 
 If your native app gets React Native as a binary, read [Brownfield](docs/brownfield.md).
 
