@@ -1,5 +1,6 @@
 import type { Contract, Value } from '@gamitolab/contracts'
 import type { Order } from './shop.contract'
+import type { Id, Label } from './unions.contract'
 
 export type Summary = { id: string; lines: number }
 
@@ -7,6 +8,8 @@ export type Summary = { id: string; lines: number }
 export interface Orders extends Contract {
   whoAnswers(): string
   summarize(order: Order): Promise<Summary>
+  /** The label, or the id when there is none. */
+  describe(id: Id, label?: Label): Promise<Label>
   note(text: string): void
   /** The notes so far: shows that `note` keeps its order with later calls. */
   notes(): string[]

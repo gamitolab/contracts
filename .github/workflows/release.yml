@@ -1,0 +1,77 @@
+name: Release
+
+# Publishes the package to npm when a GitHub release is published, with Trusted Publishing (OIDC): there is no npm token.
+# npm knows this workflow by its file name and by the environment `npm`. A manual run does everything but publish.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    name: Test and pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: The tag is the version of the package, and the changelog has it
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$TAG" = "v$version" || { echo "::error::the tag is $TAG and the package is $version"; exit 1; }
+          grep -qF "## $version" CHANGELOG.md || { echo "::error::CHANGELOG.md has no $version"; exit 1; }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun run test
+      - run: npm pack --ignore-scripts
+      - name: The package installs and works outside this repository
+        run: bash scripts/check-package.sh "$PWD"/gamitolab-contracts-*.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: gamitolab-contracts-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: pack
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Node 24 brings the npm that Trusted Publishing needs, 11.5.1 or later.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      # The same file that was tested. A prerelease, such as 0.2.0-beta.1, does not become the version people get.
+      - env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: npm publish ./gamitolab-contracts-*.tgz --ignore-scripts --access public --tag "$([ "$PRERELEASE" = true ] && echo next || echo latest)"

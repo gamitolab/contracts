@@ -1,8 +1,11 @@
 package com.gamitolab.contracts.example
 
 import android.util.Log
+import appcontracts.Id
+import appcontracts.Label
 import appcontracts.Order
 import appcontracts.Orders
+import appcontracts.Payment
 import appcontracts.Quote
 import appcontracts.Results
 import appcontracts.ResultsProvider
@@ -10,6 +13,8 @@ import appcontracts.Session
 import appcontracts.Shop
 import appcontracts.ShopProvider
 import appcontracts.Summary
+import appcontracts.Unions
+import appcontracts.UnionsProvider
 import com.gamitolab.contracts.ContractException
 import com.gamitolab.contracts.ContractFailureReason
 import com.gamitolab.contracts.Contracts
@@ -84,6 +89,25 @@ class AppShop : ShopProvider {
   override suspend fun file(size: Double) = ByteArray(size.toInt()) { it.toByte() }
 }
 
+class AppUnions : UnionsProvider {
+  override val payment = ProvidedValue(Payment.CASH)
+  override val lastId = ProvidedValue<Id?>(Id.StringValue("u-1"))
+  override val lastLabel = ProvidedValue<Label?>(null)
+
+  override fun change(payment: Payment) = if (payment == Payment.CARD) Payment.CASH else Payment.CARD
+
+  override fun labelOf(id: Id): Label = when (id) {
+    is Id.StringValue -> Label.StringValue(id.value)
+    is Id.NumberValue -> Label.NumberValue(id.value)
+  }
+
+  override suspend fun idOf(label: Label?): Id? = when (label) {
+    is Label.StringValue -> Id.StringValue(label.value)
+    is Label.NumberValue -> Id.NumberValue(label.value)
+    null -> null
+  }
+}
+
 /** Runs every kind of call from the app to React once React is ready, and prints one line per check. */
 class Checks(private val scope: CoroutineScope, private val host: Host) : ResultsProvider {
   private val shop = AppShop()
@@ -93,6 +117,7 @@ class Checks(private val scope: CoroutineScope, private val host: Host) : Result
 
   init {
     Contracts.provide(Shop, shop)
+    Contracts.provide(Unions, AppUnions())
     Contracts.provide(Results, this)
     scope.launch {
       signal("A").await()
@@ -126,6 +151,10 @@ class Checks(private val scope: CoroutineScope, private val host: Host) : Result
     check("sync") { expect(orders.whoAnswers(), "screen:A") }
     check("nested-react-calls-the-app") { expect(orders.greet("hello"), "screen:A says hola") }
     check("promise") { expect(orders.summarize(Order("A-1", 5.0, listOf("a", "b"))), Summary("A-1", 2.0)) }
+    check("unions") {
+      expect(orders.describe(Id.NumberValue(7.0), null), Label.NumberValue(7.0))
+        ?: expect(orders.describe(Id.NumberValue(7.0), Label.StringValue("seven")), Label.StringValue("seven"))
+    }
     check("void-keeps-order") {
       repeat(20) { orders.note("$it") }
       expect(orders.notes(), List(20) { "$it" })

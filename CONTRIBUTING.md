@@ -68,6 +68,16 @@ framework which is not here, and those come from the examples.
 The boards of *Learn* are in `src/components/boards/`: `kit/Board.astro` is the player, and `kit/Sequence.astro` draws
 what passes between two sides from a list of steps.
 
+## Releases
+
+1. In a pull request, set the version in `package.json` and give the changes their heading in `CHANGELOG.md`: `## 0.2.0 - 2027-01-15`.
+2. After the merge, publish a GitHub release with the tag `v0.2.0` on `main`. Mark it as a prerelease for a version such
+   as `0.2.0-beta.1`, which goes to the npm tag `next`.
+
+The [Release](.github/workflows/release.yml) workflow runs the tests, installs the packed library in an empty project,
+and publishes that same file to npm. It uses Trusted Publishing, so there is no token to keep. Run it by hand to try
+everything but the last step.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org), one change each, with its tests and its docs.

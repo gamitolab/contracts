@@ -8,7 +8,7 @@ export const PACKAGE = library.name;
 export const VERSION: string = library.version;
 
 /** The public source repository. */
-export const REPOSITORY_URL = library.homepage;
+export const REPOSITORY_URL = library.repository.url.replace(/^git\+|\.git$/g, '');
 
 /** A file or a folder of the repository, on its main branch. */
 export const inRepository = (path: string) => `${REPOSITORY_URL}/tree/main/${path}`;

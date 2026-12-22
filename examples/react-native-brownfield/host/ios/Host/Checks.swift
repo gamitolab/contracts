@@ -48,6 +48,28 @@ final class AppShop: ShopProvider {
   func file(size: Double) async throws -> Data { Data(0..<UInt8(size)) }
 }
 
+@MainActor
+final class AppUnions: UnionsProvider {
+  let payment = ProvidedValue(Payment.cash)
+  let lastId = ProvidedValue<Id?>(.string("u-1"))
+  let lastLabel = ProvidedValue<Label?>(nil)
+
+  func change(payment: Payment) -> Payment { payment == .card ? .cash : .card }
+  func labelOf(id: Id) -> Label {
+    switch id {
+    case .string(let text): .string(text)
+    case .number(let number): .number(number)
+    }
+  }
+  func idOf(label: Label?) async throws -> Id? {
+    switch label {
+    case .string(let text): .string(text)
+    case .number(let number): .number(number)
+    case nil: nil
+    }
+  }
+}
+
 /// Runs every kind of call from the app to React once React is ready, and prints one line per check.
 @MainActor
 final class Checks: ResultsProvider {
@@ -60,6 +82,7 @@ final class Checks: ResultsProvider {
   init(host: any Host) {
     self.host = host
     Contracts.provide(Shop.self, shop)
+    Contracts.provide(Unions.self, AppUnions())
     Contracts.provide(Results.self, self)
     Task {
       await ready("A")
@@ -94,6 +117,11 @@ final class Checks: ResultsProvider {
     await check("sync") { expect(try orders.whoAnswers(), "screen:A") }
     await check("nested-react-calls-the-app") { expect(try orders.greet(key: "hello"), "screen:A says hola") }
     await check("promise") { expect(try await orders.summarize(order: Order(id: "A-1", total: 5, items: ["a", "b"])), Summary(id: "A-1", lines: 2)) }
+    await check("unions") {
+      let plain = try await orders.describe(id: .number(7), label: nil)
+      let labeled = try await orders.describe(id: .number(7), label: .string("seven"))
+      return expect(plain, .number(7)) ?? expect(labeled, .string("seven"))
+    }
     await check("void-keeps-order") {
       for i in 0..<20 { try orders.note(text: "\(i)") }
       return expect(try orders.notes(), (0..<20).map(String.init))
