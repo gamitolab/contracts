@@ -68,6 +68,9 @@ React Native only as a binary: an XCFramework or an AAR.
 
 The app's own Nitro decides the third column. What your code imports and calls is the same on both.
 
+It needs iOS 16 with Nitro 1.0 and iOS 15.1 with Nitro 0.37, and Android 7 (API 24). A new React Native app targets iOS
+15.1: raise it for Nitro 1.0.
+
 ## Install
 
 **1. Add the packages.** Nitro 1.0 is still a prerelease, so give its version; the table above was run with these.
