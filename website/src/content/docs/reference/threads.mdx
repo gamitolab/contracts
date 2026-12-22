@@ -1,6 +1,67 @@
 ---
 title: Threads
-description: STUB
+description: On which thread your code runs, what each kind of call waits for, the two time limits, and what the library guarantees about order.
 ---
 
-STUB
+import { Aside } from '@astrojs/starlight/components';
+
+Your native code always runs on the main thread: the providers you write, the calls you make, and the listeners you add. What a call costs depends on where JavaScript runs.
+
+- **React Native** gives JavaScript a thread of its own. So do Expo and React Native Brownfield.
+- **Nitro UI** runs JavaScript on the main thread.
+
+The library sees it by itself, and there is nothing to configure. The board [two threads](/learn/threads/) shows both, step by step.
+
+## What each call waits for
+
+| The call | JavaScript on its own thread | JavaScript on the main thread |
+| --- | --- | --- |
+| React → app, with an answer | JavaScript waits for the main thread. | Direct. |
+| React → app, `void` | It is sent, and JavaScript goes on. | Direct. |
+| React reads a value of the app | From a copy, without waiting. | Direct. |
+| App → React, with an answer | The main thread waits for JavaScript. | Direct. |
+| App → React, `void` | It is sent, and the app goes on. | Direct. |
+| `Promise`, both ways | Nobody waits. | Nobody waits. |
+
+A direct call is one function that calls another.
+
+## The two limits
+
+A wait between threads always ends:
+
+- **The app waits for React 2 seconds at most,** well before the system says that your app does not respond.
+- **React waits 10 seconds at most for the main thread to start its call.** Once your code runs, React waits until it finishes.
+
+A wait that runs out fails with `timed-out`. If the other side had not started the call, it never runs.
+
+## They do not block each other
+
+While one thread waits for the other, it serves what the other one asks. So:
+
+- Inside `showOrder`, React can call the app back, and the app can call React again inside that.
+- The app and React can call each other at the same moment. Neither is left waiting for ever.
+
+The time that React spends waiting for the app does not count for the 2 seconds.
+
+## Order
+
+- Calls that answer at once and `void` calls arrive in the order they were made, also when you mix them.
+- An answer comes after everything that its provider sent before it. If React calls `trackEvent` and then returns `true`, the app has tracked the event when it gets the `true`.
+- A `Promise` call starts on its own turn. If the order matters, `await` one before you make the next.
+
+## What it costs
+
+A thousand calls, one after the other, in a Release build of the [examples](/start/examples/), on an iOS simulator and an Android emulator:
+
+| | iOS | Android |
+| --- | --- | --- |
+| React Native: React → app, with an answer | 15 to 27 ms | 21 to 90 ms |
+| React Native: app → React, with an answer | 14 to 17 ms | 90 to 134 ms |
+| React Native: read a value | 1 ms | 1 to 3 ms |
+| Nitro UI: a call in any direction | 1 to 2 ms | 1 to 8 ms |
+
+They were measured with both threads free. In a real app what counts is how busy the other thread is.
+
+<Aside type="tip" title="In one sentence">
+Use a call that answers at once for what is in memory, a `Promise` for everything that takes time and for what the app asks React, and a `Value` for what you read often.
+</Aside>

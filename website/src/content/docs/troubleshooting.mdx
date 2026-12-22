@@ -1,6 +1,114 @@
 ---
 title: Troubleshooting
-description: STUB
+description: Problems when you install, generate, build and run, by what you see on the screen, with the cause and the way out.
 ---
 
-STUB
+Look for the text that you see. For the reasons of a failed call, go to [when a call fails](/practice/failures/).
+
+## When you generate
+
+### no file matches src/**/*.contract.ts
+
+The command found no contract. Check that you are in the folder of the app, and that the file is in `src/` and its name ends in `.contract.ts`. If your contracts are somewhere else, [say where](/contracts/generate/#what-it-reads).
+
+### nitrogen is not installed
+
+On React Native, the generator of Nitro is a package of yours. Install it with the version of your `react-native-nitro-modules`: the [setup guide](/setup/react-native/) has the line.
+
+### nitrogen … is not supported
+
+You have a version of Nitro that this version of the library does not know. Use one of [these](/reference/versions/).
+
+### … was changed since it was generated
+
+Somebody edited a file in `contracts/`. If the change matters, move it to your own code. Then delete the file and run the command again.
+
+### the member name … is reserved
+
+`open`, `default` and `delete` are words of Swift, Kotlin or C++, so a member cannot have that name. Choose another one: `openCheckout`, `start`.
+
+## When you build for iOS
+
+### no such module 'AppContracts'
+
+The module is not in the build yet.
+
+- Is `app-contracts` in the `dependencies` of your `package.json`? With CocoaPods you need `app-contracts-swift` too. The command prints the line to install them.
+- With Swift Package Manager, run `npx react-native spm` again. With CocoaPods, `pod install`.
+- In a native app that gets a binary, add the package in `build/contracts`: see the guide of [React Native Brownfield](/setup/react-native-brownfield/) or [Expo Brownfield](/setup/expo-brownfield/).
+
+### cannot find type 'ShopProvider' in scope
+
+You added a contract and the build does not have it. Run `npx contracts generate`, and with CocoaPods also `pod install`: it keeps a list of the files.
+
+### … requires minimum platform version 16.0 for the iOS platform, but this target supports 15.1
+
+Nitro 1.0 needs iOS 16. In Xcode, select your target and set **General → Minimum Deployments** to 16.0.
+
+### no build products in …
+
+It looks for the build of Callstack's or Expo's tool. Run that one first, in the same folder. If yours leaves the build somewhere else, give the folder with `--products`.
+
+## When you build for Android
+
+### Unresolved reference: appcontracts
+
+Gradle does not know the module. Check that `app-contracts` is in the `dependencies` of your `package.json`, and sync the project again. In a native app that gets an AAR, build and publish the library again after you generate.
+
+### 'folly/folly-config.h' file not found
+
+It is Nitro's own module, on React Native 0.89. Add the flags of step 6 of the [React Native guide](/setup/react-native/).
+
+### The build stops with OutOfMemoryError: Metaspace
+
+Gradle has too little memory for the plugins of your project. In `gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g
+```
+
+Then stop the old process with `./gradlew --stop` and build again.
+
+## When it runs
+
+### Contract … does not match. Rebuild the one that is out of date.
+
+You changed the contract and the app has the old one. Run `npx contracts generate` and build the app: [between the change and the build](/contracts/change/#between-the-change-and-the-build).
+
+### The binary does not know contract …
+
+The app was built before you added the contract, or without the module. Build it again. If it goes on, look at [no such module](#no-such-module-appcontracts): the cause is the same.
+
+### Nobody provides …, when the app starts
+
+The app called React before React was there. It is normal, and there is [a way around it](/practice/before-react-is-ready/).
+
+### Nobody provides …, later
+
+- Is the component that provides it mounted?
+- Does the user see its screen? A covered one does not answer: [who answers](/practice/several-screens/#who-answers).
+- On Nitro UI, does the `id` of `<ContractSurface>` match the one that your native code reports?
+- Does it have `enabled: false`?
+
+### The wrong screen answers
+
+- Two screens inside one root view, for example two tabs of React Navigation: use [`enabled` with `useIsFocused`](/practice/several-screens/#screens-inside-one-root-view).
+- On iOS, screens that you hide with `isHidden`: [report them yourself](/practice/several-screens/#what-the-user-sees-it-means).
+
+### … was not answered in time by the other thread
+
+One thread waited for the other and it was busy: 2 seconds for the app, 10 for React. Look for something heavy on that side, or make the member a `Promise`: [threads](/reference/threads/).
+
+### A React component does not see the new value
+
+- Is the value really different? Setting an equal one tells nobody.
+- Is the screen covered? It renders when the user sees it again.
+- Do you read it with `useValue`? `shop.session.get()` reads it once and does not follow it.
+
+### The app never gets an answer from a Promise
+
+Some way out of your code does not answer. In a native screen, it is usually the gesture or the back button that closes it. In React, a branch that never calls `resolve`.
+
+## It is something else
+
+Compare your project with the [example](/start/examples/) of your setup, which is small and works. If you think it is a problem of the library, [open an issue](https://github.com/gamitolab/contracts/issues) with your versions and the smallest contract that shows it.

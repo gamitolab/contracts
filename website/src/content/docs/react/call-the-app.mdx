@@ -90,12 +90,12 @@ import { Shop } from 'app-contracts'
 try {
   await consume(Shop).openCheckout(order)
 } catch (error) {
-  if (error instanceof ContractError && error.reason === 'provider-failed') showMessage(error.raw)
+  if (error instanceof ContractError && error.reason === 'provider-failed') showMessage(error.message)
   else throw error
 }
 ```
 
-With an app that provides its contracts at launch, the only one you meet in daily life is `provider-failed`: your own Swift or Kotlin threw an error. The others are in [when a call fails](/practice/failures/).
+With an app that provides its contracts at launch, the only one you meet in daily life is `provider-failed`: your own Swift or Kotlin threw an error, and `message` has its text. The others are in [when a call fails](/practice/failures/).
 
 <Aside type="note" title="A call without an answer">
 On React Native, `trackEvent` is sent and JavaScript goes on, so it cannot tell you that it failed: the failure goes to the log of the app. If you need to know, make the member return something.

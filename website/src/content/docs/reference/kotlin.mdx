@@ -1,6 +1,115 @@
 ---
-title: Kotlin
-description: STUB
+title: Kotlin reference
+description: Every type and function that your Kotlin code uses. Contracts, what is generated for each contract, values, errors and surfaces.
 ---
 
-STUB
+```kotlin
+import appcontracts.Shop                     // the code generated from your contracts
+import com.gamitolab.contracts.Contracts     // the library
+```
+
+Call everything from the main thread, unless it says otherwise. From another one it throws, with the reason `WrongThread`.
+
+## Contracts
+
+```kotlin nocheck
+fun <P> provide(contract: Contract<P, *, *>, provider: P): Provision
+```
+
+Answers the contract with your object, until you withdraw it. A second call for the same contract takes the place of the first. It stays through a reload of JavaScript.
+
+```kotlin nocheck
+fun <C> consume(contract: Contract<*, C, *>): C
+fun <C> consume(contract: Contract<*, C, *>, surface: String): C
+```
+
+An object with the members of the contract. Each call goes to whoever answers at that moment. With `surface`, only what is provided in that surface answers. It is cheap to create, safe to keep, and works from any thread.
+
+## What is generated for a contract
+
+For `interface Shop extends Contract`, in the package `appcontracts`:
+
+| | |
+| --- | --- |
+| `Shop` | The contract itself, an object. |
+| `ShopProvider` | An interface: what you implement to answer. |
+| `ShopConsumer` | What `consume` gives: what you call. |
+| `Order`, `Outcome`… | The types of the contract: data classes and enums. |
+
+| In the contract | In `ShopProvider` | In `ShopConsumer` |
+| --- | --- | --- |
+| `translate(key: string): string` | `fun translate(key: String): String` | the same |
+| `openCheckout(order: Order): Promise<Outcome>` | `suspend fun openCheckout(order: Order): Outcome` | the same |
+| `trackEvent(name: string): void` | `fun trackEvent(name: String)` | the same |
+| `session: Value<Session>` | `val session: ProvidedValue<Session>` | `val session: ConsumedValue<Session>` |
+
+Every member of a consumer can throw a `ContractException`. A provider can throw any exception from a call: whoever asked gets its message.
+
+Which thread a consumer needs:
+
+| | |
+| --- | --- |
+| A call that answers at once, and `current` of a value | The main thread. |
+| A `suspend` member | Any. Your provider runs on the main thread, and you continue on your own dispatcher. |
+| A call with no answer | Any. Outside the main thread it runs a moment later, in order, and a failure is lost. |
+| `addListener` and `remove` | Any. |
+
+Cancelling the coroutine ends the wait, so `withTimeout` works.
+
+## Provision
+
+What `provide` returns.
+
+| | |
+| --- | --- |
+| `setEnabled(enabled: Boolean)` | While it is off, it is as if you did not provide the contract. |
+| `withdraw()` | Stops answering for good. A second call does nothing. |
+
+## ProvidedValue
+
+A value that you own, for a `Value<T>` in a provider.
+
+| | |
+| --- | --- |
+| `ProvidedValue(initial: T)` | From any thread. |
+| `value` | The current one. |
+| `set(value: T)` | Changes it and tells everybody who listens, unless it is equal. |
+
+## ConsumedValue
+
+A value of somebody else, in a consumer. It follows whoever provides it.
+
+| | |
+| --- | --- |
+| `current` | The value of now. Throws when nobody provides it. |
+| `addListener(listener: (T) -> Unit): ValueSubscription` | Calls you with each change, on the main thread. If nobody provides the value yet, also with the first one. |
+
+`ValueSubscription` has `remove()`. If you do not call it, the listener stays for as long as the app runs.
+
+## ContractException
+
+| | |
+| --- | --- |
+| `contract` | The name of the contract. |
+| `member` | The member that was called, if there was one. |
+| `reason` | Why, a `ContractFailureReason`: see [errors](/reference/errors/). |
+
+Its `message` starts with a piece of data for JavaScript, and then has the sentence. In a log, `reason` reads better.
+
+## Surfaces
+
+```kotlin nocheck
+import com.gamitolab.contracts.reactnative.contractSurfaceId
+
+val View.contractSurfaceId: String?
+```
+
+The surface of the React Native root view that this view is or contains. `null` until a component in it has used a contract. Only on React Native.
+
+`ContractIntegration` is for code that hosts React in its own way: see [another host](/setup/other-hosts/).
+
+| | |
+| --- | --- |
+| `setSurface(id: String, isActive: Boolean)` | The user sees this surface now, or stops seeing it. |
+| `removeSurface(id: String)` | It is closed for good. |
+| `runtimeWillEnd()` | The JavaScript runtime is about to be destroyed. From any thread. |

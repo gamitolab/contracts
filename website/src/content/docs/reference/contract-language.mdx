@@ -1,6 +1,88 @@
 ---
-title: Contract language
-description: STUB
+title: The contract language
+description: Everything a contract file can say, every type in Swift and Kotlin, the numbered rules, and what changes the hash of a contract.
 ---
 
-STUB
+import ContractRules from '../../../components/docs/ContractRules.astro';
+
+A contract file is TypeScript, with a part of its types. This page is the whole of it. To learn it, start with [write a contract](/contracts/write/).
+
+## The file
+
+- Its name ends in `.contract.ts`.
+- Every exported interface that extends `Contract` is a contract. A file can have several.
+- It imports `Contract`, `Value`, `Int64` and `UInt64` from `@gamitolab/contracts`, always with `import type`.
+- It can import your own types from other files. Only the types that a contract reaches are read.
+
+## Members
+
+| You write | It is |
+| --- | --- |
+| `name(a: A, b?: B): T` | A call that answers at once. |
+| `name(a: A): Promise<T>` | A call that answers later. `Promise<void>` when there is only an end. |
+| `name(a: A): void` | A call with no answer. |
+| `name: Value<T>` | A value that changes. Any other property is refused. |
+
+A member cannot be optional, generic, or have two signatures. A contract does not extend another contract.
+
+## Types
+
+| Contract | Swift | Kotlin |
+| --- | --- | --- |
+| `string` | `String` | `String` |
+| `number` | `Double` | `Double` |
+| `boolean` | `Bool` | `Boolean` |
+| `Int64` | `Int64` | `Long` |
+| `UInt64` | `UInt64` | `ULong` |
+| `ArrayBuffer` | `Data` | `ByteArray` |
+| `T[]` | `[T]` | `List<T>` |
+| `Record<string, T>` | `[String: T]` | `Map<String, T>` |
+| `T \| undefined`, `name?: T` | `T?` | `T?` |
+
+These need a name, with `type`, `interface` or `enum`:
+
+| Contract | Swift | Kotlin |
+| --- | --- | --- |
+| A struct: `{ id: string; total: number }` | A `struct` with an `init` of all its fields. | A `data class`. |
+| A union of texts: `'paid' \| 'cancelled'` | An `enum` with `String` raw values: `.paid`. | An `enum class` with a `value`: `PAID`. |
+| A numeric `enum` | An `enum` with `Int32` raw values. | An `enum class` with an `Int` `value`. |
+| A union of simple types: `string \| number` | An `enum` with a case for each one: `.string("a")`. | A `sealed class`: `Id.StringValue("a")`. |
+
+Structs can have other structs, arrays and records inside, but not themselves. An optional field has no default value in Swift or Kotlin: write `nil` or `null`.
+
+## Rules
+
+What the generator refuses, with a number that does not change. A message that applies one prints its number and this text:
+
+<ContractRules />
+
+Other messages have no number, because they are not a choice of this language: a syntax error, an empty contract, `any`, a `Date`, a type that does not exist. Each one says what to write instead.
+
+## What changes the hash
+
+Every contract has a hash, and both sides carry it. When they differ, its calls fail with `contract-mismatch`: see [change a contract](/contracts/change/).
+
+| It changes | It stays |
+| --- | --- |
+| A member that you add, remove, rename or move | Comments, spaces, line breaks |
+| The type of a parameter, a result or a value | `;` or `,`, and the kind of quotes |
+| The name of a parameter, or making it optional | `readonly` |
+| A call that becomes a `Promise`, or the other way round | `interface` or `type` for a struct |
+| A field of a struct that you add, remove, rename, move or make optional | The file where a type is, and its place in it |
+| A value of an enum that you add, remove or move | The path and the name of the contract file |
+| The name of a contract, a struct or an enum | A type that no contract uses |
+
+Order counts, because it is part of the Swift and Kotlin that you call: the labels of a function, the `init` of a struct.
+
+<details>
+<summary>How the hash is made</summary>
+
+It is the SHA-256 of a text that describes the contract, in 64 lowercase hexadecimal characters. The text has these lines:
+
+1. `@gamitolab/contracts canonical form 1`
+2. `contract <Name>`
+3. One line for each member, in order: `name(p1:T1,p2?:T2):R` for a call, `name:Value<T>` for a value.
+
+Types are written in full wherever they are used: `Order=struct{id:string,total:number}`, `Outcome=enum("paid"|"cancelled")`, `Level=enum{Low=0,High=1}`, `Id=union(string|number)`, `T|undefined`, `T[]`, `Record<string,T>`. So a change in a struct changes the hash of every contract that reaches it.
+
+</details>

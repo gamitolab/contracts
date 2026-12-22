@@ -1,6 +1,65 @@
 ---
 title: Command line
-description: STUB
+description: The contracts command. generate and frameworks, their options, what they print and their exit codes.
 ---
 
-STUB
+The package installs one command, `contracts`. Run it in the folder of your app, with `npx contracts` or `bunx contracts`. It needs Node 22.13 or later.
+
+```sh
+npx contracts --help
+```
+
+## contracts generate
+
+```sh
+npx contracts generate [files or patterns…] [options]
+```
+
+Reads the contracts, checks them, and writes a module with their TypeScript, Swift and Kotlin. Then it runs nitrogen on it, the generator of Nitro. See [generate the code](/contracts/generate/).
+
+| | |
+| --- | --- |
+| files or patterns | The contract files. By default `'src/**/*.contract.ts'`. Put a pattern in quotes: the command expands it. |
+| `--out <dir>` | The folder of the module. By default `contracts`. |
+| `--module <name>` | The Swift module that the app imports, and the root of the other names. By default `AppContracts`. See [the generated module](/reference/generated-module/#names). |
+| `--env <name>` | `react-native` or `nitro-ui`. By default, the one that your `package.json` depends on. |
+| `--check` | Writes nothing. Fails when what is on disk is missing, out of date, or left over. For CI. |
+
+What it guarantees:
+
+- **All or nothing.** If a contract has a problem, it prints every problem and writes nothing.
+- **Only what changed.** A file that would be the same is not touched, so Metro and Xcode do no extra work.
+- **It never overwrites your edits.** If you changed a generated file, it names the file and stops.
+- **It cleans up.** When you remove a contract, its files go. It only ever removes files that it wrote.
+
+A problem in a contract is one line with the place, a code, and what to write instead:
+
+```txt
+src/shop.contract.ts:5:18: CALLBACK (rule 10): No function type, constructor type or `Function` as a type. contract "Shop", member "load": a contract cannot take or return a function; return a Promise for a late result, or use a `Value<T>` member for something that changes
+contracts: 1 diagnostic; nothing written
+```
+
+## contracts frameworks
+
+```sh
+npx contracts frameworks [options]
+```
+
+For a native app that gets React Native as a binary, on iOS. It writes the Swift interface of your contracts, as XCFrameworks in a Swift package, for that app to compile against. Run it on a Mac, after the tool that builds the binary. See the guides of [React Native Brownfield](/setup/react-native-brownfield/) and [Expo Brownfield](/setup/expo-brownfield/).
+
+| | |
+| --- | --- |
+| `--products <dir>` | The build products of Xcode, the folder that has `Release-iphoneos` in it. By default, where those two tools leave them. |
+| `--configuration <name>` | The configuration that was built. By default `Release`. |
+| `--out <dir>` | The folder of the Swift package. By default `build/contracts`. |
+| `--module <name>` | The same name that you gave to `generate`, if you gave one. |
+
+The code of the contracts is already in your binary. These frameworks have only the interface, so they add nothing to the size of the app.
+
+## Exit codes
+
+| Code | |
+| --- | --- |
+| `0` | Done, or already up to date. |
+| `1` | A contract has a problem, `--check` found something out of date, or the output cannot be written. |
+| `2` | The command was called in the wrong way. |

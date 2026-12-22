@@ -1,6 +1,59 @@
 ---
 title: The generated module
-description: STUB
+description: What is in the contracts folder, the names it gives to things in each language, and how to choose others.
 ---
 
-STUB
+import { FileTree } from '@astrojs/starlight/components';
+
+`npx contracts generate` writes a module in your app. You import it from the three languages, and the build of your app compiles it.
+
+## Names
+
+They all come from one, the Swift module:
+
+| | By default | With `--module Loyalty` |
+| --- | --- | --- |
+| Swift: `import …` | `AppContracts` | `Loyalty` |
+| Kotlin: `import ….Shop` | `appcontracts` | `loyalty` |
+| React: `from '…'`, and the name in `package.json` | `app-contracts` | `loyalty` |
+
+A name has letters and digits, starts with a capital and has 24 characters at most. If you change it, give the same one to `contracts frameworks`.
+
+## The names of your things
+
+The contract, its members, its types and their fields keep the name you wrote. The values of an enum follow each language:
+
+| In the contract | Swift | Kotlin |
+| --- | --- | --- |
+| `'paid'` | `.paid` | `PAID` |
+| `'home delivery'` | `.homeDelivery` | `HOME_DELIVERY` |
+| `'in-store'` | `.inStore` | `IN_STORE` |
+| `'3d'` | `._3d` | `_3D` |
+
+The text that crosses is always the original one. In Swift it is the `rawValue`, and in Kotlin the `value`.
+
+## What is in the folder
+
+<FileTree>
+- contracts/
+  - index.ts exports all the contracts and their types
+  - js/ one file for each contract file
+  - swift/
+    - facade/ what your app imports
+    - core/ joins it to JavaScript
+  - kotlin/
+    - facade/ what your app imports
+    - core/ joins it to JavaScript
+  - specs/ the same contracts, as Nitro reads them
+  - nitrogen/generated/ what Nitro's generator writes from them
+  - contracts.manifest.json every file with its hash, and every contract with its own
+  - package.json, android/, Package.swift or the .podspec files how your app builds it
+</FileTree>
+
+With CocoaPods, `swift/facade` is a small package of its own, `app-contracts-swift`. That is why the setup installs two folders: an app can only import a pod that does not use C++, and the other half does.
+
+## The library and the module
+
+`@gamitolab/contracts` has the parts that never change: `Contracts`, the values, the errors, the hooks. The module has the parts that are yours. In Swift, `import AppContracts` brings both. In Kotlin and React, each one has its import.
+
+Your app imports `facade` and nothing else. `core`, `specs` and `nitrogen` can change with any version of the library.

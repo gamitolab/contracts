@@ -1,6 +1,48 @@
 ---
 title: Errors
-description: STUB
+description: The typed error of a failed call in Swift, Kotlin and React, its reasons, their exact names and their messages.
 ---
 
-STUB
+A call that fails throws `ContractError` in Swift and React, and `ContractException` in Kotlin. The reasons are the same. What to do about each one is in [when a call fails](/practice/failures/).
+
+## Reasons
+
+| React | Swift | Kotlin |
+| --- | --- | --- |
+| `'no-provider'` | `.noProvider` | `NoProvider` |
+| `'not-provided-here'` | `.notProvidedHere(id:)` | `NotProvidedHere(id)` |
+| `'provider-failed'` | `.providerFailed(message:)` | `ProviderFailed(message)` |
+| `'runtime-gone'` | `.runtimeGone` | `RuntimeGone` |
+| `'timed-out'` | `.timedOut` | `TimedOut` |
+| `'contract-mismatch'` | `.contractMismatch(bundleHash:binaryHash:)` | `ContractMismatch(bundleHash, binaryHash)` |
+| `'wrong-thread'` | `.wrongThread` | `WrongThread` |
+| `'unknown-contract'` | | |
+
+In Swift they are cases of `ContractError.Reason`. In Kotlin, classes inside `ContractFailureReason`. `unknown-contract` is for React only: in native code, a contract that is not in the app does not compile.
+
+In Swift the enum is frozen, so a `switch` over the reasons needs no `@unknown default`.
+
+## Messages
+
+For a call to `showOrder` of `Orders`:
+
+| Reason | Message |
+| --- | --- |
+| `no-provider` | Nobody provides Orders.showOrder. |
+| `not-provided-here` | The addressed screen does not provide Orders.showOrder. |
+| `provider-failed` | The message of the error that the provider threw. |
+| `runtime-gone` | The runtime that served Orders.showOrder is gone. |
+| `timed-out` | Orders.showOrder was not answered in time by the other thread. |
+| `contract-mismatch` | Contract Orders does not match: bundle 4f1c…, binary 90ff…. Rebuild the one that is out of date. |
+| `wrong-thread` | Orders.showOrder was called synchronously off the main thread. |
+| `unknown-contract` | The binary does not know contract Orders: regenerate and rebuild the native side. |
+
+*Bundle* is your JavaScript, and *binary* is the app.
+
+## What an error becomes on the other side
+
+- **Swift:** the text that describes it. Give your errors a `description`, with `CustomStringConvertible`.
+- **Kotlin:** the message of the exception.
+- **React:** the message of the `Error`. If you throw something that is not an error, its text.
+
+When a provider in Swift or Kotlin lets a failed call of its own through, React gets that failure as it was, with its own contract, member and reason: you see where it began.

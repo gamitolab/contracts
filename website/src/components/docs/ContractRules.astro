@@ -1,0 +1,22 @@
+---
+// The numbered rules of the contract language, read at build time from the table that the generator's own messages
+// print (src/generator/rules.ts), so the page cannot say something else.
+import { CONTRACT_RULES } from '../../../../src/generator/rules.ts';
+
+// A rule marks its code with backticks: every odd piece of the split is code.
+const pieces = (text: string) => text.split('`').map((part, i) => ({ part, isCode: i % 2 === 1 }));
+---
+
+<table>
+  <thead>
+    <tr><th>Rule</th><th>What it says</th></tr>
+  </thead>
+  <tbody>
+    {CONTRACT_RULES.map((rule) => (
+      <tr>
+        <td>{rule.number}</td>
+        <td>{pieces(rule.text).map(({ part, isCode }) => (isCode ? <code>{part}</code> : part))}.</td>
+      </tr>
+    ))}
+  </tbody>
+</table>

@@ -85,22 +85,13 @@ For an app that you build from one React Native project. At the end, your app bu
 
 6. **Build for Android.**
 
-   <Tabs syncKey="ios">
-   <TabItem label="Swift Package Manager">
-   With React Native 0.89, Nitro's own module needs some compiler flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add this first:
+   ```sh
+   npx react-native run-android
+   ```
+
+   With React Native 0.89, Nitro's own module does not compile without some flags ([margelo/nitro#2104](https://github.com/margelo/nitro/issues/2104)). Add this before you build. Other versions do not need it.
 
    <FollyFlags />
-
-   ```sh
-   npx react-native run-android
-   ```
-   </TabItem>
-   <TabItem label="CocoaPods">
-   ```sh
-   npx react-native run-android
-   ```
-   </TabItem>
-   </Tabs>
 
 </Steps>
 

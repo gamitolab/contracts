@@ -1,6 +1,104 @@
 ---
-title: Swift
-description: STUB
+title: Swift reference
+description: Every type and function that your Swift code uses. Contracts, what is generated for each contract, values, errors and surfaces.
 ---
 
-STUB
+```swift
+import AppContracts
+```
+
+One import brings the library and the code generated from your contracts. Everything here is `@MainActor`, unless it says otherwise.
+
+## Contracts
+
+```swift nocheck
+static func provide<C: Contract>(_ contract: C.Type, _ provider: C.Provider) -> Provision
+```
+
+Answers the contract with your object, until you withdraw it. A second call for the same contract takes the place of the first. It stays through a reload of JavaScript. You can ignore the result.
+
+```swift nocheck
+static func consume<C: Contract>(_ contract: C.Type) -> C.Consumer
+static func consume<C: Contract>(_ contract: C.Type, surface id: String) -> C.Consumer
+```
+
+An object with the members of the contract. Each call goes to whoever answers at that moment. With `surface`, only what is provided in that surface answers. It is cheap to create and safe to keep.
+
+## What is generated for a contract
+
+For `interface Shop extends Contract`:
+
+| | |
+| --- | --- |
+| `Shop` | The contract itself. You pass `Shop.self`. |
+| `ShopProvider` | A protocol for classes: what you implement to answer. |
+| `ShopConsumer` | What `consume` gives: what you call. |
+| `Order`, `Outcome`… | The types of the contract. `Sendable` and `Equatable`. |
+
+| In the contract | In `ShopProvider` | In `ShopConsumer` |
+| --- | --- | --- |
+| `translate(key: string): string` | `func translate(key: String) -> String` | `func translate(key: String) throws -> String` |
+| `openCheckout(order: Order): Promise<Outcome>` | `func openCheckout(order: Order) async throws -> Outcome` | the same |
+| `trackEvent(name: string): void` | `func trackEvent(name: String)` | `func trackEvent(name: String) throws` |
+| `session: Value<Session>` | `var session: ProvidedValue<Session> { get }` | `var session: ConsumedValue<Session>` |
+
+Every member of a consumer can throw a `ContractError`. A provider can throw only from a `Promise` member.
+
+A waiting call ends with `CancellationError` when you cancel its task.
+
+## Provision
+
+What `provide` returns.
+
+| | |
+| --- | --- |
+| `setEnabled(_ enabled: Bool)` | While it is off, it is as if you did not provide the contract. |
+| `withdraw()` | Stops answering for good. A second call does nothing. |
+
+## ProvidedValue
+
+A value that you own, for a `Value<T>` in a provider.
+
+| | |
+| --- | --- |
+| `init(_ value: T)` | From any thread. |
+| `value` | The current one. |
+| `set(_ newValue: T)` | Changes it and tells everybody who listens, unless it is equal. |
+
+## ConsumedValue
+
+A value of somebody else, in a consumer. It follows whoever provides it.
+
+| | |
+| --- | --- |
+| `current` | The value of now. Throws when nobody provides it. |
+| `addListener(_ listener: @escaping (T) -> Void) -> ValueSubscription` | Calls you with each change, on the main thread. If nobody provides the value yet, also with the first one. |
+
+`ValueSubscription` has `remove()`. If you do not call it, the listener stays for as long as the app runs.
+
+## ContractError
+
+| | |
+| --- | --- |
+| `contract` | The name of the contract. |
+| `member` | The member that was called, if there was one. |
+| `reason` | Why: see [errors](/reference/errors/). |
+| `message` | A sentence for a person. |
+
+Its `description` has the same sentence after a piece of data for JavaScript. Show `message`.
+
+## Surfaces
+
+```swift nocheck
+extension UIView { var contractSurfaceId: String? { get } }
+```
+
+The surface of the React Native root view that this view is or contains. `nil` until a component in it has used a contract. Only on React Native.
+
+`ContractIntegration` is for code that hosts React in its own way: see [another host](/setup/other-hosts/).
+
+| | |
+| --- | --- |
+| `setSurface(_ id: String, isActive: Bool)` | The user sees this surface now, or stops seeing it. |
+| `removeSurface(_ id: String)` | It is closed for good. |
+| `runtimeWillEnd()` | The JavaScript runtime is about to be destroyed. |

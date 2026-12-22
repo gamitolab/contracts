@@ -22,7 +22,7 @@ declare global {
   function openOrder(id: string): void
   function payOnTheWeb(order: Order): Promise<Outcome>
   function setMessage(text: string): void
-  function showMessage(text: string | undefined): void
+  function showMessage(text: string): void
   function thankYou(): void
   function updateHeaders(userId: string): void
   function commitNow<T>(update: () => T): T

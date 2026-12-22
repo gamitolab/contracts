@@ -1,6 +1,131 @@
 ---
-title: React
-description: STUB
+title: React reference
+description: Every function, hook and type that your React code uses, from useContract to ContractError.
 ---
 
-STUB
+```ts
+import { useContract, useValue } from '@gamitolab/contracts'   // the library
+import { Shop, type Order } from 'app-contracts'               // the code generated from your contracts
+```
+
+`app-contracts` exports each contract, which is what the functions take, and all the types of your contracts.
+
+## Call the app
+
+### useContract
+
+```ts nocheck
+function useContract<C>(contract: C): Consumer<C>
+```
+
+The object with the members of the contract. It is the same one on every render and in every component. Each call goes to whoever answers at that moment.
+
+It throws while it renders when the app does not have this version of the contract: `contract-mismatch` or `unknown-contract`.
+
+### consume
+
+```ts nocheck
+function consume<C>(contract: C): Consumer<C>
+```
+
+The same object, outside components.
+
+### useValue
+
+```ts nocheck
+function useValue<T>(ref: ValueRef<T>): T | undefined
+```
+
+The current value of a `Value<T>` member. The component renders again when it changes. `undefined` while nobody provides it. While the user does not see the screen of the component, it does not render: it catches up once, when it is shown again.
+
+### What an object of a contract has
+
+| In the contract | In the object |
+| --- | --- |
+| `name(…): T` | A function that returns `T`, or throws. |
+| `name(…): Promise<T>` | A function that returns a `Promise`. It never throws: it rejects. |
+| `name(…): void` | A function. When JavaScript has its own thread, a failure goes to the log. |
+| `name: Value<T>` | A `ValueRef<T>`, below. |
+
+`ValueRef<T>`:
+
+| | |
+| --- | --- |
+| `get()` | The value of now. Throws when nobody provides it. |
+| `addListener(listener)` | Calls you with each change. Returns an object with `remove()`. |
+
+## Answer the app
+
+### useProvide
+
+```ts nocheck
+function useProvide<C>(contract: C, implementation: ProviderOf<C>, options?: { enabled?: boolean }): void
+```
+
+Provides the contract while the component is mounted, in the surface where the component is. The app always calls the implementation of the last render. With `enabled: false`, it is as if the component were not there.
+
+### provide
+
+```ts nocheck
+function provide<C>(contract: C, implementation: ProviderOf<C>): Provision
+```
+
+Provides the contract outside components. It answers when no screen that the user sees does. A second call for the same contract takes the place of the first. `Provision` has `withdraw()` and `setEnabled(enabled)`.
+
+### providedValue
+
+```ts nocheck
+function providedValue<T>(initial: T): ProvidedValue<T>
+```
+
+A value that you change when you want, for a `Value<T>` in an implementation. It has `get()` and `set(value)`. The app hears each `set` at once, unless the value is equal.
+
+### What an implementation has
+
+| In the contract | In the implementation |
+| --- | --- |
+| `name(…): T` | A function that returns `T`. |
+| `name(…): Promise<T>` | An `async` function, or one that returns a `Promise`. |
+| `name(…): void` | A function. |
+| `name: Value<T>` | A `T`, or a `ProvidedValue<T>`. In `useProvide`, a plain `T` is sent again after each render that changed it. In `provide`, it is a constant. |
+
+## ContractError
+
+What every call throws or rejects with. It is an `Error`, with:
+
+| | |
+| --- | --- |
+| `reason` | Why: see [errors](/reference/errors/). |
+| `contract` | The name of the contract. |
+| `member` | The member that was called, if there was one. |
+| `message` | A sentence for a person. With `provider-failed`, the message of your Swift or Kotlin error. |
+| `raw` | The whole text as it came from the app, for a log. |
+| `bundleHash`, `binaryHash` | With `contract-mismatch`: the hash of each side. |
+
+The type of `reason` is `ContractFailureReason`.
+
+## ContractSurface
+
+```tsx nocheck
+<ContractSurface id="cart" flush={commitNow}>…</ContractSurface>
+```
+
+Puts what is inside in a surface that your native code reports. React Native does not need it, because each root view is a surface: see [several screens](/practice/several-screens/#tell-the-library-about-your-screens).
+
+| | |
+| --- | --- |
+| `id` | The same text that your native code uses. |
+| `flush` | Optional. A function that runs another one, commits what it changed, and returns its result. With it, what a provider changes inside a call is on screen when the call returns. |
+
+## Types
+
+`Contract`, `Value`, `Int64` and `UInt64` are for [contract files](/reference/contract-language/). `Consumer<C>`, `ProviderOf<C>`, `ValueRef<T>`, `ProvidedValue<T>`, `Provision` and `ContractFailureReason` are there for your own code: a function that takes an implementation, or a hook of yours.
+
+```ts
+import type { ProviderOf } from '@gamitolab/contracts'
+import type { Orders } from 'app-contracts'
+
+export function ordersFor(user: string): ProviderOf<Orders> {
+  return { showOrder: (id) => openOrder(`${user}/${id}`), cartCount: 0 }
+}
+```

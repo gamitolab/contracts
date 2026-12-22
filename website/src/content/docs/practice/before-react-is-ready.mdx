@@ -100,7 +100,7 @@ class OrderLinks : ShellProvider {
       orders.showOrder(id)
     } catch (error: ContractException) {
       if (error.reason == NoProvider || error.reason == RuntimeGone) pending = id
-      else println("React could not show the order: ${error.message}")
+      else println("React could not show the order: ${error.reason}")
     }
   }
 
