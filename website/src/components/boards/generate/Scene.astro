@@ -1,0 +1,125 @@
+---
+// The drawing of board 1: the contract, the command, and what it writes for each language.
+interface Props {
+  layout: 'wide' | 'phone';
+}
+const { layout } = Astro.props;
+
+/** What each side gets, the code you write against it, and what its compiler says when the contract changes. */
+const outputs = [
+  {
+    id: 'swift',
+    owner: 'host',
+    name: 'Swift',
+    module: 'import AppContracts',
+    before: 'func translate(key: String) -> String',
+    after: 'func translate(key: String, n: Double) -> String',
+    yours: 'class AppShop: ShopProvider { … }',
+    error: "'AppShop' does not conform to 'ShopProvider'",
+  },
+  {
+    id: 'kotlin',
+    owner: 'host',
+    name: 'Kotlin',
+    module: 'import appcontracts.Shop',
+    before: 'fun translate(key: String): String',
+    after: 'fun translate(key: String, n: Double): String',
+    yours: 'override fun translate(key: String) = …',
+    error: "'translate' overrides nothing",
+  },
+  {
+    id: 'ts',
+    owner: 'react',
+    name: 'TypeScript',
+    module: "from 'app-contracts'",
+    before: 'translate(key: string): string',
+    after: 'translate(key: string, n: number): string',
+    yours: "shop.translate('cart')",
+    error: 'Expected 2 arguments, but got 1',
+  },
+];
+---
+
+<div class={`lx-scene gn gn-${layout}`}>
+  <div class="gn-sheet" data-block>
+    <span class="gn-tab">shop.contract.ts</span>
+    <pre>{'export interface Shop extends Contract {\n'}<span class="gn-line"><span class="gn-old">{'  translate(key: string): string'}</span><span class="gn-new">{'  translate(key: string, n: number): string'}</span></span>{'\n}'}</pre>
+  </div>
+  <div class="gn-shell" data-block>
+    <pre><span class="gn-prompt">$</span>{' npx contracts generate'}<i class="gn-caret"></i>{'\n'}<span class="gn-said">contracts: wrote 25 files</span></pre>
+  </div>
+  <div class="gn-frame"><span class="gn-tab">contracts/ · a module of your app</span></div>
+  {outputs.map((out) => (
+    <div class={`gn-out gn-${out.id} gn-${out.owner}`} data-block>
+      <span class="gn-head"><b>{out.name}</b><small>{out.module}</small></span>
+      <code class="gn-made"><span class="gn-old">{out.before}</span><span class="gn-new">{out.after}</span></code>
+      <code class="gn-yours"><em>you</em><span>{out.yours}</span></code>
+      <span class="gn-error">✕ {out.error}</span>
+    </div>
+  ))}
+</div>
+
+<style is:global>
+  .gn { height: 470px; }
+  .gn i, .gn em { font-style: normal; }
+  .gn pre { margin: 0; padding: 0; background: none; border: 0; font: 400 12.5px/21px var(--font-mono); color: inherit; white-space: pre; }
+  .gn-tab { position: absolute; top: -11px; left: 14px; padding: 1px 9px; border: 1px solid var(--ink); border-radius: 3px; background: var(--paper); color: var(--ink); font: 500 11px/17px var(--font-mono); letter-spacing: 0.02em; white-space: nowrap; }
+  .gn-sheet { position: absolute; left: 24px; top: 66px; width: 366px; padding: 22px 16px 18px; border: 1px solid var(--ink); border-radius: 4px; background: var(--paper); color: var(--ink); transition: box-shadow 0.3s; }
+  .gn-line { display: inline-block; margin: 0 -8px; padding: 0 8px; border-radius: 5px; transition: background 0.3s; }
+  .gn-shell { position: absolute; left: 24px; top: 268px; width: 366px; height: 84px; padding: 18px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); opacity: 0.35; transition: opacity 0.3s, box-shadow 0.3s; }
+  .gn-prompt { opacity: 0.6; }
+  .gn-said { opacity: 0; transition: opacity 0.3s 0.2s; }
+  .gn-caret { display: inline-block; width: 8px; height: 15px; margin-left: 5px; vertical-align: -2px; background: currentColor; }
+  .gn-frame { position: absolute; left: 446px; top: 26px; width: 543px; height: 420px; border: 1.5px dashed var(--lib-deep); border-radius: 16px; background: var(--lib-fill); opacity: 0; transition: opacity 0.4s; }
+  .gn-frame .gn-tab { border-color: var(--lib-deep); color: var(--lib-deep); }
+
+  .gn-host { --f: var(--host-fill); --d: var(--host-deep); }
+  .gn-react { --f: var(--react-fill); --d: var(--react-deep); }
+  .gn-out {
+    position: absolute; left: 464px; width: 502px; height: 116px; padding: 9px 14px; display: flex; flex-direction: column; gap: 5px; background: var(--f); border: 1.5px solid var(--d); border-radius: 13px;
+    opacity: 0; transform: translateX(-60px) scale(0.94); transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.34, 1.2, 0.64, 1), box-shadow 0.3s ease, border-color 0.3s;
+  }
+  .gn-swift { top: 48px; }
+  .gn-kotlin { top: 178px; transition-delay: 0.12s; }
+  .gn-ts { top: 308px; }
+  .gn-head { display: flex; align-items: baseline; gap: 10px; }
+  .gn-head b { font: 600 15px/20px var(--font-display); color: var(--ink); }
+  .gn-head small { font: 500 11.5px/16px var(--font-mono); color: var(--d); }
+  .gn-out code { display: block; padding: 0; border: 0; background: none; font: 400 12.5px/19px var(--font-mono); color: var(--ink); white-space: pre; }
+  .gn-yours { opacity: 0; transition: opacity 0.35s; }
+  .gn-yours em { margin-right: 8px; padding: 0 6px; border: 1px solid var(--d); border-radius: 999px; background: var(--paper); color: var(--d); font: 600 10.5px/15px var(--font-sans); }
+  .gn-yours span { border-radius: 4px; transition: background 0.3s; }
+  .gn-error { font: 600 12px/17px var(--font-sans); color: var(--risk-deep); opacity: 0; transform: translateY(-4px); transition: opacity 0.3s, transform 0.3s; white-space: nowrap; }
+
+  .gn .gn-new { display: none; }
+  .lxb-generate .ge7 .gn-new { display: inline; }
+  .lxb-generate .ge7 .gn-old { display: none; }
+  .lxb-generate .s1 .gn-sheet, .lxb-generate .s7 .gn-sheet { box-shadow: 6px 6px 0 var(--ink); }
+  .lxb-generate .s7 .gn-line { background: var(--lib-fill); }
+  .lxb-generate .ge2 .gn-shell { opacity: 0.75; }
+  .lxb-generate :is(.s2, .s5, .s7) .gn-shell { opacity: 1; box-shadow: 5px 5px 0 var(--lib); }
+  .lxb-generate .s2 .gn-caret, .lxb-generate .s7 .gn-caret { animation: gn-blink 0.5s steps(1) infinite alternate; }
+  @keyframes gn-blink { to { opacity: 0; } }
+  .lxb-generate .ge3 .gn-said { opacity: 0.75; }
+  .lxb-generate .ge3 :is(.gn-swift, .gn-kotlin), .lxb-generate .ge4 .gn-ts { opacity: 1; transform: none; }
+  .lxb-generate .s3 :is(.gn-swift, .gn-kotlin), .lxb-generate .s4 .gn-ts { box-shadow: 5px 5px 0 var(--d); }
+  .lxb-generate .ge5 .gn-frame { opacity: 1; }
+  .lxb-generate .ge6 .gn-yours { opacity: 1; }
+  .lxb-generate .s7 .gn-made .gn-new { background: var(--lib-fill); border-radius: 4px; box-shadow: 0 0 0 3px var(--lib-fill); }
+  .lxb-generate .ge8 .gn-yours span { background: var(--risk-fill); box-shadow: 0 0 0 3px var(--risk-fill); text-decoration: underline wavy var(--risk) 1.5px; text-underline-offset: 3px; }
+  .lxb-generate .ge8 .gn-out { border-color: var(--risk-deep); }
+  .lxb-generate .ge8 .gn-error { opacity: 1; transform: none; }
+
+  .gn.gn-phone { height: 626px; }
+  .gn-phone pre { font-size: 11.5px; line-height: 19px; }
+  .gn-phone .gn-sheet { left: 8px; top: 20px; width: 340px; padding: 16px 12px 12px; }
+  .gn-phone .gn-shell { left: 8px; top: 124px; width: 340px; height: 62px; padding: 12px; }
+  .gn-phone .gn-frame { left: 6px; top: 214px; width: 344px; height: 402px; }
+  .gn-phone .gn-out { left: 14px; width: 326px; height: 114px; padding: 8px 11px; transform: translateY(-40px) scale(0.94); }
+  .gn-phone .gn-swift { top: 236px; }
+  .gn-phone .gn-kotlin { top: 361px; }
+  .gn-phone .gn-ts { top: 486px; }
+  .gn-phone .gn-head small, .gn-phone .gn-out code { font-size: 10.5px; }
+  .gn-phone .gn-yours em { margin-right: 6px; padding: 0 5px; }
+  .gn-phone .gn-error { font-size: 11.5px; }
+</style>

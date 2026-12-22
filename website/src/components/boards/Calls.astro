@@ -1,0 +1,209 @@
+---
+// Board 2: one call down through the layers and its answer back up, in each direction.
+// The rows are placed from the lines of code each one has, so the texts can change without touching a number.
+import Board, { type Step } from './kit/Board.astro';
+
+type Layer = { owner: 'react' | 'lib' | 'rt' | 'host'; who: string; tag: string; code: string[] };
+
+const variants = [
+  { id: 'down', label: 'React calls the app' },
+  { id: 'up', label: 'The app calls React' },
+];
+
+const layers: Record<string, Layer[]> = {
+  down: [
+    { owner: 'react', who: 'Your React screen', tag: 'you write it', code: ['const shop = useContract(Shop)', 'const outcome =', '  await shop.openCheckout(order)'] },
+    { owner: 'lib', who: 'The library, in React', tag: 'installed', code: ['shop.openCheckout(order)', '// the object itself: no JSON, no name'] },
+    { owner: 'rt', who: 'Nitro', tag: 'the bridge', code: ['{ id, total }   ->  struct Order', "'paid'          <-  Outcome.paid"] },
+    { owner: 'lib', who: 'The library, native', tag: 'generated', code: ['// on the main thread', '// who provides Shop now?'] },
+    { owner: 'host', who: 'Your app', tag: 'you write it', code: ['final class AppShop: ShopProvider {', '  func openCheckout(order: Order)', '    async throws -> Outcome { … }', '}'] },
+  ],
+  up: [
+    { owner: 'host', who: 'Your app', tag: 'you write it', code: ['let shown = try Contracts', '  .consume(Orders.self)', '  .showOrder(id: "A-42")'] },
+    { owner: 'lib', who: 'The library, native', tag: 'generated', code: ['// who provides Orders now?', '// the screen that the user sees'] },
+    { owner: 'rt', who: 'Nitro', tag: 'the bridge', code: ['String "A-42"   ->  JS string', 'Bool            <-  JS boolean'] },
+    { owner: 'lib', who: 'The library, in React', tag: 'installed', code: ['// what useProvide was given last', "implementation.showOrder('A-42')"] },
+    { owner: 'react', who: 'Your React screen', tag: 'you write it', code: ['useProvide(Orders, {', '  showOrder(id) {', '    openOrder(id)', '    return true', '  },', '  cartCount: items.length,', '})'] },
+  ],
+};
+
+const texts: Record<string, Omit<Step, 'where' | 'whereCls'>[]> = {
+  down: [
+    { label: 'await', title: 'A React screen calls openCheckout and awaits it.', why: 'It is a method of a typed object. The compiler knows what goes in and what comes out.', token: 'order' },
+    { label: 'object', title: 'The library has one object for each contract.', why: 'useContract gives the same one on every render. It keeps no provider: it looks for one at each call.', token: 'order' },
+    { label: 'struct', title: 'Nitro turns the order into a Swift struct.', why: 'Field by field, or into a Kotlin data class. It is never text on the way.', token: 'Order' },
+    { label: 'who', title: 'On the main thread, the library looks for who answers.', why: 'On React Native this is also where the call changes threads.', token: 'Order' },
+    { label: 'your code', title: 'Your class opens the checkout and waits for the user.', why: 'Your code, with your types. It knows nothing about React.', token: 'checkout open' },
+    { label: 'Outcome', title: 'The Outcome starts its way back, perhaps minutes later.', why: 'Nothing was blocked meanwhile: a Promise holds no thread.', token: 'Outcome.paid' },
+    { label: 'to JS', title: "Nitro turns .paid into 'paid'.", why: 'A union of strings in TypeScript is an enum in Swift and in Kotlin.', token: "'paid'" },
+    { label: 'resolves', title: 'The Promise resolves.', why: 'If your class had thrown, it would reject, with a reason.', token: "'paid'" },
+    { label: 'goes on', title: 'And the await goes on.', why: 'The late result is the result of the call. There is no event to listen to and no id to match.', token: 'outcome' },
+  ],
+  up: [
+    { label: 'ask', title: 'The app asks React to show an order.', why: 'It names no screen: it asks whoever provides Orders.', token: '"A-42"' },
+    { label: 'who', title: 'The library picks who answers.', why: 'The React screen that the user sees, when it provides Orders.', token: '"A-42"' },
+    { label: 'to JS', title: 'Nitro hands the string to JavaScript.', why: 'On React Native the call changes threads here, and the main thread waits for the answer: 2 seconds at most.', token: "'A-42'" },
+    { label: 'latest', title: 'The library calls the latest implementation.', why: 'The one of the last render, so it sees the props and the state of now.', token: "'A-42'" },
+    { label: 'your code', title: 'The screen opens the order and answers.', why: 'A plain function that returns a value.', token: 'openOrder' },
+    { label: 'true', title: 'The answer goes back the same way.', why: 'It is the return value of the function, not a second message.', token: 'true' },
+    { label: 'to Bool', title: 'Nitro turns it into a Swift Bool.', why: 'Or into a Kotlin Boolean.', token: 'true' },
+    { label: 'returns', title: 'The call returns.', why: 'If the screen had thrown, the call would throw, with the message.', token: 'true' },
+    { label: 'same line', title: 'shown is true, on the same line.', why: 'With no await and no callback: the app asked, and React answered.', token: 'shown' },
+  ],
+};
+
+/** The layer the token is in at each step: down to the last one and back. */
+const layerAt = (step: number) => (step <= 5 ? step : 10 - step) - 1;
+
+const steps = Object.fromEntries(
+  variants.map(({ id }) => [
+    id,
+    texts[id].map((text, i) => {
+      const layer = layers[id][layerAt(i + 1)];
+      return { ...text, where: `${layer.who} · ${layer.tag}`, whereCls: `cl-where cl-${layer.owner}` } as Step;
+    }),
+  ]),
+);
+
+// Where everything goes.
+const GAP = 14;
+const TOP = 58;
+const px = (n: number) => `${Math.round(n)}px`;
+const wideHeight = (layer: Layer) => 42 + layer.code.length * 18;
+const wide = Object.fromEntries(
+  variants.map(({ id }) => {
+    let top = TOP;
+    const rows = layers[id].map((layer) => {
+      const height = wideHeight(layer);
+      const row = { top, height, middle: top + height / 2 };
+      top += height + GAP;
+      return row;
+    });
+    return [id, { rows, height: top - GAP + 28 }];
+  }),
+);
+const CLOSED = 40;
+const phoneOpen = (layer: Layer) => 97 + layer.code.length * 17;
+const phoneTops = (id: string, step: number) => {
+  let top = 4;
+  return layers[id].map((layer, i) => {
+    const height = i === layerAt(step) ? phoneOpen(layer) : CLOSED;
+    const row = { top, height };
+    top += height + 8;
+    return row;
+  });
+};
+const phoneHeight = Math.max(...variants.map(({ id }) => 4 * (CLOSED + 8) + Math.max(...layers[id].map(phoneOpen)) + 16));
+
+// The rules that depend on the step: where the token is, and which row of the phone is open.
+const css = variants
+  .flatMap(({ id }) =>
+    texts[id].flatMap((_, i) => {
+      const step = i + 1;
+      const at = `.lxb-calls .v-${id}.s${step}`;
+      const rows = phoneTops(id, step);
+      return [
+        `${at} .cl-tok { top: ${px(wide[id].rows[layerAt(step)].middle - 15)}; }`,
+        `${at} .cl-mtok { top: ${px(rows[layerAt(step)].top + 40)}; }`,
+        ...rows.map((row, k) => `${at} .cl-m-${id} .cl-m${k + 1} { top: ${px(row.top)}; height: ${px(row.height)}; }`),
+      ];
+    }),
+  )
+  .join('\n');
+---
+
+<Board name="calls" label="A call in each direction" {steps} {variants} choice="Direction">
+  <span slot="where" class="cl-where cl-react" data-lx-cls="whereCls" data-lx-hole="where">{steps.down.at(-1)!.where}</span>
+  <div slot="wide" class="lx-scene cl-scene" style={`height: ${px(Math.max(...variants.map(({ id }) => wide[id].height)))};`}>
+    <div class="cl-phases"><span class="cl-ph cl-ph-down">the call goes down ↓</span><span class="cl-ph cl-ph-up">the answer comes back ↑</span></div>
+    {variants.map(({ id }) => (
+      <div class={`cl-stack cl-${id}`}>
+        <i class="cl-line" style={`top: ${px(wide[id].rows[0].middle)}; height: ${px(wide[id].rows[4].middle - wide[id].rows[0].middle)};`} />
+        {layers[id].map((layer, i) => (
+          <>
+            <i class={`cl-stop cl-d${i + 1}`} style={`top: ${px(wide[id].rows[i].middle - 5)};`} />
+            <div class={`cl-row cl-${layer.owner} cl-r${i + 1}`} style={`top: ${px(wide[id].rows[i].top)}; height: ${px(wide[id].rows[i].height)};`} data-block>
+              <div class="cl-who"><b>{layer.who}</b><span class="cl-tag">{layer.tag}</span></div>
+              <div class="cl-code">{layer.code.map((line) => <div>{line}</div>)}</div>
+            </div>
+          </>
+        ))}
+      </div>
+    ))}
+    <div class="cl-tok"><i class="cl-ar cl-down">↓</i><i class="cl-ar cl-up">↑</i><span data-lx-hole="token">outcome</span></div>
+  </div>
+  <div slot="phone" class="cl-m" style={`height: ${px(phoneHeight)};`}>
+    {variants.map(({ id }) => (
+      <div class={`cl-stack cl-${id} cl-m-${id}`}>
+        {layers[id].map((layer, i) => (
+          <div class={`cl-mrow cl-${layer.owner} cl-m${i + 1}`} data-block>
+            <div class="cl-mhead"><b>{layer.who}</b><span class="cl-tag">{layer.tag}</span></div>
+            <div class="cl-mcode">{layer.code.map((line) => <div>{line}</div>)}</div>
+          </div>
+        ))}
+      </div>
+    ))}
+    <div class="cl-mtok"><i class="cl-ar cl-down">↓</i><i class="cl-ar cl-up">↑</i><span data-lx-hole="token">outcome</span></div>
+  </div>
+  <Fragment slot="takeaway"><strong>What to keep.</strong> You write the two ends, in amber and blue. The rest is one function call: typed all the way, with an answer or a failure at the end of it.</Fragment>
+</Board>
+
+<style is:inline set:html={css}></style>
+
+<style is:global>
+  .lxb-calls .cl-react { --c: var(--react); --f: var(--react-fill); --d: var(--react-deep); }
+  .lxb-calls .cl-lib { --c: var(--lib); --f: var(--lib-fill); --d: var(--lib-deep); }
+  .lxb-calls .cl-rt { --c: var(--rt); --f: var(--rt-fill); --d: var(--rt-deep); }
+  .lxb-calls .cl-host { --c: var(--host); --f: var(--host-fill); --d: var(--host-deep); }
+  .lxb-calls i { font-style: normal; }
+  .lxb-calls .cl-where { align-self: flex-start; font: 600 12px/18px var(--font-mono); padding: 3px 12px; border-radius: 999px; color: var(--d); background: var(--f); border: 1.5px solid var(--d); }
+  .lxb-calls .cl-phases { position: absolute; left: 20px; top: 16px; display: flex; gap: 10px; }
+  .lxb-calls .cl-ph { font: 500 11px/16px var(--font-mono); letter-spacing: 0.4px; padding: 4px 12px; border-radius: 999px; color: var(--ink-muted); background: var(--paper); border: 1.5px solid var(--hairline); transition: color 0.3s, background 0.3s, border-color 0.3s; }
+  .lxb-calls .cl-ph-down, .lxb-calls .ge6 .cl-ph-up { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+  .lxb-calls .ge6 .cl-ph-down { color: var(--ink-muted); background: var(--paper); border-color: var(--hairline); }
+  .lxb-calls .cl-stack { position: absolute; inset: 0; display: none; }
+  .lxb-calls .v-down .cl-down.cl-stack, .lxb-calls .v-up .cl-up.cl-stack { display: block; }
+
+  .lxb-calls .cl-line { position: absolute; left: 35px; width: 2px; background: var(--hairline); }
+  .lxb-calls .cl-stop { position: absolute; left: 31px; width: 10px; height: 10px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); transition: background 0.3s, border-color 0.3s; }
+  .lxb-calls .ge1 .cl-d1, .lxb-calls .ge2 .cl-d2, .lxb-calls .ge3 .cl-d3, .lxb-calls .ge4 .cl-d4, .lxb-calls .ge5 .cl-d5 { background: var(--ink); border-color: var(--ink); }
+  .lxb-calls .cl-row {
+    position: absolute; left: 226px; right: 26px; padding: 10px; display: grid; grid-template-columns: 178px minmax(0, 1fr); gap: 12px; align-items: start;
+    background: var(--f); border: 1.5px solid var(--d); border-radius: 14px; opacity: 0.5;
+    transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease;
+  }
+  .lxb-calls .ge1 .cl-r1, .lxb-calls .ge2 .cl-r2, .lxb-calls .ge3 .cl-r3, .lxb-calls .ge4 .cl-r4, .lxb-calls .ge5 .cl-r5 { opacity: 0.75; }
+  .lxb-calls :is(.s1, .s9) .cl-r1, .lxb-calls :is(.s2, .s8) .cl-r2, .lxb-calls :is(.s3, .s7) .cl-r3, .lxb-calls :is(.s4, .s6) .cl-r4, .lxb-calls .s5 .cl-r5 { opacity: 1; transform: translateY(-4px); box-shadow: 6px 6px 0 var(--d); }
+  .lxb-calls .cl-who { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+  .lxb-calls .cl-who b { font: 600 15px/20px var(--font-display); color: var(--ink); }
+  .lxb-calls .cl-tag { font: 500 10px/14px var(--font-mono); letter-spacing: 0.8px; text-transform: uppercase; padding: 1px 8px; color: var(--d); background: var(--paper); border: 1px solid var(--d); border-radius: 999px; }
+  .lxb-calls .cl-code { min-width: 0; padding: 8px 12px; font: 400 12.5px/18px var(--font-mono); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .lxb-calls .cl-code div, .lxb-calls .cl-mcode div { white-space: pre; border-radius: 3px; transition: background 0.3s; }
+  .lxb-calls .s3 .cl-rt :is(.cl-code, .cl-mcode) div:nth-child(1), .lxb-calls .s7 .cl-rt :is(.cl-code, .cl-mcode) div:nth-child(2) { background: var(--rt-fill); }
+
+  .lxb-calls .cl-tok, .lxb-calls .cl-mtok {
+    position: absolute; z-index: 2; left: 20px; height: 30px; max-width: 196px; padding: 0 14px 0 10px; display: flex; align-items: center; gap: 7px; white-space: nowrap;
+    font: 600 13px/18px var(--font-mono); color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--line);
+    transition: top 0.7s cubic-bezier(0.3, 0.1, 0.2, 1), background 0.3s, color 0.3s;
+  }
+  .lxb-calls :is(.s3, .s7) :is(.cl-tok, .cl-mtok) { color: var(--on); background: var(--rt); }
+  .lxb-calls .cl-ar { font-size: 15px; line-height: 18px; }
+  .lxb-calls .cl-ar.cl-up { display: none; }
+  .lxb-calls .ge6 .cl-ar.cl-up { display: inline; }
+  .lxb-calls .ge6 .cl-ar.cl-down { display: none; }
+
+  .lxb-calls .cl-m { position: relative; width: 358px; }
+  .lxb-calls .cl-mrow {
+    position: absolute; left: 0; width: 354px; overflow: hidden; background: var(--f); border: 1.5px solid var(--d); border-radius: 12px; opacity: 0.6;
+    transition: top 0.45s cubic-bezier(0.3, 0.1, 0.2, 1), height 0.45s cubic-bezier(0.3, 0.1, 0.2, 1), opacity 0.3s ease, box-shadow 0.3s ease;
+  }
+  .lxb-calls :is(.s1, .s9) .cl-m1, .lxb-calls :is(.s2, .s8) .cl-m2, .lxb-calls :is(.s3, .s7) .cl-m3, .lxb-calls :is(.s4, .s6) .cl-m4, .lxb-calls .s5 .cl-m5 { opacity: 1; box-shadow: 4px 4px 0 var(--d); }
+  .lxb-calls .cl-mhead { height: 37px; padding: 0 8px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .lxb-calls .cl-mhead b { font: 600 14px/18px var(--font-display); color: var(--ink); }
+  .lxb-calls .cl-mcode {
+    position: absolute; left: 8px; right: 8px; top: 76px; padding: 7px; font: 400 11px/17px var(--font-mono); color: var(--ink); background: var(--paper);
+    border: 1.5px solid var(--ink); border-radius: 8px; opacity: 0; transition: opacity 0.2s ease;
+  }
+  .lxb-calls :is(.s1, .s9) .cl-m1 .cl-mcode, .lxb-calls :is(.s2, .s8) .cl-m2 .cl-mcode, .lxb-calls :is(.s3, .s7) .cl-m3 .cl-mcode, .lxb-calls :is(.s4, .s6) .cl-m4 .cl-mcode, .lxb-calls .s5 .cl-m5 .cl-mcode { opacity: 1; transition-delay: 0.25s; }
+  .lxb-calls .cl-mtok { left: 12px; height: 28px; font-size: 12px; transition-duration: 0.45s, 0.3s, 0.3s; }
+</style>

@@ -1,0 +1,78 @@
+---
+// Board 6: what waits for what. One variant per place where JavaScript can run.
+import Board, { type Step } from './kit/Board.astro';
+import Sequence, { type Item, type Lane } from './kit/Sequence.astro';
+
+const variants = [
+  { id: 'own', label: 'React Native' },
+  { id: 'main', label: 'Nitro UI' },
+];
+
+const steps: Record<string, Step[]> = {
+  own: [
+    { label: 'React asks', title: 'React asks, and its thread waits.', why: 'translate has an answer, so JavaScript stops until the main thread is free to give it: 10 seconds at most.' },
+    { label: 'answer', title: 'The app answers on the main thread.', why: 'Your Swift and Kotlin never have to think about another thread.' },
+    { label: 'void', title: 'A call without an answer waits for nobody.', why: 'trackEvent is sent and JavaScript goes on. Calls still arrive in the order they were made.' },
+    { label: 'value', title: 'A value is read from a copy.', why: 'The app sends each change across, so reading shop.session does not cross at all.' },
+    { label: 'app asks', title: 'The app asks React, and the main thread waits.', why: 'showOrder has an answer too. The limit is 2 seconds, then the call fails with timed-out.' },
+    { label: 'nested', title: 'React asks the app back in the middle.', why: 'A thread that waits still serves what the other one asks. The two never block each other.' },
+    { label: 'done', title: 'React answers, and the app goes on.', why: 'On the same line, with no await.' },
+    { label: 'Promise', title: 'With a Promise nobody waits.', why: 'Both threads go on until the answer comes. On React Native it is the best way for the app to ask React something.' },
+  ],
+  main: [
+    { label: 'React asks', title: 'JavaScript lives on the main thread.', why: 'So React calling the app is one function calling another. Nothing crosses and nothing waits.' },
+    { label: 'app asks', title: 'And so is the app calling React.', why: 'showOrder returns on the same line. There is no time limit, because there is no other thread to wait for.' },
+    { label: 'void', title: 'A call without an answer runs at once.', why: 'If it fails, it throws where you called it.' },
+    { label: 'Promise', title: 'A Promise is the same everywhere.', why: 'The call returns at once and the answer comes later. The main thread is free meanwhile.' },
+  ],
+};
+
+const own: { lanes: Lane[]; items: Item[] } = {
+  lanes: [
+    { id: 'main', name: 'Main thread', note: 'your Swift and Kotlin', owner: 'host' },
+    { id: 'js', name: 'JavaScript thread', note: 'your React code', owner: 'react' },
+  ],
+  items: [
+    { at: 1, from: 'js', to: 'main', text: 'translate("cart")' },
+    { at: 1, waits: 'js', until: 2, text: 'waits, 10 s at most' },
+    { at: 2, from: 'main', to: 'js', text: '"Cart"', look: 'answer' },
+    { at: 3, from: 'js', to: 'main', text: 'trackEvent("open")' },
+    { at: 4, on: 'js', text: 'useValue(shop.session)', sub: 'reads its own copy' },
+    { at: 5, from: 'main', to: 'js', text: 'showOrder("A-42")' },
+    { at: 5, waits: 'main', until: 7, text: 'waits, 2 s at most' },
+    { at: 6, from: 'js', to: 'main', text: 'translate("order")' },
+    { at: 6, from: 'main', to: 'js', text: '"Order"', look: 'answer' },
+    { at: 7, from: 'js', to: 'main', text: 'true', look: 'answer' },
+    { at: 8, from: 'js', to: 'main', text: 'openCheckout(order)' },
+    { at: 8, on: 'main', text: 'the checkout is open', sub: 'both threads are free' },
+    { at: 8, from: 'main', to: 'js', text: "'paid'", look: 'answer' },
+  ],
+};
+
+const main: { lanes: Lane[]; items: Item[] } = {
+  lanes: [
+    { id: 'app', name: 'Your app', note: 'on the main thread', owner: 'host' },
+    { id: 'js', name: 'React', note: 'on the main thread too', owner: 'react' },
+  ],
+  items: [
+    { at: 1, from: 'js', to: 'app', text: 'translate("cart")' },
+    { at: 1, from: 'app', to: 'js', text: '"Cart"', look: 'answer' },
+    { at: 2, from: 'app', to: 'js', text: 'showOrder("A-42")' },
+    { at: 2, from: 'js', to: 'app', text: 'true', look: 'answer' },
+    { at: 3, from: 'js', to: 'app', text: 'trackEvent("open")' },
+    { at: 4, from: 'js', to: 'app', text: 'openCheckout(order)' },
+    { at: 4, on: 'app', text: 'the checkout is open', sub: 'the main thread is free' },
+    { at: 4, from: 'app', to: 'js', text: "'paid'", look: 'answer' },
+  ],
+};
+---
+
+<Board name="threads" label="Two threads" steps={steps} variants={variants} choice="Where JavaScript runs">
+  <Fragment slot="wide"><Sequence {...own} layout="wide" variant="own" /><Sequence {...main} layout="wide" variant="main" /></Fragment>
+  <Fragment slot="phone"><Sequence {...own} layout="phone" variant="own" /><Sequence {...main} layout="phone" variant="main" /></Fragment>
+  <Fragment slot="takeaway"><strong>What to keep.</strong> Your native code always runs on the main thread. A sync call holds the thread that makes it; a <code>Promise</code> holds nobody.</Fragment>
+</Board>
+
+<style is:global>
+  .lxb-threads .v-own .sq-v-main, .lxb-threads .v-main .sq-v-own { display: none; }
+</style>

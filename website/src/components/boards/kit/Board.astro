@@ -1,6 +1,6 @@
 ---
-// The shared shell of the Learn boards: a step player (controls, a clickable rail, the current step in one
-// sentence) around a drawing that the board itself provides. Ported from the design canvas kit.
+// The shared shell of the Learn boards: a step player (controls, a clickable rail, the current step in one sentence)
+// around a drawing that the board itself provides.
 //
 // The drawing is driven only by classes on the stage element, so a board's CSS never needs JavaScript:
 //   .s3          exactly step 3
@@ -8,9 +8,9 @@
 //   .v-<id>      the chosen variant, when the board has variants
 //   .lx-odd / .lx-even   alternate on every step, to restart an entrance animation
 //
-// Each board draws its stage twice: `wide`, a fixed drawing `wideWidth` px wide, and `phone`, 358 px wide.
-// The kit shows the wide drawing while it fits at no less than MIN_ZOOM of its size, and the phone drawing
-// otherwise. The choice follows the width of the board itself, never the viewport.
+// Each board draws its stage twice, in two slots: `wide`, a fixed drawing `wideWidth` px wide, and `phone`, 358 px wide.
+// The kit shows the wide drawing while it fits at no less than MIN_ZOOM of its size, and the phone drawing otherwise.
+// The choice follows the width of the board itself, never the viewport.
 //
 // Inside the drawings, an element with data-lx-hole="key" shows the current step's `key`, and one with
 // data-lx-cls="key" takes it as its class. Without JavaScript the board shows its last step.
@@ -34,21 +34,15 @@ interface Props {
   /** The steps, or one list per variant id. */
   steps: Step[] | Record<string, Step[]>;
   variants?: Variant[];
+  /** What the reader chooses with the variants, for a screen reader. */
+  choice?: string;
   /** Milliseconds per step while playing. */
   ms?: number;
   /** Width of the wide drawing, in px. */
-  wideWidth: number;
-  wide: string;
-  phone: string;
-  /** HTML above the step title (a state pill, for example). */
-  extra?: string;
-  /** HTML shown only with the phone drawing, under the rail. */
-  phoneNote?: string;
-  takeaway: string;
+  wideWidth?: number;
 }
 
-const { name, label, steps, variants = [], ms = 2600, wideWidth, wide, phone, extra = '', phoneNote = '', takeaway } =
-  Astro.props;
+const { name, label, steps, variants = [], choice = 'Variant', ms = 3200, wideWidth = 1013 } = Astro.props;
 const v0 = variants[0]?.id ?? 'x';
 const list: Step[] = Array.isArray(steps) ? steps : steps[v0];
 const last = list.length;
@@ -71,7 +65,7 @@ const now = list[last - 1];
     <div class="lx-bar">
       {
         variants.length > 0 && (
-          <div class="lx-segs" role="group" aria-label="Direction">
+          <div class="lx-segs" role="group" aria-label={choice}>
             {variants.map((x, i) => (
               <button type="button" class:list={['lx-seg', { on: i === 0 }]} data-lx-variant={x.id} aria-pressed={i === 0 ? 'true' : 'false'}>
                 {x.label}
@@ -87,22 +81,21 @@ const now = list[last - 1];
     </div>
     <div class="lx-rail" data-lx-rail></div>
     <span class="lx-railnow" data-lx-railnow>{last} / {last} · {now.label}</span>
-    {phoneNote && <div class="lx-phone-note" set:html={phoneNote} />}
     <div class={stageCls} data-lx-stage>
       <div class="lx-now" data-lx-now>
-        {extra && <Fragment set:html={extra} />}
+        <slot name="where" />
         <p class="lx-title" data-lx-hole="title">{now.title}</p>
         <p class="lx-why" data-lx-hole="why">{now.why}</p>
       </div>
-      <div class="lx-draw lx-draw-wide"><div class="lx-fit" set:html={wide} /></div>
-      <div class="lx-draw lx-draw-phone"><div class="lx-fit" set:html={phone} /></div>
+      <div class="lx-draw lx-draw-wide"><div class="lx-fit"><slot name="wide" /></div></div>
+      <div class="lx-draw lx-draw-phone"><div class="lx-fit"><slot name="phone" /></div></div>
     </div>
-    <div class="lx-take" set:html={takeaway} />
+    <div class="lx-take"><slot name="takeaway" /></div>
   </div>
 </section>
 
 <style is:global>
-  /* Canvas token names, mapped to the site tokens so both themes follow. */
+  /* Short names for the site's tokens, so both themes follow. */
   .lxb {
     --ink: var(--ct-ink);
     --paper: var(--ct-paper);
@@ -268,11 +261,10 @@ const now = list[last - 1];
 
   /* Which drawing shows. The script sets is-wide or is-phone; without it, a container query decides. */
   .lxb .lx-draw { min-width: 0; }
-  /* The drawing keeps the spacing it had as direct content of the stage on the canvas. */
   .lxb .lx-fit { display: flex; flex-direction: column; gap: 20px; }
   .lxb .lx-draw-wide .lx-fit { width: var(--lx-wide); zoom: var(--lx-zoom, 1); }
   .lxb .lx-draw-phone .lx-fit { width: 358px; max-width: 100%; margin-inline: auto; zoom: var(--lx-zoom, 1); }
-  .lxb .lx-draw-wide, .lxb .lx-ico, .lxb .lx-railnow, .lxb .lx-phone-note { display: none; }
+  .lxb .lx-draw-wide, .lxb .lx-ico, .lxb .lx-railnow { display: none; }
   .lxb:not(.is-js) :is(.lx-bar, .lx-rail) { display: none; }
   @container lxb (min-width: 1072px) {
     .lxb:not(.is-js) .lx-draw-wide { display: block; }
@@ -280,11 +272,10 @@ const now = list[last - 1];
   }
   .lxb.is-wide .lx-draw-wide { display: block; }
   .lxb.is-wide .lx-draw-phone { display: none; }
-  .lxb.is-phone .lx-phone-note { display: flex; flex-direction: column; gap: 16px; }
   .lxb.is-phone .lx-ico { display: inline; }
   .lxb.is-phone .lx-word { display: none; }
 
-  /* The phone layout, as the canvas phone column. */
+  /* The phone layout. */
   .lxb.is-phone .lx-sheet { padding: 20px 16px 24px; gap: 16px; }
   .lxb.is-phone .lx-bar { gap: 8px; flex-wrap: nowrap; }
   .lxb.is-phone .lx-btn { padding: 8px 14px; min-width: 48px; }

@@ -1,0 +1,22 @@
+---
+// Board 1: one interface becomes Swift, Kotlin and TypeScript, and what happens when it changes.
+import Board, { type Step } from './kit/Board.astro';
+import Scene from './generate/Scene.astro';
+
+const steps: Step[] = [
+  { label: 'write', title: 'You write an interface.', why: 'One file for everybody. Here, the app can translate a text for React.' },
+  { label: 'generate', title: 'One command reads it.', why: 'It checks every type first. One that cannot cross is refused here, with its line and what to write instead.' },
+  { label: 'native', title: 'It writes the Swift and the Kotlin.', why: 'What your class has to implement, and the object your app calls when React is the one that answers.' },
+  { label: 'React', title: 'And the TypeScript.', why: 'The object that your components import.' },
+  { label: 'module', title: 'All of it is one module of your app.', why: "Nitro's own generator adds the C++ that joins the two sides. You never open it: the build finds the module and compiles it." },
+  { label: 'use', title: 'You write the two ends.', why: 'A class in Swift or Kotlin, and a component that calls it.' },
+  { label: 'change', title: 'One day the interface changes.', why: 'translate needs a number too. You change one line and run the command again.' },
+  { label: 'compilers', title: 'And the compilers show you where.', why: 'Each one stops at the code that is out of date. Nothing is left to find out at run time.' },
+];
+---
+
+<Board name="generate" label="One interface, three languages" {steps}>
+  <Scene slot="wide" layout="wide" />
+  <Scene slot="phone" layout="phone" />
+  <Fragment slot="takeaway"><strong>What to keep.</strong> The interface is the only thing you write about the contract. Everything else comes from it, so the three languages cannot disagree.</Fragment>
+</Board>

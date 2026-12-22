@@ -1,6 +1,16 @@
 ---
 title: Who answers
-description: STUB
+tableOfContents: false
+description: Several screens provide the same contract. See which one answers a call as screens open, close and cover each other.
 ---
 
-STUB
+import WhoAnswers from '../../../components/boards/WhoAnswers.astro';
+
+Two React screens can provide the same contract at the same time. The library never asks both: it picks one, and the user decides which without knowing it.
+
+<WhoAnswers />
+
+## Next
+
+- Read: [several screens](/practice/several-screens/), with the rules and the code
+- Next board: [a call that comes too early](/learn/early-calls/)

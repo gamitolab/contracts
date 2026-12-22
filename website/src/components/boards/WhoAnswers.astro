@@ -1,0 +1,21 @@
+---
+// Board 3: several providers of one contract, and the one that answers.
+import Board, { type Step } from './kit/Board.astro';
+import Scene from './who/Scene.astro';
+
+const ask = 'Contracts.consume(Orders.self)';
+const steps: Step[] = [
+  { label: 'one', title: 'A React screen provides Orders, and the user sees it.', why: 'So it answers. Each place where React renders is a surface, and what a component provides belongs to its surface.', token: '→ answers', ask },
+  { label: 'two', title: 'A second screen opens on top, and provides Orders too.', why: 'Both are mounted. The one that the user sees answers.', token: '→ answers', ask },
+  { label: 'back', title: 'Back to the first one: it answers again.', why: 'The second screen is gone, and what it provided went with it.', token: '→ answers', ask },
+  { label: 'native', title: 'A native screen covers React.', why: 'Screen A is still mounted, but nobody sees it. What is provided outside any screen answers now.', token: '→ answers', ask },
+  { label: 'nobody', title: 'Without that one, nobody answers.', why: 'The call fails at once with no-provider. A covered screen never answers by surprise.', token: '✕ no-provider', ask },
+  { label: 'named', title: 'Unless the app names the screen.', why: 'Then that one answers, covered or not, and nobody else can.', token: '→ answers', ask: 'Contracts.consume(Orders.self, surface: a)' },
+];
+---
+
+<Board name="who" label="Who answers" {steps}>
+  <Scene slot="wide" layout="wide" />
+  <Scene slot="phone" layout="phone" />
+  <Fragment slot="takeaway"><strong>What to keep.</strong> One call goes to one provider: the surface you name, or the one that the user sees, or the one that belongs to no screen. In that order.</Fragment>
+</Board>

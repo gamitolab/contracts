@@ -1,6 +1,16 @@
 ---
 title: A value that changes
-description: STUB
+tableOfContents: false
+description: Who hears a value change, when a screen renders, and why a covered screen stays quiet.
 ---
 
-STUB
+import Values from '../../../components/boards/Values.astro';
+
+`session: Value<Session>` is a value with an owner. Here the app owns it and two React screens use it. Follow it through a few changes.
+
+<Values />
+
+## Next
+
+- Do it: [read a value in React](/react/call-the-app/#read-a-value-that-changes), [provide one from the app](/native/provide/#provide-a-value-that-changes)
+- Next board: [two threads](/learn/threads/)

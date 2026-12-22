@@ -1,0 +1,41 @@
+---
+// Board 5: a value of the app, and who hears it change.
+import Board, { type Step } from './kit/Board.astro';
+import Sequence, { type Item, type Lane } from './kit/Sequence.astro';
+
+const steps: Step[] = [
+  { label: 'nobody', title: 'Nobody provides the value yet.', why: 'useValue gives undefined. It is not an error: draw the screen without it.' },
+  { label: 'provide', title: 'The app provides it, and the screen renders.', why: 'From here on, useValue gives the session.' },
+  { label: 'set', title: 'The app sets a new one, and the screen renders again.', why: 'There is no event to subscribe to and nothing to ask for.' },
+  { label: 'equal', title: 'Setting an equal value tells nobody.', why: 'Structs are compared by their content, field by field.' },
+  { label: 'cover', title: 'A second screen covers the first.', why: 'Both are mounted, and both use the session.' },
+  { label: 'quiet', title: 'Only the screen the user sees renders.', why: 'Three changes come. The covered screen does no work for any of them.' },
+  { label: 'back', title: 'Back to the first screen: it renders once.', why: 'With the last value. The two in between never cost it anything.' },
+];
+
+const lanes: Lane[] = [
+  { id: 'app', name: 'Your app', note: 'provides the session', owner: 'host' },
+  { id: 'home', name: 'Home', note: 'a React screen', owner: 'react' },
+  { id: 'cart', name: 'Cart', note: 'a React screen', owner: 'react' },
+];
+
+const items: Item[] = [
+  { at: 1, on: 'home', text: 'undefined', look: 'quiet' },
+  { at: 2, from: 'app', to: 'home', text: 'signed out' },
+  { at: 2, on: 'home', text: 'renders', sub: 'signed out' },
+  { at: 3, from: 'app', to: 'home', text: 'Ana' },
+  { at: 3, on: 'home', text: 'renders', sub: 'Ana' },
+  { at: 4, on: 'app', text: 'set(Ana)', sub: 'equal: nobody hears', look: 'quiet' },
+  { at: 5, on: 'cart', text: 'opens', sub: 'on top of Home' },
+  { at: 6, from: 'app', to: 'cart', text: 'Bo, Cleo, Dan' },
+  { at: 6, on: 'cart', text: 'renders × 3', sub: 'the user sees it' },
+  { at: 6, on: 'home', text: 'covered', sub: 'no render', look: 'quiet' },
+  { at: 7, on: 'home', text: 'renders once', sub: 'Dan', look: 'good' },
+];
+---
+
+<Board name="values" label="A value that changes" {steps}>
+  <Sequence slot="wide" {lanes} {items} layout="wide" />
+  <Sequence slot="phone" {lanes} {items} layout="phone" />
+  <Fragment slot="takeaway"><strong>What to keep.</strong> A <code>Value</code> has one owner that sets it and any number of readers that follow it. It works the same when React is the owner and the app listens.</Fragment>
+</Board>

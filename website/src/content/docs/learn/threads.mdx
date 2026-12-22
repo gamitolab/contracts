@@ -1,6 +1,16 @@
 ---
 title: Two threads
-description: STUB
+tableOfContents: false
+description: What waits for what when JavaScript has a thread of its own, and what changes when it does not.
 ---
 
-STUB
+import Threads from '../../../components/boards/Threads.astro';
+
+On React Native, JavaScript runs on its own thread, and your native code on the main one. On Nitro UI both share the main thread. Your code is the same in the two; what a call costs is not.
+
+<Threads />
+
+## Next
+
+- Read: [what each kind of call costs](/reference/threads/)
+- First board: [one interface, three languages](/learn/generate/)

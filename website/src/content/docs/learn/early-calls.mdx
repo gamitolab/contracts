@@ -1,6 +1,16 @@
 ---
 title: A call that comes too early
-description: STUB
+tableOfContents: false
+description: What happens when the app calls React before React is there, and how to make sure nothing is lost.
 ---
 
-STUB
+import EarlyCalls from '../../../components/boards/EarlyCalls.astro';
+
+An app is on screen before its JavaScript has loaded. If it asks React something in that time, there is nobody to answer. See what happens, and then the way around it.
+
+<EarlyCalls />
+
+## Next
+
+- Do it: [before React is ready](/practice/before-react-is-ready/), with the code
+- Next board: [a value that changes](/learn/values/)

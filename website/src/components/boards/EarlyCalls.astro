@@ -1,0 +1,62 @@
+---
+// Board 4: a call to React before React is there, and the way around it.
+import Board, { type Step } from './kit/Board.astro';
+import Sequence, { type Item, type Lane } from './kit/Sequence.astro';
+
+const variants = [
+  { id: 'now', label: 'Ask at once' },
+  { id: 'ready', label: 'Wait for ready()' },
+];
+
+const steps: Record<string, Step[]> = {
+  now: [
+    { label: 'launch', title: 'The app starts. React does not exist yet.', why: 'The native part is on screen long before JavaScript has loaded.' },
+    { label: 'tap', title: 'The user taps a notification: open order A-42.', why: 'The app asks React to show it.' },
+    { label: 'nobody', title: 'Nobody provides Orders, so the call fails at once.', why: 'The reason is no-provider. The library does not wait and does not keep the call for later.' },
+    { label: 'too late', title: 'Then React arrives, and nobody asks it again.', why: 'The order is never shown. The call was right, only too early.' },
+  ],
+  ready: [
+    { label: 'provide', title: 'The app provides its own contract first.', why: 'It needs no React for that. Shop has one more member here: ready(): void.' },
+    { label: 'keep', title: 'The user taps the notification, and the app keeps it.', why: 'One variable is enough: the order to open when React can.' },
+    { label: 'mount', title: 'React arrives and provides Orders.', why: 'The screen is mounted, and useProvide has told the app about it.' },
+    { label: 'ready', title: 'And it says so.', why: 'An effect calls shop.ready(). The app is always there, so this call always finds it.' },
+    { label: 'ask', title: 'Now the app asks.', why: 'The same call as before, at the right moment.' },
+    { label: 'true', title: 'React shows the order and answers true.', why: 'Nothing was lost, and no timer was involved.' },
+  ],
+};
+
+const lanes: Lane[] = [
+  { id: 'app', name: 'Your app', note: 'there from the start', owner: 'host' },
+  { id: 'react', name: 'React', note: 'comes later', owner: 'react' },
+];
+
+const now: Item[] = [
+  { at: 1, on: 'app', text: 'the app starts' },
+  { at: 1, on: 'react', text: 'nobody here yet', sub: 'JavaScript is loading', look: 'quiet' },
+  { at: 2, on: 'app', text: 'notification: A-42' },
+  { at: 2, from: 'app', to: 'react', text: 'showOrder("A-42")', look: 'lost' },
+  { at: 3, on: 'app', text: 'no-provider', sub: 'the call fails here, now', look: 'bad' },
+  { at: 4, on: 'react', text: 'useProvide(Orders, …)', sub: 'the screen is mounted' },
+  { at: 4, on: 'react', text: 'waits for a call', sub: 'that nobody makes', look: 'quiet' },
+];
+
+const ready: Item[] = [
+  { at: 1, on: 'app', text: 'provide(Shop, …)', sub: 'at launch' },
+  { at: 2, on: 'app', text: 'pending = "A-42"', sub: 'notification: keep it' },
+  { at: 3, on: 'react', text: 'useProvide(Orders, …)', sub: 'the screen is mounted' },
+  { at: 4, from: 'react', to: 'app', text: 'shop.ready()' },
+  { at: 5, from: 'app', to: 'react', text: 'showOrder("A-42")' },
+  { at: 6, on: 'react', text: 'order A-42 is on screen', look: 'good' },
+  { at: 6, from: 'react', to: 'app', text: 'true', look: 'answer' },
+];
+---
+
+<Board name="early" label="A call that comes too early" steps={steps} variants={variants} choice="What the app does">
+  <Fragment slot="wide"><Sequence {lanes} items={now} layout="wide" variant="now" /><Sequence {lanes} items={ready} layout="wide" variant="ready" /></Fragment>
+  <Fragment slot="phone"><Sequence {lanes} items={now} layout="phone" variant="now" /><Sequence {lanes} items={ready} layout="phone" variant="ready" /></Fragment>
+  <Fragment slot="takeaway"><strong>What to keep.</strong> A call goes to whoever is there at that moment. When the app may be early, let React say it is ready, and ask then.</Fragment>
+</Board>
+
+<style is:global>
+  .lxb-early .v-now .sq-v-ready, .lxb-early .v-ready .sq-v-now { display: none; }
+</style>
