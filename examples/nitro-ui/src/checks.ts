@@ -1,6 +1,6 @@
 /** The same in every example: what React answers to the app, and the checks React makes by itself. */
 import { consume, ContractError, type ProviderOf } from '@gamitolab/contracts'
-import { Results, Shop, type Orders } from 'app-contracts'
+import { Results, Shop, Unions, type Orders } from 'app-contracts'
 import { hopToMain } from './hop-to-main'
 
 const countTo = (size: number) => Uint8Array.from({ length: size }, (_, i) => i)
@@ -15,6 +15,7 @@ export function ordersFor(who: string): Calls {
   return {
     whoAnswers: () => who,
     summarize: async (order) => ({ id: order.id, lines: order.items.length }),
+    describe: async (id, label) => label ?? id,
     note: (text) => void notes.push(text),
     notes: () => [...notes],
     greet: (key) => `${who} says ${consume(Shop).translate(key)}`,
@@ -66,6 +67,12 @@ export async function checkFromReact(): Promise<void> {
     shop.upload(countTo(4).buffer)
     const file = new Uint8Array(await shop.file(4))
     return shop.sum(countTo(4).buffer) === 6 && shop.received() === before + 6 && file.join() === '0,1,2,3'
+  })
+  await run('unions', async () => {
+    const unions = consume(Unions)
+    const calls = unions.change('card') === 'cash' && unions.labelOf('a') === 'a' && unions.labelOf(7) === 7
+    const later = (await unions.idOf(7)) === 7 && (await unions.idOf('a')) === 'a' && (await unions.idOf(undefined)) === undefined
+    return calls && later && unions.payment.get() === 'cash' && unions.lastId.get() === 'u-1' && unions.lastLabel.get() === undefined
   })
   await run('value', () => shop.session.get().userId === 'u-1')
   await run('sync-speed', () => {
