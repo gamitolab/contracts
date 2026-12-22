@@ -1,0 +1,289 @@
+---
+// The home hero: a contract at work. A phone with native parts (blue) and React parts (amber), the contract between
+// them, and the code of both ends. Every tap crosses the contract: a token travels from the part that calls, through
+// the line of the member, to the part that answers, and the answer comes back the same way.
+// Nothing moves until the reader taps or presses Auto play. Logic: ./demo/controller.ts. Texts: ./demo/script.ts.
+import { CODE, CONTRACTS, SAY } from './demo/script';
+
+const description =
+  'A drawing of a phone with native parts in blue and React parts in amber, next to the contract they share. ' +
+  'Native: a bar with a bell and a sign-in button, a tab bar with a cart badge, a checkout sheet. ' +
+  'React: a greeting, a product with an Add button, and a total with a Pay button. ' +
+  'Each button makes one side call the other through a member of the contract.';
+---
+
+<div class="cd not-content" data-cd role="group" aria-label="A contract at work" aria-describedby="cd-desc">
+  <p id="cd-desc" class="cd-sr">{description}</p>
+  <div class="cd-phone">
+    <div class="cd-screen" data-cd-screen>
+      <div class="cd-part cd-host cd-nav">
+        <b>Shop</b>
+        <button type="button" class="cd-round" data-cd-bell aria-label="Native: show a notification">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5h9c-.9-1-1.3-1.8-1.3-4.2A3.2 3.2 0 0 0 8 4a3.2 3.2 0 0 0-3.2 3.3c0 2.4-.4 3.2-1.3 4.2zM6.8 13.6h2.4M8 2.4V4" /></svg>
+        </button>
+        <button type="button" class="cd-pill" data-cd-sign aria-label="Native: sign in"><span data-cd-sign-text>Sign in</span></button>
+      </div>
+
+      <div class="cd-part cd-react cd-hello" data-cd-hello>
+        <span class="cd-face" data-cd-face aria-hidden="true">?</span>
+        <span class="cd-lines"><b data-cd-name>Hello, guest</b><small data-cd-note>You are signed out.</small></span>
+      </div>
+
+      <div class="cd-part cd-react cd-main" data-cd-main>
+        <div class="cd-shop" data-cd-shop>
+          <span class="cd-pic" aria-hidden="true"></span>
+          <span class="cd-lines"><b>Coffee beans</b><small>12 €</small></span>
+          <button type="button" class="cd-pill" data-cd-add aria-label="React: add to the cart">Add</button>
+        </div>
+        <div class="cd-order" data-cd-order hidden>
+          <span class="cd-lines"><b>Order A-42</b><small>Ready to collect at the shop.</small></span>
+          <button type="button" class="cd-pill" data-cd-close aria-label="React: back to the products">Back</button>
+        </div>
+      </div>
+
+      <div class="cd-part cd-react cd-total" data-cd-total>
+        <span class="cd-lines"><b data-cd-sum>0 €</b><small data-cd-state>Your cart is empty.</small></span>
+        <button type="button" class="cd-pill cd-strong" data-cd-pay aria-label="React: pay">Pay</button>
+      </div>
+
+      <div class="cd-part cd-host cd-tabs" aria-hidden="true">
+        <i></i><span class="cd-cart" data-cd-cart><i></i><em data-cd-badge hidden>0</em></span><i></i><i></i>
+      </div>
+
+      <button type="button" class="cd-part cd-host cd-banner" data-cd-banner inert aria-label="Native notification: order A-42 is ready. Open it.">
+        <b>Order A-42 is ready</b><small>Tap to open it.</small>
+      </button>
+      <div class="cd-shade" data-cd-shade aria-hidden="true"></div>
+      <div class="cd-part cd-host cd-sheet" data-cd-sheet inert>
+        <b>Checkout</b>
+        <small data-cd-due>12 € with card ···· 4242</small>
+        <span class="cd-row">
+          <button type="button" class="cd-pill cd-strong" data-cd-ok aria-label="Native: confirm the payment">Confirm</button>
+          <button type="button" class="cd-pill" data-cd-no aria-label="Native: cancel the payment">Cancel</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cd-side">
+    <div class="cd-sheetcard" aria-hidden="true">
+      <span class="cd-tab">shop.contract.ts</span>
+      {CONTRACTS.map((c) => (
+        <div class={`cd-contract cd-${c.owner}`}>
+          <span class="cd-who"><b>{c.name}</b> {c.answers}</span>
+          {c.members.map((m) => (
+            <code class="cd-member" data-cd-member={m.id}><i class="cd-dot"></i>{m.code}</code>
+          ))}
+        </div>
+      ))}
+    </div>
+    <div class="cd-ends">
+      <div class="cd-end cd-host" aria-hidden="true">
+        <span class="cd-end-h"><b>Native</b></span>
+        <pre data-cd-native>{CODE.idle.swift}</pre>
+      </div>
+      <div class="cd-end cd-react" aria-hidden="true">
+        <span class="cd-end-h"><b>React</b></span>
+        <pre data-cd-react>{CODE.idle.react}</pre>
+      </div>
+      <div class="cd-lang" role="group" aria-label="Language of the native code">
+        <button type="button" class="on" data-cd-lang="swift" aria-pressed="true">Swift</button>
+        <button type="button" data-cd-lang="kotlin" aria-pressed="false">Kotlin</button>
+      </div>
+    </div>
+    <p class="cd-say" data-cd-say aria-live="polite">{SAY.start}</p>
+    <div class="cd-controls">
+      <button type="button" class="cd-btn cd-play" data-cd-play>
+        <svg class="cd-ic-play" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.8 10 6 3 10.2z" fill="currentColor" /></svg>
+        <svg class="cd-ic-stop" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" fill="currentColor" /></svg>
+        <span data-cd-play-text>Auto play</span>
+      </button>
+      <button type="button" class="cd-btn" data-cd-reset aria-disabled="true">Reset</button>
+    </div>
+  </div>
+  <div class="cd-air" data-cd-air aria-hidden="true"></div>
+</div>
+
+<script>
+  import { mountDemo } from './demo/controller';
+  document.querySelectorAll<HTMLElement>('[data-cd]').forEach(mountDemo);
+</script>
+
+<style is:global>
+  .cd {
+    position: relative;
+    flex: none;
+    display: grid;
+    grid-template-columns: 250px 296px;
+    gap: 20px;
+    align-items: start;
+    width: 566px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cd *, .cd *::before { box-sizing: border-box; }
+  .cd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .cd-host { --c: var(--ct-host); --f: var(--ct-host-f); --d: var(--ct-host-d); }
+  .cd-react { --c: var(--ct-react); --f: var(--ct-react-f); --d: var(--ct-react-d); }
+
+  /* The phone. */
+  .cd-phone {
+    height: 508px;
+    padding: 10px;
+    border: 2px solid var(--ct-ink);
+    border-radius: 34px;
+    background: var(--ct-paper);
+    box-shadow: 6px 6px 0 var(--ct-ink);
+  }
+  .cd-screen {
+    position: relative;
+    height: 100%;
+    padding: 8px;
+    border-radius: 24px;
+    background: var(--ct-page);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ct-ink);
+    font: 400 13px/18px var(--sl-font);
+  }
+  .cd-part { border: 1.5px solid var(--d); border-radius: 12px; background: var(--f); }
+  .cd-part b { font: 600 15px/20px var(--ct-display); }
+  .cd-part small { display: block; color: var(--d); font-size: 12px; line-height: 16px; }
+  .cd-nav { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 8px 0 14px; border-radius: 16px 16px 12px 12px; }
+  .cd-nav b { margin-inline-end: auto; }
+  .cd-round, .cd-pill {
+    border: 1.5px solid var(--d); background: var(--ct-paper); color: var(--d); cursor: pointer; margin: 0; padding: 0;
+    font: 600 12.5px/16px var(--ct-display); box-shadow: 2px 2px 0 var(--d); transition: transform 0.12s ease-out;
+  }
+  .cd-round { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+  .cd-pill { min-height: 32px; padding: 0 12px; border-radius: 999px; }
+  .cd-strong { background: var(--d); color: var(--f); box-shadow: 2px 2px 0 var(--c); }
+  .cd :is(.cd-round, .cd-pill):hover { transform: translate(-1px, -1px); }
+  .cd :is(.cd-round, .cd-pill):active { transform: translate(2px, 2px); }
+  .cd button:focus-visible { outline: 3px solid var(--ct-focus); outline-offset: 2px; }
+  .cd-lines { min-width: 0; flex: 1; display: block; }
+  .cd-lines b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cd-hello { display: flex; align-items: center; gap: 12px; padding: 14px 12px; }
+  .cd-face {
+    flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    border: 1.5px solid var(--d); background: var(--ct-paper); color: var(--d); font: 700 16px/1 var(--ct-display);
+  }
+  .cd-main { flex: 1; padding: 14px 12px; display: grid; }
+  .cd-main > * { grid-area: 1 / 1; }
+  .cd-main > [hidden] { display: none; }
+  .cd-shop, .cd-order { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 8px; }
+  .cd-shop { grid-template-rows: 1fr auto; }
+  .cd-pic {
+    grid-column: 1 / -1; align-self: stretch; border-radius: 9px; border: 1.5px dashed var(--d);
+    background:
+      radial-gradient(ellipse 13px 8px at 32% 44%, var(--d) 98%, transparent),
+      radial-gradient(ellipse 13px 8px at 50% 62%, var(--c) 98%, transparent),
+      radial-gradient(ellipse 13px 8px at 66% 40%, var(--d) 98%, transparent),
+      var(--ct-paper);
+  }
+  .cd-order { align-content: center; }
+  .cd-total { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .cd-tabs { display: flex; align-items: center; justify-content: space-around; height: 54px; padding: 0 12px; border-radius: 12px 12px 16px 16px; }
+  .cd-tabs i { display: block; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--d); background: var(--ct-paper); }
+  .cd-cart { position: relative; }
+  .cd-cart i { background: var(--d); }
+  .cd-cart em {
+    position: absolute; top: -8px; left: 14px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+    background: var(--ct-risk); color: var(--ct-on); font: 700 12px/20px var(--ct-display); text-align: center; font-style: normal;
+  }
+
+  /* What the app puts on top: a notification and the checkout. */
+  .cd-banner {
+    position: absolute; z-index: 3; top: 8px; left: 8px; right: 8px; padding: 9px 14px; text-align: start; cursor: pointer;
+    border-radius: 16px; box-shadow: 3px 3px 0 var(--d); color: var(--ct-ink); font: inherit; background: var(--ct-paper);
+    transform: translateY(-84px); visibility: hidden; transition: transform 0.35s cubic-bezier(0.34, 1.2, 0.64, 1), visibility 0s 0.35s;
+  }
+  .cd-banner b { display: block; }
+  .cd.has-banner .cd-banner { transform: none; visibility: visible; transition-delay: 0s; }
+  .cd-shade {
+    position: absolute; inset: 0; z-index: 2; background: var(--ct-scrim); opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out;
+  }
+  .cd.has-sheet .cd-shade { opacity: 1; pointer-events: auto; }
+  .cd-sheet {
+    position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 8px; padding: 14px; display: flex; flex-direction: column; gap: 4px;
+    border-radius: 16px; background: var(--ct-paper); transform: translateY(calc(100% + 16px)); visibility: hidden;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.35s;
+  }
+  .cd.has-sheet .cd-sheet { transform: none; visibility: visible; transition-delay: 0s; }
+  .cd-row { display: flex; gap: 8px; margin-top: 8px; }
+
+  /* A part that just heard something. */
+  .cd-hit { animation: cd-hit 0.6s ease-out; }
+  @keyframes cd-hit {
+    0% { box-shadow: 0 0 0 0 var(--c); }
+    40% { box-shadow: 0 0 0 5px var(--c); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  .cd-pop { animation: cd-pop 0.4s cubic-bezier(0.34, 1.4, 0.64, 1); }
+  @keyframes cd-pop { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+
+  /* The contract and the code of its two ends. */
+  .cd-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 10px; }
+  .cd-sheetcard { position: relative; padding: 18px 10px 8px; border: 1px solid var(--ct-ink); border-radius: 4px; background: var(--ct-paper); }
+  .cd-tab {
+    position: absolute; top: -10px; left: 12px; padding: 1px 8px; border: 1px solid var(--ct-ink); border-radius: 3px;
+    background: var(--ct-paper); color: var(--ct-ink); font: 500 11px var(--sl-font-mono); letter-spacing: 0.04em;
+  }
+  .cd-contract + .cd-contract { margin-top: 8px; }
+  .cd-who { display: block; padding: 0 4px 2px; color: var(--d); font: 500 12px/18px var(--sl-font); }
+  .cd-who b { font: 600 14px/18px var(--ct-display); }
+  .cd-member {
+    position: relative; display: flex; align-items: center; gap: 7px; height: 27px; padding: 0 6px; border-radius: 6px; white-space: nowrap;
+    border: 1.5px solid transparent; background: none; color: var(--ct-ink); font: 400 11px/1 var(--sl-font-mono); transition: background 0.2s, border-color 0.2s;
+  }
+  .cd-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .cd-member.is-live { background: var(--f); border-color: var(--d); }
+  .cd-member.is-waiting .cd-dot { animation: cd-wait 0.9s ease-in-out infinite alternate; }
+  @keyframes cd-wait { from { transform: scale(0.8); opacity: 0.4; } to { transform: scale(1.5); opacity: 1; } }
+
+  .cd-ends { position: relative; display: flex; flex-direction: column; gap: 10px; }
+  .cd-end { padding: 7px 10px 9px; border: 1.5px solid var(--d); border-radius: 10px; background: var(--f); }
+  .cd-end-h { display: flex; align-items: center; height: 22px; color: var(--d); }
+  .cd-end-h b { font: 600 13px/18px var(--ct-display); }
+  .cd-end pre { margin: 0; height: 34px; overflow: hidden; color: var(--ct-ink); font: 400 11px/17px var(--sl-font-mono); background: none; }
+  .cd-lang { position: absolute; top: 6px; right: 7px; display: flex; border: 1.5px solid var(--ct-host-d); border-radius: 7px; overflow: hidden; }
+  .cd-lang button { margin: 0; padding: 0 8px; min-height: 22px; border: 0; background: var(--ct-paper); color: var(--ct-host-d); font: 600 11px/14px var(--ct-display); cursor: pointer; }
+  .cd-lang button.on { background: var(--ct-host-d); color: var(--ct-host-f); }
+  .cd-say { margin: 0; min-height: 60px; font: 500 14px/20px var(--sl-font); color: var(--ct-ink); }
+
+  .cd-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cd-btn {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; margin: 0; font: 600 13px/18px var(--ct-display);
+    color: var(--ct-ink); background: var(--ct-paper); border: 1.5px solid var(--ct-ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ct-ink);
+    cursor: pointer; transition: transform 0.12s ease-out;
+  }
+  .cd-btn:hover { transform: translate(-1px, -1px); }
+  .cd-btn:active { transform: translate(2px, 2px); }
+  /* A fixed width, so "Auto play" and "Stop" never move the Reset button. */
+  .cd-play { width: 108px; white-space: nowrap; }
+  .cd-play .cd-ic-stop, .cd-play.is-on .cd-ic-play { display: none; }
+  .cd-play.is-on .cd-ic-stop { display: block; }
+  .cd-play.is-on { background: var(--ct-lib-f); color: var(--ct-lib-d); border-color: var(--ct-lib-d); box-shadow: 3px 3px 0 var(--ct-lib-d); }
+  .cd-btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+  .cd-btn[aria-disabled='true']:is(:hover, :active) { transform: none; }
+
+  /* What travels. */
+  .cd-air { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .cd-token {
+    position: absolute; left: 0; top: 0; padding: 0 11px; height: 26px; border-radius: 999px; white-space: nowrap; background: var(--ct-ink); color: var(--ct-paper);
+    font: 600 12px/26px var(--sl-font-mono); box-shadow: 2px 2px 0 var(--ct-line); will-change: transform;
+  }
+
+  /* Narrow: the phone, then the contract below it. */
+  @media (max-width: 38rem) {
+    .cd { grid-template-columns: minmax(0, 340px); justify-content: center; justify-items: center; width: 100%; max-width: 340px; margin-inline: auto; }
+    .cd-phone { width: 262px; height: 478px; }
+    .cd-side { width: 100%; }
+    .cd-controls { justify-content: center; }
+    .cd-say { min-height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cd *, .cd-token { transition: none !important; animation: none !important; }
+  }
+</style>

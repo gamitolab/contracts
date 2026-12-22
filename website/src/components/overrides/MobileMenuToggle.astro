@@ -1,0 +1,6 @@
+---
+// Starlight's mobile menu toggle is replaced by the menu button in the header (topbar/Menu.astro),
+// which also works on splash pages, where Starlight mounts no sidebar and so no toggle. Rendering
+// nothing here leaves Starlight's sidebar popover without an invoker below 50rem, so it never opens;
+// from 50rem the same sidebar is shown on the page as usual.
+---

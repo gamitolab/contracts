@@ -1,0 +1,79 @@
+---
+// One level of the page sidebar. Groups stay Starlight's <details>/<summary> with its restore point,
+// so Starlight's own sessionStorage keeps their open state and the scroll position across pages.
+// Styles live in SideNav.astro (global, prefix `nsb-`).
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+import SidebarRestorePoint from '@astrojs/starlight/components/SidebarRestorePoint.astro';
+import { OWNERS, TAGS } from '../../data/navigation';
+
+type Entry = StarlightRouteData['sidebar'][number];
+type Link = Extract<Entry, { type: 'link' }>;
+
+interface Props {
+  entries: Entry[];
+  nested?: boolean;
+}
+
+const { entries, nested = false } = Astro.props;
+
+const links = (e: Entry): Link[] => (e.type === 'link' ? [e] : e.entries.flatMap(links));
+const hasCurrent = (e: Entry): boolean => links(e).some((l) => l.isCurrent);
+const owner = (e: Entry) => (OWNERS[e.label] ? `nsb-${OWNERS[e.label]}` : undefined);
+const split = (l: Link) => {
+  const { class: cls, ...attrs } = l.attrs as Record<string, unknown> & { class?: string };
+  return { cls, attrs };
+};
+---
+
+<ul class:list={['nsb-list', { 'nsb-top': !nested }]}>
+  {entries.map((entry) => (
+    <li>
+      {entry.type === 'link' ? (
+        nested ? (
+          <a
+            href={entry.href}
+            aria-current={entry.isCurrent ? 'page' : undefined}
+            class:list={['nsb-link', split(entry).cls]}
+            {...split(entry).attrs}
+          >
+            <span class="nsb-l">{entry.label}</span>
+            {entry.badge && <span class="nsb-tag soon">{entry.badge.text}</span>}
+          </a>
+        ) : (
+          <a
+            href={entry.href}
+            aria-current={entry.isCurrent ? 'page' : undefined}
+            class:list={['nsb-g nsb-solo', owner(entry), split(entry).cls]}
+            {...split(entry).attrs}
+          >
+            <span class="nsb-sq" aria-hidden="true"></span>
+            <span class="nsb-gl">{entry.label}</span>
+            {entry.badge && <span class="nsb-tag soon">{entry.badge.text}</span>}
+            <span class="nsb-tail" aria-hidden="true">
+              <svg class="nsb-arrow" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6 H10 M6.5 2.5 L10 6 L6.5 9.5" /></svg>
+            </span>
+          </a>
+        )
+      ) : (
+        <details
+          class:list={['nsb-grp', owner(entry), { 'has-current': hasCurrent(entry) }]}
+          open={hasCurrent(entry) || !entry.collapsed}
+        >
+          <summary class="nsb-g">
+            <span class:list={['nsb-sq', { soon: Boolean(entry.badge) }]} aria-hidden="true"></span>
+            <span class="nsb-gl">{entry.label}</span>
+            {(entry.badge?.text ?? TAGS[entry.label]) && (
+              <span class:list={['nsb-tag', { soon: Boolean(entry.badge) }]}>{entry.badge?.text ?? TAGS[entry.label]}</span>
+            )}
+            <span class="nsb-tail" aria-hidden="true">
+              <span class="nsb-n">{links(entry).length}</span>
+              <svg class="nsb-chev" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 L8 6 L4.5 9.5" /></svg>
+            </span>
+          </summary>
+          <SidebarRestorePoint />
+          <Astro.self entries={entry.entries} nested />
+        </details>
+      )}
+    </li>
+  ))}
+</ul>

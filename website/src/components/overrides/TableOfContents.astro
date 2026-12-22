@@ -1,0 +1,67 @@
+---
+// "On this page" from 72rem: Starlight's own list and scroll tracking (`starlight-toc`), drawn in the
+// side menu's quiet style. The current heading is marked with ink, weight and a soft neutral fill that
+// travels between rows; no accent colour and no edge bar. The list hangs on a hairline, as the pages of
+// a side menu group do.
+import Default from '@astrojs/starlight/components/TableOfContents.astro';
+---
+
+<div class="ntoc"><Default /><span class="ntoc-mark" aria-hidden="true"></span></div>
+
+<style is:global>
+  .ntoc { --ntoc-std: cubic-bezier(0.4, 0, 0.2, 1); position: relative; }
+  .right-sidebar-panel .ntoc h2 {
+    margin-bottom: 10px; font: 500 11px/16px var(--sl-font-mono); letter-spacing: 1px;
+    text-transform: uppercase; color: var(--ct-muted);
+  }
+  .ntoc nav > ul { position: relative; }
+  .ntoc nav > ul::before {
+    content: ''; position: absolute; inset-block: 2px; inset-inline-start: 0; width: 1px;
+    background: var(--sl-color-hairline);
+  }
+  .ntoc ul ul { margin: 0; }
+  .right-sidebar-panel .ntoc a {
+    position: relative; z-index: 1; margin-inline-start: 8px; border-radius: 6px;
+    padding-block: 5px; font-size: 13px; line-height: 18px; color: var(--sl-color-gray-3);
+    transition: color 150ms var(--ntoc-std);
+  }
+  .right-sidebar-panel .ntoc a:hover { color: var(--ct-ink); }
+  .right-sidebar-panel .ntoc a[aria-current='true'] { color: var(--ct-ink); font-weight: 600; }
+  .ntoc a:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: -2px; }
+
+  /* The travelling fill, behind the links. Placed by the script below; hidden until it has a row. */
+  .ntoc-mark {
+    position: absolute; top: 0; inset-inline: 8px 0; height: 0; border-radius: 6px;
+    background: var(--sl-color-gray-6); opacity: 0; pointer-events: none;
+    transition: transform 200ms var(--ntoc-std), height 200ms var(--ntoc-std), opacity 150ms var(--ntoc-std);
+  }
+  .ntoc[data-ntoc-ready] .ntoc-mark { opacity: 1; }
+  /* The first placement does not travel from the top. */
+  .ntoc:not([data-ntoc-moved]) .ntoc-mark { transition: opacity 150ms var(--ntoc-std); }
+  @media (prefers-reduced-motion: reduce) {
+    .ntoc-mark, .right-sidebar-panel .ntoc a { transition: none !important; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.ntoc').forEach((box) => {
+    const mark = box.querySelector<HTMLElement>('.ntoc-mark');
+    const nav = box.querySelector('nav');
+    if (!mark || !nav) return;
+    let placed = false;
+    const place = () => {
+      const link = nav.querySelector<HTMLElement>('a[aria-current="true"]');
+      if (!link) return box.removeAttribute('data-ntoc-ready');
+      const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      mark.style.transform = `translateY(${top}px)`;
+      mark.style.height = `${link.offsetHeight}px`;
+      box.setAttribute('data-ntoc-ready', '');
+      // Let the first placement land before moves are animated.
+      if (!placed) requestAnimationFrame(() => requestAnimationFrame(() => box.setAttribute('data-ntoc-moved', '')));
+      placed = true;
+    };
+    new MutationObserver(place).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+    new ResizeObserver(place).observe(box);
+    place();
+  });
+</script>

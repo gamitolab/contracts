@@ -1,0 +1,63 @@
+---
+// A sheet with a mono tab. With `href` the whole sheet is a link; with `loop`
+// it shows the small loop of its board above the title.
+import MiniLoop, { type Loop } from './MiniLoop.astro';
+interface Props {
+  tab: string;
+  title: string;
+  href?: string;
+  loop?: Loop;
+}
+const { tab, title, href, loop } = Astro.props;
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag class:list={['ct-sheet-card', { 'ct-sheet-link': href }]} href={href}>
+  <span class="ct-tab">{tab}</span>
+  {loop && <MiniLoop kind={loop} />}
+  <b class="ct-sheet-title">{title}</b>
+  <div class="ct-sheet-body"><slot /></div>
+</Tag>
+
+<style>
+  .ct-sheet-card {
+    position: relative;
+    border: 1px solid var(--ct-ink);
+    border-radius: 4px;
+    background: var(--ct-paper);
+    padding: 20px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ct-ink);
+    text-decoration: none;
+    margin: 0;
+  }
+  .ct-tab {
+    position: absolute;
+    top: -10px;
+    left: 12px;
+    font: 500 11px var(--sl-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: var(--ct-paper);
+    border: 1px solid var(--ct-ink);
+    color: var(--ct-ink);
+    padding: 1px 8px;
+    border-radius: 3px;
+  }
+  .ct-sheet-title { font: 600 17px var(--ct-display); }
+  .ct-sheet-body { font-size: 15px; line-height: 1.5; }
+  .ct-sheet-body :global(p) { margin: 0; }
+  .ct-sheet-body :global(code) { font-size: 13px; }
+  .ct-sheet-link .ct-sheet-body { color: var(--sl-color-gray-3); }
+  .ct-sheet-link { transition: box-shadow 0.15s ease, transform 0.15s ease; }
+  .ct-sheet-link:hover { box-shadow: 4px 4px 0 var(--ct-ink); transform: translate(-2px, -2px); }
+  .ct-sheet-link:hover .ct-sheet-title { text-decoration: underline; text-underline-offset: 4px; }
+  .ct-sheet-link:focus-visible { outline: 3px solid var(--ct-focus); outline-offset: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-sheet-link { transition: none; }
+    .ct-sheet-link:hover { transform: none; }
+  }
+</style>

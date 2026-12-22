@@ -1,0 +1,29 @@
+---
+// The page sidebar (sidebar/SideNav.astro) inside Starlight's own persister, which keeps the open
+// groups and the scroll position in sessionStorage across pages (guarded, from 50em).
+// Starlight's stock MobileMenuFooter is not mounted: below 50rem this sidebar never opens, the phone
+// menu (topbar/Menu.astro) takes its place.
+import SidebarPersister from '@astrojs/starlight/components/SidebarPersister.astro';
+import SideNav from '../sidebar/SideNav.astro';
+---
+
+<SidebarPersister><SideNav /></SidebarPersister>
+
+<script is:inline aria-hidden="true">
+  // Runs right after Starlight restored the scroll position, before the first paint: if the current
+  // page is still outside the visible band (first visit, or a link followed from elsewhere), bring it
+  // to a third of the way down. Only the sidebar scrolls, never the page.
+  (() => {
+    try {
+      if (!matchMedia('(min-width: 50em)').matches) return;
+      const scroller = document.getElementById('starlight__sidebar');
+      const current = scroller && scroller.querySelector('.nsb a[aria-current="page"]');
+      if (!current) return;
+      const box = scroller.getBoundingClientRect();
+      const row = current.getBoundingClientRect();
+      const band = 48;
+      if (row.top >= box.top + band && row.bottom <= box.bottom - band) return;
+      scroller.scrollTop += row.top - box.top - Math.round(scroller.clientHeight / 3);
+    } catch {}
+  })();
+</script>

@@ -1,0 +1,192 @@
+---
+// The page sidebar (desktop and tablet; Starlight shows it from 50rem, the phone uses topbar/Menu.astro).
+// Drawn in the phone menu's language: owner squares and mono tags. The current page is marked quietly,
+// with ink, weight and a soft fill; no coloured bar, no boxed group.
+// The scroller stays Starlight's `#starlight__sidebar`; this file adds its scrollbar, edge fades,
+// scroll containment and the full label on truncated rows.
+import SideNavList from './SideNavList.astro';
+
+const { sidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="nsb"><SideNavList entries={sidebar} /></div>
+
+<style is:global>
+  /* ---- the scroller (Starlight's sidebar pane, shown on the page from 50rem) */
+  @media (min-width: 50rem) {
+    #starlight__sidebar {
+      --nsb-fade: 28px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--sl-color-gray-5) transparent;
+    }
+    /* The scrollbar keeps its own gutter on the right, so the rows need less padding there. */
+    #starlight__sidebar > .sidebar-content { padding-inline: 10px 4px; }
+    #starlight__sidebar:hover { scrollbar-color: var(--ct-line) transparent; }
+    /* Only while it really scrolls, so a wheel over a short sidebar still scrolls the page. */
+    #starlight__sidebar[data-nsb-scrolls] { overscroll-behavior: contain; }
+    /* Soft edges, shown only when there is more above or below. They take no space. */
+    #starlight__sidebar::before,
+    #starlight__sidebar::after {
+      content: ''; display: block; position: sticky; z-index: 2; height: var(--nsb-fade);
+      pointer-events: none; opacity: 0; transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    #starlight__sidebar::before {
+      top: 0; margin-bottom: calc(-1 * var(--nsb-fade));
+      background: linear-gradient(var(--sl-color-bg-sidebar), transparent);
+    }
+    #starlight__sidebar::after {
+      bottom: 0; margin-top: calc(-1 * var(--nsb-fade));
+      background: linear-gradient(transparent, var(--sl-color-bg-sidebar));
+    }
+    #starlight__sidebar[data-nsb-up]::before,
+    #starlight__sidebar[data-nsb-down]::after { opacity: 1; }
+  }
+  /* Browsers without scrollbar-color (older Safari): the same thin thumb. */
+  @supports not (scrollbar-color: auto) {
+    @media (min-width: 50rem) {
+      #starlight__sidebar::-webkit-scrollbar { width: 10px; }
+      #starlight__sidebar::-webkit-scrollbar-track { background: transparent; }
+      #starlight__sidebar::-webkit-scrollbar-thumb {
+        background: var(--sl-color-gray-5); border: 3px solid transparent; border-radius: 10px; background-clip: padding-box;
+      }
+      #starlight__sidebar:hover::-webkit-scrollbar-thumb { background-color: var(--ct-line); }
+    }
+  }
+
+  /* ---- rows */
+  .nsb {
+    --nsb-std: cubic-bezier(0.4, 0, 0.2, 1);
+    --own-f: var(--sl-color-gray-6);
+    --own-d: var(--ct-ink);
+    --sq-f: var(--ct-paper);
+    padding-bottom: 1rem;
+    color: var(--ct-ink);
+  }
+  .nsb ul { list-style: none; margin: 0; padding: 0; }
+  .nsb li { margin: 0; }
+  .nsb .nsb-top { display: flex; flex-direction: column; gap: 4px; }
+  .nsb .nsb-host { --own-f: var(--ct-host-f); --own-d: var(--ct-host-d); --sq-f: var(--ct-host-f); }
+  .nsb .nsb-react { --own-f: var(--ct-react-f); --own-d: var(--ct-react-d); --sq-f: var(--ct-react-f); }
+
+  /* A group. The one that holds the current page is not boxed: its square takes the owner's fill and
+     its pages hang on a hairline, so the eye finds it without a card around it. */
+  .nsb .nsb-grp[open] { padding-bottom: 4px; }
+  .nsb .nsb-grp > .nsb-list { position: relative; }
+  .nsb .nsb-grp > .nsb-list::before {
+    content: ''; position: absolute; inset-block: 2px; inset-inline-start: 15px; width: 1px;
+    background: var(--sl-color-hairline);
+  }
+
+  /* Group header (summary) and top-level page: square, name, tag, then count and chevron at the end. */
+  .nsb .nsb-g {
+    display: flex; align-items: center; gap: 10px; height: 40px; box-sizing: border-box;
+    padding: 0 10px; border-radius: 8.5px; color: var(--ct-ink); text-decoration: none;
+    cursor: pointer; user-select: none; list-style: none;
+  }
+  .nsb summary.nsb-g::-webkit-details-marker { display: none; }
+  .nsb .nsb-g:hover { background: var(--sl-color-gray-6); }
+  .nsb .nsb-gl {
+    min-width: 0; font: 600 15px/20px var(--ct-display); letter-spacing: -0.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .nsb .nsb-sq {
+    flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 4px;
+    border: 1.5px solid var(--own-d); background: var(--sq-f);
+  }
+  .nsb .nsb-sq.soon { border-style: dashed; border-color: var(--ct-line); background: transparent; }
+  .nsb .nsb-tag {
+    flex: none; font: 500 9.5px/14px var(--sl-font-mono); letter-spacing: 0.4px; text-transform: uppercase;
+    white-space: nowrap; padding: 0 4px; border: 1px solid var(--ct-line); border-radius: 999px;
+    color: var(--ct-muted);
+  }
+  .nsb .nsb-tag.soon { border-style: dashed; }
+  .nsb .nsb-tail { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; color: var(--ct-muted); }
+  .nsb .nsb-n { font: 12px var(--sl-font-mono); }
+  /* The count says what a closed group hides; an open group shows its pages instead. */
+  .nsb .nsb-grp[open] > .nsb-g .nsb-n { display: none; }
+  .nsb .nsb-chev { flex: none; transition: transform 150ms var(--nsb-std); }
+  .nsb .nsb-grp[open] > .nsb-g .nsb-chev { transform: rotate(90deg); }
+  :root[dir='rtl'] .nsb .nsb-grp:not([open]) > .nsb-g .nsb-chev,
+  :root[dir='rtl'] .nsb .nsb-arrow { transform: scaleX(-1); }
+
+  /* A top-level page (Troubleshooting): current reads like a current page of a group. */
+  nav.sidebar .nsb a.nsb-solo[aria-current='page'] {
+    border: 0; box-shadow: none; background: var(--sl-color-gray-6); color: var(--ct-ink); font-weight: inherit;
+  }
+
+  /* Pages of a group, aligned with the group's name. One line; the full name is in the title. */
+  .nsb .nsb-link {
+    display: flex; align-items: center; gap: 6px; height: 34px; box-sizing: border-box;
+    margin: 0 4px 0 22px; padding: 0 6px 0 10px; border-radius: 6px;
+    font-size: 14px; line-height: 20px; color: var(--sl-color-gray-2); text-decoration: none; white-space: nowrap;
+  }
+  .nsb .nsb-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .nsb .nsb-link:hover { background: var(--sl-color-gray-6); color: var(--ct-ink); }
+  /* Current page: ink, weight and a soft neutral fill. No accent colour, no edge bar, no shadow.
+     Beats the boxed rule in styles/theme.css (`nav.sidebar a[aria-current='page']`). */
+  nav.sidebar .nsb a.nsb-link[aria-current='page'] {
+    border: 0; box-shadow: none; background: var(--sl-color-gray-6); color: var(--ct-ink); font-weight: 600;
+  }
+  nav.sidebar .nsb a.nsb-link[aria-current='page']:hover { background: var(--sl-color-gray-6); }
+
+  .nsb :is(.nsb-g, .nsb-link):focus-visible { outline: 2px solid var(--ct-focus); outline-offset: -2px; }
+
+  /* Opening and closing a group: the pages are uncovered top to bottom in 150 ms (as in the phone menu),
+     and stay laid out until the wipe has finished. Browsers without ::details-content switch at once. */
+  @supports selector(::details-content) {
+    .nsb .nsb-grp::details-content {
+      clip-path: inset(0 -8px 100% -8px);
+      transition: clip-path 150ms var(--nsb-std), content-visibility 150ms allow-discrete;
+    }
+    .nsb .nsb-grp[open]::details-content { clip-path: inset(0 -8px -8px -8px); }
+    @starting-style {
+      .nsb .nsb-grp[open]::details-content { clip-path: inset(0 -8px 100% -8px); }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nsb, .nsb *, .nsb .nsb-grp::details-content, #starlight__sidebar::before, #starlight__sidebar::after {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  const scroller = document.getElementById('starlight__sidebar');
+  const nav = scroller?.querySelector<HTMLElement>('.nsb');
+
+  if (scroller && nav) {
+    // Edge fades and scroll containment follow what is actually off screen.
+    let frame = 0;
+    const edges = () => {
+      frame = 0;
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      scroller.toggleAttribute('data-nsb-scrolls', max > 1);
+      scroller.toggleAttribute('data-nsb-up', scroller.scrollTop > 1);
+      scroller.toggleAttribute('data-nsb-down', scroller.scrollTop < max - 1);
+    };
+    const queue = () => (frame ||= requestAnimationFrame(edges));
+    scroller.addEventListener('scroll', queue, { passive: true });
+    new ResizeObserver(queue).observe(scroller);
+    new ResizeObserver(queue).observe(nav);
+    edges();
+
+    // A row cut by the ellipsis carries its full name as a tooltip.
+    const titles = () => {
+      nav.querySelectorAll<HTMLElement>('.nsb-l, .nsb-gl').forEach((label) => {
+        const row = label.closest<HTMLElement>('a, summary');
+        if (!row) return;
+        if (label.scrollWidth > label.clientWidth + 1) row.title = label.textContent?.trim() ?? '';
+        else row.removeAttribute('title');
+      });
+    };
+    let timer = 0;
+    addEventListener('resize', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(titles, 150);
+    });
+    nav.addEventListener('toggle', titles, true);
+    titles();
+    document.fonts?.ready.then(titles);
+  }
+</script>

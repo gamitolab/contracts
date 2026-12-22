@@ -1,0 +1,74 @@
+---
+// The GitHub link, as a plate in the language of the bar: the mark, the label and a star segment.
+// The repository address comes from data/distribution.ts. The count is read in the browser
+// (github-stars.ts); while it is unknown, or when the repository is private, the star segment keeps
+// its place and shows only the star, so a count that arrives changes nothing but its own opacity.
+import { REPOSITORY_URL } from '../../data/distribution';
+
+const repo = new URL(REPOSITORY_URL).pathname.replace(/^\/|\/$/g, '');
+const { class: className } = Astro.props;
+---
+
+<ct-github class:list={['ct-gh-wrap', className]} data-repo={repo}>
+  <a class="ct-gh" href={REPOSITORY_URL} aria-label="GitHub repository">
+    <svg class="ct-gh-mark" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+    <span class="ct-gh-label">GitHub</span>
+    <span class="ct-gh-stars" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="14" height="14" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 1.6l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.4l-3.8 2 .7-4.3-3.1-3 4.3-.6z" /></svg>
+      <span class="ct-gh-n"></span>
+    </span>
+  </a>
+</ct-github>
+
+<style is:global>
+  ct-github { display: inline-flex; flex: none; }
+  .ct-gh {
+    display: flex; align-items: center; height: 40px; box-sizing: border-box; padding: 0 0 0 12px; gap: 8px;
+    border: 1.5px solid var(--ct-ink); border-radius: 10px; background: var(--ct-paper);
+    color: var(--ct-ink); text-decoration: none; white-space: nowrap;
+    font: 500 14px var(--ct-display);
+    box-shadow: 3px 3px 0 var(--ct-host-d);
+    transition: transform 0.12s ease-out;
+  }
+  .ct-gh:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ct-host-d); }
+  .ct-gh:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ct-host-d); }
+  .ct-gh:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: 3px; }
+  .ct-gh-mark { flex: none; display: block; }
+  /* The star segment is always there wide enough for "★ 99.9k", so a count arriving does not move
+     anything: its text only fades in. */
+  .ct-gh-stars {
+    display: flex; align-items: center; justify-content: center; gap: 4px; align-self: stretch;
+    min-width: 72px; box-sizing: border-box; padding: 0 8px; margin-inline-start: 2px;
+    border-inline-start: 1.5px solid var(--ct-line); color: var(--ct-muted);
+    font: 500 12px var(--sl-font-mono);
+  }
+  .ct-gh-stars svg { flex: none; display: block; }
+  .ct-gh-n { opacity: 0; transition: opacity 180ms var(--ct-std, cubic-bezier(0.4, 0, 0.2, 1)); }
+  ct-github[data-count] .ct-gh-n { opacity: 1; color: var(--ct-ink); }
+  ct-github[data-count] .ct-gh-stars { color: var(--ct-ink); }
+  /* Without a count the star keeps the middle of the segment and the number's place stays empty. */
+  ct-github:not([data-count]) .ct-gh-stars { gap: 0; }
+  ct-github:not([data-count]) .ct-gh-n { width: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-gh, .ct-gh-n { transition: none; }
+  }
+</style>
+
+<script>
+  import { loadStars, formatStars } from './github-stars';
+
+  class GitHubStars extends HTMLElement {
+    connectedCallback() {
+      const repo = this.dataset.repo;
+      if (!repo) return;
+      loadStars(repo).then((n) => {
+        if (n === null) return;
+        const link = this.querySelector('a')!;
+        this.querySelector('.ct-gh-n')!.textContent = formatStars(n);
+        link.setAttribute('aria-label', `GitHub repository, ${n.toLocaleString('en')} ${n === 1 ? 'star' : 'stars'}`);
+        this.setAttribute('data-count', '');
+      });
+    }
+  }
+  customElements.define('ct-github', GitHubStars);
+</script>

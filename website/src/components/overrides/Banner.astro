@@ -1,0 +1,33 @@
+---
+// Replaces Starlight's Banner so every page can carry one site-wide notice. It is server-rendered
+// text with no script: it cannot be dismissed, hidden by JS failing, or missed by a screen reader
+// (role="note"). PACKAGES_PUBLISHED (src/data/site.ts) turns it off completely.
+import { PACKAGES_PUBLISHED } from '../../data/site';
+
+const { banner } = Astro.locals.starlightRoute.entry.data;
+---
+
+{!PACKAGES_PUBLISHED && (
+  <div class="preview-notice" role="note" aria-label="Preview notice" data-pagefind-ignore>
+    <strong>Preview:</strong> the package is not on npm yet.
+  </div>
+)}
+{banner && <div class="sl-banner" data-pagefind-ignore set:html={banner.content} />}
+
+<style>
+  .preview-notice {
+    margin: 0 0 1rem;
+    padding: 0.55rem 1rem;
+    border: 1.5px solid #7a5a12;
+    border-radius: 10px;
+    background: #fff1cc;
+    color: #3d2a00;
+    font: 500 0.9rem/1.4 var(--ct-display, system-ui, sans-serif);
+    text-align: center;
+  }
+  :global(:root[data-theme='dark']) .preview-notice {
+    border-color: #c99a3a;
+    background: #33250e;
+    color: #f6dfae;
+  }
+</style>

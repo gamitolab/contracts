@@ -1,0 +1,492 @@
+---
+// The shared shell of the Learn boards: a step player (controls, a clickable rail, the current step in one
+// sentence) around a drawing that the board itself provides. Ported from the design canvas kit.
+//
+// The drawing is driven only by classes on the stage element, so a board's CSS never needs JavaScript:
+//   .s3          exactly step 3
+//   .ge3         step 3 or later
+//   .v-<id>      the chosen variant, when the board has variants
+//   .lx-odd / .lx-even   alternate on every step, to restart an entrance animation
+//
+// Each board draws its stage twice: `wide`, a fixed drawing `wideWidth` px wide, and `phone`, 358 px wide.
+// The kit shows the wide drawing while it fits at no less than MIN_ZOOM of its size, and the phone drawing
+// otherwise. The choice follows the width of the board itself, never the viewport.
+//
+// Inside the drawings, an element with data-lx-hole="key" shows the current step's `key`, and one with
+// data-lx-cls="key" takes it as its class. Without JavaScript the board shows its last step.
+
+export interface Step {
+  label: string;
+  title: string;
+  why: string;
+  [key: string]: string;
+}
+export interface Variant {
+  id: string;
+  label: string;
+}
+
+interface Props {
+  /** Short id, also the root class `lxb-<name>` the board's CSS is scoped under. */
+  name: string;
+  /** Accessible name of the board. */
+  label: string;
+  /** The steps, or one list per variant id. */
+  steps: Step[] | Record<string, Step[]>;
+  variants?: Variant[];
+  /** Milliseconds per step while playing. */
+  ms?: number;
+  /** Width of the wide drawing, in px. */
+  wideWidth: number;
+  wide: string;
+  phone: string;
+  /** HTML above the step title (a state pill, for example). */
+  extra?: string;
+  /** HTML shown only with the phone drawing, under the rail. */
+  phoneNote?: string;
+  takeaway: string;
+}
+
+const { name, label, steps, variants = [], ms = 2600, wideWidth, wide, phone, extra = '', phoneNote = '', takeaway } =
+  Astro.props;
+const v0 = variants[0]?.id ?? 'x';
+const list: Step[] = Array.isArray(steps) ? steps : steps[v0];
+const last = list.length;
+let stageCls = `lx-stage v-${v0} s${last} ${last % 2 ? 'lx-odd' : 'lx-even'}`;
+for (let i = 1; i <= last; i++) stageCls += ` ge${i}`;
+const now = list[last - 1];
+---
+
+<section
+  class={`lxb lxb-${name} not-content`}
+  aria-label={label}
+  data-lxb
+  data-steps={JSON.stringify(steps)}
+  data-variants={JSON.stringify(variants)}
+  data-ms={ms}
+  data-wide={wideWidth}
+  style={`--lx-ms: ${ms}ms; --lx-wide: ${wideWidth}px;`}
+>
+  <div class="lx-sheet">
+    <div class="lx-bar">
+      {
+        variants.length > 0 && (
+          <div class="lx-segs" role="group" aria-label="Direction">
+            {variants.map((x, i) => (
+              <button type="button" class:list={['lx-seg', { on: i === 0 }]} data-lx-variant={x.id} aria-pressed={i === 0 ? 'true' : 'false'}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        )
+      }
+      <button type="button" class="lx-btn" data-lx-back aria-label="Back"><span class="lx-word">Back</span><span class="lx-ico" aria-hidden="true">←</span></button>
+      <button type="button" class="lx-btn" data-lx-next aria-label="Next step"><span class="lx-word">Next step</span><span class="lx-ico" aria-hidden="true">→</span></button>
+      <button type="button" class="lx-btn primary" data-lx-play>Play</button>
+      <span class="lx-count" data-lx-count>step {last} / {last}</span>
+    </div>
+    <div class="lx-rail" data-lx-rail></div>
+    <span class="lx-railnow" data-lx-railnow>{last} / {last} · {now.label}</span>
+    {phoneNote && <div class="lx-phone-note" set:html={phoneNote} />}
+    <div class={stageCls} data-lx-stage>
+      <div class="lx-now" data-lx-now>
+        {extra && <Fragment set:html={extra} />}
+        <p class="lx-title" data-lx-hole="title">{now.title}</p>
+        <p class="lx-why" data-lx-hole="why">{now.why}</p>
+      </div>
+      <div class="lx-draw lx-draw-wide"><div class="lx-fit" set:html={wide} /></div>
+      <div class="lx-draw lx-draw-phone"><div class="lx-fit" set:html={phone} /></div>
+    </div>
+    <div class="lx-take" set:html={takeaway} />
+  </div>
+</section>
+
+<style is:global>
+  /* Canvas token names, mapped to the site tokens so both themes follow. */
+  .lxb {
+    --ink: var(--ct-ink);
+    --paper: var(--ct-paper);
+    --page: var(--ct-page);
+    --muted: var(--ct-muted);
+    --ink-muted: var(--ct-muted);
+    --line: var(--ct-line);
+    --on: var(--ct-on);
+    --hairline: var(--sl-color-hairline);
+    --surface-raised: var(--ct-paper);
+    --host: var(--ct-host);
+    --host-fill: var(--ct-host-f);
+    --host-deep: var(--ct-host-d);
+    --lib: var(--ct-lib);
+    --lib-fill: var(--ct-lib-f);
+    --lib-deep: var(--ct-lib-d);
+    --rt: var(--ct-rt);
+    --rt-fill: var(--ct-rt-f);
+    --rt-deep: var(--ct-rt-d);
+    --react: var(--ct-react);
+    --react-fill: var(--ct-react-f);
+    --react-deep: var(--ct-react-d);
+    --risk: var(--ct-risk);
+    --risk-fill: var(--ct-risk-f);
+    --risk-deep: var(--ct-risk-d);
+    --focus: var(--ct-focus);
+    --font-display: var(--ct-display);
+    --font-mono: var(--sl-font-mono);
+    --font-sans: var(--sl-font);
+    --radius-sm: 4px;
+    --radius-md: 10px;
+    --radius-control: 10px;
+    --radius-plate: 14px;
+    --radius-pill: 999px;
+    --plate: 6px 6px 0;
+    --plate-sm: 4px 4px 0;
+    --plate-xs: 3px 3px 0;
+    --border-plate: 1.5px;
+
+    container: lxb / inline-size;
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 1.5rem 2rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .lxb *, .lxb *::before, .lxb *::after { box-sizing: border-box; }
+  .lxb p { margin: 0; }
+
+  .lxb .lx-sheet {
+    width: 100%;
+    padding: 26px 28px 28px;
+    background: var(--paper);
+    border: var(--border-plate) solid var(--ink);
+    border-radius: var(--radius-plate);
+    box-shadow: var(--plate) var(--host-deep);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .lxb .lx-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .lxb .lx-btn {
+    font: 600 14px/20px var(--font-display);
+    min-height: 44px;
+    padding: 8px 18px;
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-control);
+    box-shadow: var(--plate-xs) var(--ink);
+    cursor: pointer;
+    transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+  }
+  .lxb .lx-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+  .lxb .lx-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+  .lxb .lx-btn:focus-visible, .lxb .lx-dot:focus-visible, .lxb .lx-seg:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .lxb .lx-btn.primary { background: var(--ink); color: var(--paper); box-shadow: var(--plate-xs) var(--host-deep); }
+  .lxb .lx-count { font: 500 13px/18px var(--font-mono); color: var(--ink-muted); margin-left: auto; }
+  .lxb .lx-segs {
+    display: flex;
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    margin-right: 8px;
+  }
+  .lxb .lx-seg {
+    font: 600 14px/20px var(--font-display);
+    min-height: 41px;
+    padding: 8px 16px;
+    margin: 0;
+    border: 0;
+    cursor: pointer;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  .lxb .lx-seg.on { color: var(--paper); background: var(--ink); }
+  .lxb .lx-seg:focus-visible { outline-offset: -4px; }
+
+  /* The rail: done steps full, the current one fills over the step while playing. */
+  .lxb .lx-rail { display: flex; gap: 6px; }
+  .lxb .lx-dot {
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font: 500 12px/16px var(--font-mono);
+    color: var(--ink-muted);
+    transition: color 0.2s;
+  }
+  .lxb .lx-dot span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lxb .lx-track { display: block; height: 5px; border-radius: 3px; background: var(--hairline); overflow: hidden; }
+  .lxb .lx-track i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--ink); transition: width 0.25s ease-out; }
+  .lxb .lx-dot.done .lx-track i, .lxb .lx-dot.now .lx-track i { width: 100%; }
+  .lxb .lx-dot.now { color: var(--ink); font-weight: 700; }
+  .lxb .lx-rail.playing .lx-dot.now .lx-track i { transition: none; animation: lx-fill var(--lx-ms) linear both; }
+  @keyframes lx-fill {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+
+  .lxb .lx-now { display: flex; flex-direction: column; gap: 6px; min-height: 92px; }
+  .lxb .lx-title { font: 700 26px/32px var(--font-display); color: var(--ink); letter-spacing: -0.01em; }
+  .lxb .lx-why { max-width: 860px; font: 400 16px/25px var(--font-sans); color: var(--ink-muted); }
+  .lxb .lx-odd .lx-now { animation: lx-rise-a 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .lxb .lx-even .lx-now { animation: lx-rise-b 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes lx-rise-a {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes lx-rise-b {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .lxb .lx-stage { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .lxb .lx-scene {
+    position: relative;
+    width: 100%;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-md);
+    background: var(--page);
+    overflow: hidden;
+  }
+  .lxb .lx-take {
+    padding: 14px 18px;
+    border-left: 4px solid var(--ink);
+    background: var(--surface-raised);
+    font: 400 15px/23px var(--font-sans);
+    color: var(--ink);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  /* Which drawing shows. The script sets is-wide or is-phone; without it, a container query decides. */
+  .lxb .lx-draw { min-width: 0; }
+  /* The drawing keeps the spacing it had as direct content of the stage on the canvas. */
+  .lxb .lx-fit { display: flex; flex-direction: column; gap: 20px; }
+  .lxb .lx-draw-wide .lx-fit { width: var(--lx-wide); zoom: var(--lx-zoom, 1); }
+  .lxb .lx-draw-phone .lx-fit { width: 358px; max-width: 100%; margin-inline: auto; zoom: var(--lx-zoom, 1); }
+  .lxb .lx-draw-wide, .lxb .lx-ico, .lxb .lx-railnow, .lxb .lx-phone-note { display: none; }
+  .lxb:not(.is-js) :is(.lx-bar, .lx-rail) { display: none; }
+  @container lxb (min-width: 1072px) {
+    .lxb:not(.is-js) .lx-draw-wide { display: block; }
+    .lxb:not(.is-js) .lx-draw-phone { display: none; }
+  }
+  .lxb.is-wide .lx-draw-wide { display: block; }
+  .lxb.is-wide .lx-draw-phone { display: none; }
+  .lxb.is-phone .lx-phone-note { display: flex; flex-direction: column; gap: 16px; }
+  .lxb.is-phone .lx-ico { display: inline; }
+  .lxb.is-phone .lx-word { display: none; }
+
+  /* The phone layout, as the canvas phone column. */
+  .lxb.is-phone .lx-sheet { padding: 20px 16px 24px; gap: 16px; }
+  .lxb.is-phone .lx-bar { gap: 8px; flex-wrap: nowrap; }
+  .lxb.is-phone .lx-btn { padding: 8px 14px; min-width: 48px; }
+  .lxb.is-phone .lx-count { display: none; }
+  /* With variants the segmented control takes its own row, so the three buttons still fit in 358 px. */
+  .lxb.is-phone .lx-bar:has(.lx-segs) { flex-wrap: wrap; }
+  .lxb.is-phone .lx-segs { margin: 0; min-width: 0; flex: 1 1 100%; }
+  .lxb.is-phone .lx-seg { flex: 1; }
+  .lxb.is-phone .lx-seg { padding: 8px 10px; font-size: 13px; }
+  .lxb.is-phone .lx-rail { gap: 4px; }
+  .lxb.is-phone .lx-dot { min-height: 24px; justify-content: center; }
+  .lxb.is-phone .lx-dot span { display: none; }
+  .lxb.is-phone .lx-railnow { display: block; font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+  .lxb.is-phone .lx-now { min-height: 132px; }
+  .lxb.is-phone .lx-title { font: 700 20px/25px var(--font-display); }
+  .lxb.is-phone .lx-why { font-size: 15px; line-height: 22px; }
+  .lxb.is-phone .lx-take { font-size: 14px; line-height: 21px; padding: 12px 14px; }
+  /* Too narrow for a sheet around a 358 px drawing: the page gutter takes its place. */
+  .lxb.is-flat .lx-sheet { padding: 4px 0 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lxb .lx-stage *, .lxb .lx-now, .lxb .lx-track i { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<script>
+  const MIN_ZOOM = 0.8;
+  const PHONE_W = 358;
+  // Sheet padding and border, wide and phone (see the CSS above).
+  const WIDE_CHROME = 2 * 28 + 2 * 1.5;
+  const PHONE_CHROME = 2 * 16 + 2 * 1.5;
+
+  type Step = { label: string; [key: string]: string };
+  type Variant = { id: string; label: string };
+
+  document.querySelectorAll<HTMLElement>('[data-lxb]').forEach((root) => {
+    const stage = root.querySelector<HTMLElement>('[data-lx-stage]');
+    const rail = root.querySelector<HTMLElement>('[data-lx-rail]');
+    const back = root.querySelector<HTMLButtonElement>('[data-lx-back]');
+    const next = root.querySelector<HTMLButtonElement>('[data-lx-next]');
+    const play = root.querySelector<HTMLButtonElement>('[data-lx-play]');
+    const count = root.querySelector<HTMLElement>('[data-lx-count]');
+    const railNow = root.querySelector<HTMLElement>('[data-lx-railnow]');
+    const now = root.querySelector<HTMLElement>('[data-lx-now]');
+    if (!stage || !rail || !back || !next || !play || !count || !railNow || !now) return;
+
+    let all: Step[] | Record<string, Step[]>;
+    let variants: Variant[];
+    try {
+      all = JSON.parse(root.dataset.steps || '[]');
+      variants = JSON.parse(root.dataset.variants || '[]');
+    } catch {
+      return; // keep the static last step
+    }
+    const ms = Number(root.dataset.ms) || 2600;
+    const wideW = Number(root.dataset.wide) || 1013;
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const stepsOf = (v: string): Step[] => (Array.isArray(all) ? all : all[v] || []);
+
+    let v = variants[0]?.id ?? 'x';
+    let step = 1;
+    let timer: number | null = null;
+    let dots: HTMLButtonElement[] = [];
+
+    const stop = () => {
+      if (timer !== null) { clearInterval(timer); timer = null; }
+    };
+    const go = (n: number) => { stop(); step = n; render(); };
+
+    const buildRail = () => {
+      const list = stepsOf(v);
+      rail.replaceChildren();
+      dots = list.map((s, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lx-dot';
+        b.setAttribute('aria-label', `Step ${i + 1} of ${list.length}: ${s.label}`);
+        const track = document.createElement('i');
+        track.className = 'lx-track';
+        track.append(document.createElement('i'));
+        const text = document.createElement('span');
+        text.textContent = `${i + 1} ${s.label}`;
+        b.append(track, text);
+        b.addEventListener('click', () => go(i + 1));
+        rail.append(b);
+        return b;
+      });
+    };
+
+    const render = () => {
+      const list = stepsOf(v);
+      const total = list.length;
+      step = Math.min(Math.max(1, step), total);
+      const cur = list[step - 1];
+      let cls = `lx-stage v-${v} s${step} ${step % 2 ? 'lx-odd' : 'lx-even'}`;
+      for (let i = 1; i <= step; i++) cls += ` ge${i}`;
+      stage.className = cls;
+      root.querySelectorAll<HTMLElement>('[data-lx-hole]').forEach((el) => {
+        const key = el.dataset.lxHole as string;
+        if (key in cur) el.textContent = cur[key];
+      });
+      root.querySelectorAll<HTMLElement>('[data-lx-cls]').forEach((el) => {
+        const key = el.dataset.lxCls as string;
+        if (key in cur) el.className = cur[key];
+      });
+      count.textContent = `step ${step} / ${total}`;
+      railNow.textContent = `${step} / ${total} · ${cur.label}`;
+      dots.forEach((d, i) => {
+        d.classList.toggle('now', i + 1 === step);
+        d.classList.toggle('done', i + 1 < step);
+        if (i + 1 === step) d.setAttribute('aria-current', 'step');
+        else d.removeAttribute('aria-current');
+      });
+      rail.classList.toggle('playing', timer !== null);
+      play.textContent = timer !== null ? 'Pause' : 'Play';
+      // Announce a step the reader chose, not every step of an autoplay.
+      if (timer !== null) now.removeAttribute('aria-live');
+      else now.setAttribute('aria-live', 'polite');
+      root.querySelectorAll<HTMLButtonElement>('[data-lx-variant]').forEach((b) => {
+        const on = b.dataset.lxVariant === v;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+
+    const start = () => {
+      stop();
+      const total = stepsOf(v).length;
+      if (step >= total) step = 1;
+      timer = window.setInterval(() => {
+        const t = stepsOf(v).length;
+        if (step + 1 >= t) { step = t; stop(); } else step += 1;
+        render();
+      }, ms);
+      render();
+    };
+
+    back.addEventListener('click', () => go(step - 1));
+    next.addEventListener('click', () => go(step >= stepsOf(v).length ? 1 : step + 1));
+    play.addEventListener('click', () => { if (timer !== null) { stop(); render(); } else start(); });
+    root.querySelectorAll<HTMLButtonElement>('[data-lx-variant]').forEach((b) => {
+      b.addEventListener('click', () => {
+        stop();
+        v = b.dataset.lxVariant as string;
+        step = 1;
+        buildRail();
+        render();
+      });
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const total = stepsOf(v).length;
+      const target = { ArrowLeft: step - 1, ArrowRight: step + 1, Home: 1, End: total }[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      go(Math.min(Math.max(1, target), total));
+    });
+
+    // Layout: the wide drawing while it fits at MIN_ZOOM or more, the phone drawing otherwise.
+    const fit = () => {
+      const w = root.clientWidth;
+      const k = (w - WIDE_CHROME) / wideW;
+      root.classList.add('is-js');
+      if (k >= MIN_ZOOM) {
+        root.classList.add('is-wide');
+        root.classList.remove('is-phone', 'is-flat');
+        root.style.setProperty('--lx-zoom', String(Math.min(1, k)));
+        return;
+      }
+      root.classList.add('is-phone');
+      root.classList.remove('is-wide');
+      const flat = w < PHONE_W + PHONE_CHROME;
+      root.classList.toggle('is-flat', flat);
+      root.style.setProperty('--lx-zoom', String(Math.min(1, flat ? w / PHONE_W : 1)));
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(root);
+    fit();
+
+    // Stop on the first step, play once when the board first comes into view.
+    root.classList.add('lx-still');
+    buildRail();
+    render();
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('lx-still')));
+    if (!still && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            if (step === 1 && timer === null) start();
+          }
+        },
+        { rootMargin: '0px 0px -25% 0px', threshold: 0 },
+      );
+      io.observe(root);
+    }
+  });
+</script>
+
+<style is:global>
+  .lxb.lx-still * { transition: none !important; }
+  /* A page with a board lets the board use the whole content panel, up to 1120 px, so the wide drawing fits at
+     1280 px wide without a table of contents. The prose around it keeps its reading measure. */
+  .content-panel .sl-container:has(.lxb) { max-width: 1120px; }
+  .sl-markdown-content:has(> .lxb) > :not(.lxb) { max-width: var(--sl-content-width, 45rem); }
+</style>

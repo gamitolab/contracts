@@ -1,0 +1,177 @@
+/* The identity: pastel colours by owner, flat plates with a hard edge, sheets with mono tabs. The light theme is
+   the original; the dark one has the same roles (fill, mid tone, deep tone) with the lightness flipped, checked for
+   AA contrast.
+
+   Roles per owner: --ct-X is the mid tone (borders, fills under --ct-on text), --ct-X-f the
+   fill of a plate, --ct-X-d the deep tone (edges, shadows, text on the fill).
+   Owners: host = the native app, lib = the library, rt = Nitro, react = React, risk = failure. */
+
+/* Dark (Starlight's default :root). */
+:root {
+  --ct-ink: #e9edf5;
+  --ct-paper: #1a1f29;
+  --ct-page: #12161d;
+  --ct-muted: #a3acbd;
+  --ct-line: #6b7487;
+  --ct-on: #10141b;
+  --ct-host: #7aa7f2; --ct-host-f: #17253f; --ct-host-d: #a9c6f7;
+  --ct-lib: #3fc6a3; --ct-lib-f: #0f2f28; --ct-lib-d: #7fdcc3;
+  --ct-rt: #a98af0; --ct-rt-f: #261d40; --ct-rt-d: #c8b5f6;
+  --ct-react: #e2a23e; --ct-react-f: #33250e; --ct-react-d: #f0c27a;
+  --ct-risk: #f07a70; --ct-risk-f: #3b1a17; --ct-risk-d: #f5a9a2;
+  --ct-focus: var(--ct-host);
+  --ct-scrim: rgba(0, 0, 0, 0.6);
+
+  --sl-font: 'Inter', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --ct-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  --sl-color-bg: var(--ct-page);
+  --sl-color-bg-nav: var(--ct-paper);
+  --sl-color-bg-sidebar: var(--ct-page);
+  --sl-color-white: #f2f4f8;
+  --sl-color-gray-1: #dfe3ea;
+  --sl-color-gray-2: #c3c9d4;
+  --sl-color-gray-3: var(--ct-muted);
+  --sl-color-gray-4: var(--ct-line);
+  --sl-color-gray-5: #3a4252;
+  --sl-color-gray-6: #232936;
+  --sl-color-black: var(--ct-page);
+  --sl-color-hairline: #2c3340;
+  --sl-color-hairline-light: #3a4252;
+  --sl-color-hairline-shade: #0c0f14;
+  --sl-color-accent-low: var(--ct-host-f);
+  --sl-color-accent: var(--ct-host);
+  --sl-color-accent-high: #c9dcfb;
+  --sl-color-text-accent: #a9c6f7;
+}
+
+/* Light. */
+:root[data-theme='light'] {
+  --ct-ink: #161a22;
+  --ct-paper: #ffffff;
+  --ct-page: #f6f7f9;
+  --ct-muted: #5a6375;
+  --ct-line: #8a93a6;
+  --ct-on: #ffffff;
+  --ct-host: #2563c9; --ct-host-f: #e6eefb; --ct-host-d: #1b4a96;
+  --ct-lib: #0d8a6f; --ct-lib-f: #dff4ee; --ct-lib-d: #0a6b56;
+  --ct-rt: #7a4fd0; --ct-rt-f: #eee7fb; --ct-rt-d: #5c3aa3;
+  --ct-react: #b06a00; --ct-react-f: #fbefd9; --ct-react-d: #8a5300;
+  --ct-risk: #c23b32; --ct-risk-f: #fbe6e4; --ct-risk-d: #962b24;
+  --ct-scrim: rgba(22, 26, 34, 0.45);
+
+  --sl-color-bg: var(--ct-page);
+  --sl-color-bg-nav: var(--ct-paper);
+  --sl-color-bg-sidebar: var(--ct-page);
+  --sl-color-white: var(--ct-ink);
+  --sl-color-gray-1: #232936;
+  --sl-color-gray-2: #3a4252;
+  --sl-color-gray-3: var(--ct-muted);
+  --sl-color-gray-4: var(--ct-line);
+  --sl-color-gray-5: #c6ccd8;
+  --sl-color-gray-6: #e8ebf1;
+  --sl-color-gray-7: #f1f3f7;
+  --sl-color-black: var(--ct-paper);
+  --sl-color-hairline: #dfe3ea;
+  --sl-color-hairline-light: #e8ebf1;
+  --sl-color-hairline-shade: #c6ccd8;
+  --sl-color-accent-low: var(--ct-host-f);
+  --sl-color-accent: var(--ct-host);
+  --sl-color-accent-high: var(--ct-host-d);
+  --sl-color-text-accent: var(--ct-host-d);
+}
+
+/* Owner tones as local --c/--f/--d, used by plates, doors and tiles. */
+.ct-host { --c: var(--ct-host); --f: var(--ct-host-f); --d: var(--ct-host-d); }
+.ct-lib { --c: var(--ct-lib); --f: var(--ct-lib-f); --d: var(--ct-lib-d); }
+.ct-rt { --c: var(--ct-rt); --f: var(--ct-rt-f); --d: var(--ct-rt-d); }
+.ct-react { --c: var(--ct-react); --f: var(--ct-react-f); --d: var(--ct-react-d); }
+.ct-risk { --c: var(--ct-risk); --f: var(--ct-risk-f); --d: var(--ct-risk-d); }
+.ct-ink { --c: var(--ct-ink); --f: var(--ct-paper); --d: var(--ct-ink); }
+.ct-plate {
+  border: 1.5px solid var(--d, var(--ct-ink));
+  background: var(--f, var(--ct-paper));
+  border-radius: 14px;
+  box-shadow: 6px 6px 0 var(--d, var(--ct-ink));
+}
+
+/* Type. */
+h1, h2, h3, h4, .site-title, .sl-markdown-content :is(h1, h2, h3, h4) {
+  font-family: var(--ct-display);
+  letter-spacing: -0.01em;
+}
+.sl-markdown-content h2 { font-weight: 600; }
+.site-title { font-weight: 700; font-size: 1.5rem; letter-spacing: -0.04em; color: var(--sl-color-white); }
+
+/* Header: a white bar with a 1.5 px ink rule, as in the canvas. Bar height by width:
+   60 px on a phone, 64 px from 50rem (Starlight's own), 68 px from 72rem where the section links show. */
+:root { --sl-nav-height: 3.75rem; --sl-nav-pad-x: 0.75rem; --sl-nav-pad-y: 0.625rem; }
+@media (min-width: 50rem) { :root { --sl-nav-height: 4rem; --sl-nav-pad-x: 1.25rem; --sl-nav-pad-y: 0.75rem; } }
+@media (min-width: 72rem) { :root { --sl-nav-height: 4.25rem; --sl-nav-pad-x: 1.75rem; --sl-nav-pad-y: 0.875rem; } }
+header.header { border-bottom: 1.5px solid var(--ct-ink); }
+/* The menu button lives in the header now (topbar/Menu.astro), so the space Starlight reserves for
+   its own floating toggle is not needed. */
+:root[data-has-sidebar] header.header { padding-inline-end: var(--sl-nav-pad-x); }
+
+/* Keyboard focus is always visible. */
+:where(a, button, select, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ct-focus);
+  outline-offset: 2px;
+}
+
+/* Sidebar: the current page is a small plate. */
+nav.sidebar a[aria-current='page'] {
+  background: var(--ct-host-f);
+  color: var(--ct-host-d);
+  border: 1.5px solid var(--ct-host-d);
+  box-shadow: 3px 3px 0 var(--ct-host-d);
+  font-weight: 600;
+}
+
+/* Callouts are plates. */
+.starlight-aside {
+  border: 1.5px solid var(--sl-color-asides-border);
+  border-radius: 14px;
+  box-shadow: 6px 6px 0 var(--sl-color-asides-border);
+  margin-inline-end: 6px;
+}
+.starlight-aside--note { --sl-color-asides-border: var(--ct-lib-d); background: var(--ct-lib-f); }
+.starlight-aside--tip { --sl-color-asides-border: var(--ct-host-d); background: var(--ct-host-f); }
+.starlight-aside--caution { --sl-color-asides-border: var(--ct-react-d); background: var(--ct-react-f); }
+.starlight-aside--danger { --sl-color-asides-border: var(--ct-risk-d); background: var(--ct-risk-f); }
+.starlight-aside__title { font-family: var(--ct-display); color: var(--sl-color-asides-border); }
+.starlight-aside, .starlight-aside a { color: var(--sl-color-white); }
+
+/* Cards are sheets; link cards are plates. */
+.card { border: 1px solid var(--ct-ink); border-radius: 4px; background: var(--ct-paper); }
+.sl-link-card {
+  border: 1.5px solid var(--ct-ink);
+  border-radius: 14px;
+  box-shadow: 5px 5px 0 var(--ct-ink);
+  background: var(--ct-paper);
+}
+.sl-link-card:hover { background: var(--ct-host-f); border-color: var(--ct-host-d); box-shadow: 5px 5px 0 var(--ct-host-d); }
+
+/* Tables sit in a sheet. */
+.sl-markdown-content table { border: 1px solid var(--ct-ink); border-radius: 4px; background: var(--ct-paper); font-size: 0.92em; }
+.sl-markdown-content th { font-family: var(--ct-display); }
+/* Starlight drops the outer padding of the first and last column, which only works for borderless tables. */
+.sl-markdown-content :is(th, td),
+.sl-markdown-content :is(th, td):first-child,
+.sl-markdown-content :is(th, td):last-child { padding: 0.6rem 1rem; }
+
+/* Tabs: mono labels, like the sheet tabs. */
+starlight-tabs [role='tab'] { font-family: var(--sl-font-mono); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* Buttons. */
+.sl-link-button { border-radius: 10px; font-family: var(--ct-display); font-weight: 600; }
+.sl-link-button.primary { background: var(--ct-host-f); color: var(--ct-host-d); border: 1.5px solid var(--ct-host-d); box-shadow: 4px 4px 0 var(--ct-host-d); }
+.sl-link-button.secondary { background: var(--ct-react-f); color: var(--ct-react-d); border: 1.5px solid var(--ct-react-d); box-shadow: 4px 4px 0 var(--ct-react-d); }
+
+/* Splash pages (home, 404) use the canvas width of 1120px. */
+[data-has-hero] .content-panel .sl-container { max-width: 1120px; }
+[data-has-hero] .sl-markdown-content h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 1.75rem); margin-top: 3rem; }
+
+/* Wide content (code, tables, boards) scrolls inside its own box, never the page. */
+.sl-markdown-content table { display: block; overflow-x: auto; max-width: 100%; }

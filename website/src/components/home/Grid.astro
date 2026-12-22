@@ -1,0 +1,25 @@
+---
+// Responsive grid for home sheets and plates (auto-fit columns).
+interface Props {
+  min?: string;
+  subtitle?: string;
+}
+const { min = '240px', subtitle } = Astro.props;
+---
+
+{subtitle && <p class="ct-grid-sub">{subtitle}</p>}
+<div class="ct-grid not-content" style={`--min: ${min}`}>
+  <slot />
+</div>
+
+<style>
+  .ct-grid-sub { margin-top: 0.25rem; color: var(--sl-color-gray-3); }
+  .ct-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--min), 100%), 1fr));
+    gap: 28px 20px;
+    margin-top: 1.75rem;
+    margin-bottom: 1rem;
+    padding: 0 8px 8px 0;
+  }
+</style>

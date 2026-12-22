@@ -1,0 +1,70 @@
+---
+// Top bar: brand, section links, search plate, theme switch and
+// the menu button. The section links (topbar/Sections.astro) show from 72rem; below it they live in the menu
+// (topbar/Menu.astro), which also replaces Starlight's mobile menu (see MobileMenuToggle.astro).
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import Search from './Search.astro';
+import ThemeSwitch from './ThemeSelect.astro';
+import Menu from '../topbar/Menu.astro';
+import Sections from '../topbar/Sections.astro';
+import GitHubLink from '../topbar/GitHubLink.astro';
+---
+
+<div class="header">
+  <div class="title-wrapper sl-flex"><SiteTitle /></div>
+  <Sections />
+  <div class="sl-flex print:hidden right-group">
+    <Search />
+    <GitHubLink class="ct-gh-bar" />
+    <ThemeSwitch />
+    <Menu />
+  </div>
+</div>
+
+<style>
+  .header {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    height: 100%;
+  }
+  .title-wrapper {
+    overflow: clip;
+    padding: 0.25rem;
+    margin: -0.25rem;
+    min-width: 0;
+    transition: clip-path 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    clip-path: inset(0 0 0 0);
+  }
+  .title-wrapper :global(.site-title) { font-size: 16px; gap: 8px; letter-spacing: -0.01em; }
+  .title-wrapper :global(.site-title img) { height: 26px; width: auto; }
+  .right-group { gap: 8px; align-items: center; flex: none; }
+  @media (min-width: 50rem) {
+    .header { gap: 12px; }
+    .title-wrapper :global(.site-title) { font-size: 17px; gap: 10px; }
+    .title-wrapper :global(.site-title img) { height: 28px; }
+    .right-group { gap: 12px; }
+  }
+  @media (min-width: 72rem) {
+    .header { display: grid; grid-template-columns: auto auto 1fr; gap: 24px; }
+    .title-wrapper :global(.site-title) { font-size: 18px; }
+    .right-group { justify-self: end; gap: 14px; }
+  }
+  /* The GitHub plate: on the phone it lives in the menu footer (topbar/Menu.astro). From 50rem it sits
+     beside search without its label; from 90rem the label comes back. */
+  :global(.ct-gh-bar) { display: none; }
+  @media (min-width: 50rem) { :global(.ct-gh-bar) { display: inline-flex; } :global(.ct-gh-bar .ct-gh-label) { display: none; } }
+  @media (min-width: 90rem) { :global(.ct-gh-bar .ct-gh-label) { display: inline; } }
+  /* Phone search: the brand wipes out to the left and steps 24 px aside while the field grows. */
+  @media not all and (min-width: 50rem) {
+    :global(body[data-search-modal-open]) .title-wrapper {
+      clip-path: inset(0 100% 0 0);
+      transform: translateX(-24px);
+      transition-duration: 180ms;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title-wrapper { transition: none; }
+  }
+</style>

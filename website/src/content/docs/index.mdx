@@ -1,0 +1,102 @@
+---
+title: Native and React, on the same contract
+description: Write a TypeScript interface once. Swift, Kotlin and React call each other through it, with types on both sides, in Nitro UI, React Native, Expo Brownfield and React Native Brownfield.
+template: splash
+hero:
+  title: Native and React, on the same contract.
+  tagline: Write a TypeScript interface once. Swift, Kotlin and React call each other through it, with no event names, no JSON and no casts.
+---
+
+import Grid from '../../components/home/Grid.astro';
+import Sheet from '../../components/home/Sheet.astro';
+import Plate from '../../components/home/Plate.astro';
+
+## What you get
+
+<Grid>
+  <Sheet tab="types" title="The compiler checks both ends">
+    One interface gives Swift, Kotlin and TypeScript their types. Rename a member and all three stop compiling, at the line that used it.
+  </Sheet>
+  <Sheet tab="directions" title="Either side can ask">
+    React calls the app, and the app calls React. Both are plain calls on a typed object.
+  </Sheet>
+  <Sheet tab="answers" title="A call has an answer">
+    At once, later as a `Promise`, or a value that keeps changing. The answer is the result of the call, not an event to wait for.
+  </Sheet>
+  <Sheet tab="failures" title="A failure says why">
+    Nobody there, reloaded meanwhile, built from another version: each one is a typed error with a reason you can switch on.
+  </Sheet>
+</Grid>
+
+## Start here
+
+<Grid min="300px" subtitle="Three pages, in this order. At the end your app and React have called each other.">
+  <Sheet tab="1 · read" title="What a contract is" href="/start/introduction/">
+    The idea in two minutes, and when you do not need it.
+  </Sheet>
+  <Sheet tab="2 · install" title="Set up your project" href="/setup/overview/">
+    One guide for each environment, from `npm install` to a build that has your contract in it.
+  </Sheet>
+  <Sheet tab="3 · write" title="Your first contract" href="/start/first-contract/">
+    Answer React from Swift or Kotlin, then ask React something back.
+  </Sheet>
+</Grid>
+
+## Learn it in boards
+
+<Grid min="300px" subtitle="Each board is one drawing built in steps. They play on their own, or one step at a time.">
+  <Sheet tab="board 1" loop="generate" title="One interface, three languages" href="/learn/generate/">
+    What the command writes, and what happens when the interface changes.
+  </Sheet>
+  <Sheet tab="board 2" loop="calls" title="A call in each direction" href="/learn/calls/">
+    One call from React to the app, one from the app to React, layer by layer.
+  </Sheet>
+  <Sheet tab="board 3" loop="who" title="Who answers" href="/learn/who-answers/">
+    Several screens provide the same contract. The one the user sees answers.
+  </Sheet>
+  <Sheet tab="board 4" loop="early" title="A call that comes too early" href="/learn/early-calls/">
+    The app calls before React is there: what happens, and the way around it.
+  </Sheet>
+  <Sheet tab="board 5" loop="values" title="A value that changes" href="/learn/values/">
+    Who hears a change, when, and why a covered screen stays quiet.
+  </Sheet>
+  <Sheet tab="board 6" loop="threads" title="Two threads" href="/learn/threads/">
+    What waits for what when JavaScript has a thread of its own.
+  </Sheet>
+</Grid>
+
+## Find what you need
+
+<Grid min="300px">
+  <Plate
+    title="Native app"
+    tone="host"
+    links={[
+      { label: 'Provide a contract to React', href: '/native/provide/' },
+      { label: 'Call React', href: '/native/call-react/' },
+      { label: 'Before React is ready', href: '/practice/before-react-is-ready/' },
+      { label: 'Swift reference', href: '/reference/swift/' },
+      { label: 'Kotlin reference', href: '/reference/kotlin/' },
+    ]}
+  />
+  <Plate
+    title="React"
+    tone="react"
+    links={[
+      { label: 'Call the app', href: '/react/call-the-app/' },
+      { label: 'Provide a contract to the app', href: '/react/provide/' },
+      { label: 'Several screens', href: '/practice/several-screens/' },
+      { label: 'React reference', href: '/reference/react/' },
+    ]}
+  />
+  <Plate
+    title="Both"
+    links={[
+      { label: 'Write a contract', href: '/contracts/write/' },
+      { label: 'Change a contract', href: '/contracts/change/' },
+      { label: 'When a call fails', href: '/practice/failures/' },
+      { label: 'Recipes', href: '/practice/recipes/' },
+      { label: 'Troubleshooting', href: '/troubleshooting/' },
+    ]}
+  />
+</Grid>

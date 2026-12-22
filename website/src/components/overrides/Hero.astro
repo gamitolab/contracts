@@ -1,0 +1,113 @@
+---
+// The home page gets the eyebrow, the three doors and the contract demo; any other splash page (the 404) gets the
+// eyebrow, the title and the tagline only.
+import ContractDemo from '../home/ContractDemo.astro';
+import { PACKAGE } from '../../data/distribution';
+
+const PAGE_TITLE_ID = '_top'; // Starlight's PAGE_TITLE_ID, used by the skip link and the table of contents.
+const { entry } = Astro.locals.starlightRoute;
+const { data } = entry;
+const { title = data.title, tagline } = data.hero || {};
+const isHome = entry.id === '';
+---
+
+<div class:list={['ct-hero', { 'ct-hero-home': isHome }]}>
+  <div class="ct-hero-copy">
+    <span class="ct-eyebrow">{isHome ? PACKAGE : `${PACKAGE} · error 404`}</span>
+    <h1 id={PAGE_TITLE_ID} data-page-title set:html={title} />
+    {tagline && <p class="ct-tagline" set:html={tagline} />}
+    {isHome && (
+      <>
+        <div class="ct-doors">
+          <a class="ct-plate ct-door ct-wide ct-lib" href="/start/first-contract/">
+            <span class="ct-door-title">Write your first contract</span>
+            <span class="ct-door-sub">From an empty file to a call in each direction, step by step.</span>
+          </a>
+          <a class="ct-plate ct-door ct-host" href="/native/provide/">
+            <span class="ct-door-title">I write Swift or Kotlin</span>
+            <span class="ct-door-sub">Answer React, and ask it things.</span>
+          </a>
+          <a class="ct-plate ct-door ct-react" href="/react/call-the-app/">
+            <span class="ct-door-title">I write React</span>
+            <span class="ct-door-sub">Call the app, and let it call you.</span>
+          </a>
+        </div>
+        <p class="ct-built-on">
+          Works with <a href="/setup/overview/">Nitro UI, React Native, Expo Brownfield and React Native Brownfield</a>. Built on{' '}
+          <a href="https://nitro.margelo.com">Nitro</a>. An independent library: not made, sponsored or endorsed by Margelo, Meta,
+          Expo or Callstack.
+        </p>
+      </>
+    )}
+  </div>
+  {isHome && <ContractDemo />}
+</div>
+
+<style>
+  .ct-hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px;
+    align-items: center;
+    padding-block: clamp(1.5rem, 1rem + 4vw, 4rem) clamp(1.5rem, 1rem + 3vw, 3.5rem);
+  }
+  .ct-hero-copy {
+    flex: 999 1 440px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .ct-eyebrow {
+    font: 500 12.5px var(--sl-font-mono);
+    letter-spacing: 0.02em;
+    color: var(--sl-color-gray-3);
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--ct-display);
+    font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.25rem);
+    line-height: 1.05;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--sl-color-white);
+    max-width: 18ch;
+  }
+  .ct-tagline {
+    margin: 0;
+    font-size: clamp(1rem, 0.9rem + 0.5vw, 1.125rem);
+    color: var(--sl-color-gray-3);
+    max-width: 520px;
+  }
+  .ct-doors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 8px 8px 8px 0;
+  }
+  .ct-door {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 20px;
+    text-decoration: none;
+    color: var(--sl-color-white);
+    flex: 1 1 200px;
+    min-width: 0;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .ct-wide { flex-basis: 100%; }
+  .ct-door:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--d); }
+  .ct-door:focus-visible { outline: 3px solid var(--ct-focus); outline-offset: 4px; }
+  .ct-door-title { font: 600 19px var(--ct-display); }
+  .ct-door-sub { color: var(--d); font-size: 14px; }
+  .ct-built-on { margin: 0; font-size: 14px; color: var(--sl-color-gray-3); max-width: 560px; }
+  .ct-built-on a { color: var(--sl-color-white); }
+  @media (max-width: 38rem) {
+    .ct-hero-home { justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-door { transition: none; }
+    .ct-door:hover { transform: none; }
+  }
+</style>

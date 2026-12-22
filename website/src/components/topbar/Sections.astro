@@ -1,0 +1,75 @@
+---
+// The links of interest in the top bar (from 72rem), in the language of the phone menu (Menu.astro):
+// plain plates, one per place a reader starts from. The current section (by URL prefix) is a solid plate
+// in its owner's colour with its hard shadow and `aria-current`; hover is the dashed plate; pressed moves
+// the face 3 px into its shadow. Below 72rem the same places live in the menu button's panel.
+
+// Blue is the native app, amber is React. The other sections have no owner and stay neutral.
+const SECTIONS = [
+  { label: 'Start', href: '/start/introduction/', prefix: '/start/', owner: 'ink' },
+  { label: 'Set up', href: '/setup/overview/', prefix: '/setup/', owner: 'ink' },
+  { label: 'Native app', href: '/native/provide/', prefix: '/native/', owner: 'host' },
+  { label: 'React', href: '/react/call-the-app/', prefix: '/react/', owner: 'react' },
+  { label: 'Learn', href: '/learn/generate/', prefix: '/learn/', owner: 'ink' },
+  { label: 'Reference', href: '/reference/contract-language/', prefix: '/reference/', owner: 'ink' },
+];
+
+const path = Astro.url.pathname;
+const sections = SECTIONS.map((s) => ({ ...s, current: path.startsWith(s.prefix) }));
+---
+
+<ct-sections class="sections print:hidden">
+  <nav aria-label="Sections">
+    <ul class="ct-secs">
+      {sections.map((s) => (
+        <li class:list={['ct-sec', `ct-${s.owner}`, { cur: s.current }]}>
+          <span class="ct-sec-sh" aria-hidden="true"></span>
+          <span class="ct-sec-face">
+            <a href={s.href} aria-current={s.current ? 'true' : undefined}>{s.label}</a>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</ct-sections>
+
+<style is:global>
+  .sections { display: none; }
+  @media (min-width: 72rem) { .sections { display: block; } }
+
+  .ct-secs {
+    --ct-std: cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none;
+  }
+  .ct-sec { position: relative; margin: 0; --own-f: var(--ct-paper); --own-d: var(--ct-ink); }
+  .ct-secs .ct-host { --own-f: var(--ct-host-f); --own-d: var(--ct-host-d); }
+  .ct-secs .ct-react { --own-f: var(--ct-react-f); --own-d: var(--ct-react-d); }
+
+  /* ---- the plate: a static hard shadow and a face that travels into it when pressed */
+  .ct-sec-sh {
+    position: absolute; top: 0; left: 0; width: 100%; height: 40px; border-radius: 10px;
+    background: var(--own-d); transform: translate(3px, 3px); visibility: hidden;
+  }
+  .ct-sec.cur .ct-sec-sh { visibility: visible; }
+  .ct-sec-face {
+    position: relative; display: flex; align-items: center; height: 40px; box-sizing: border-box;
+    border: 1.5px solid transparent; border-radius: 10px; color: var(--ct-ink);
+    transition: transform 120ms ease-out;
+  }
+  /* Hover is a dashed plate. */
+  .ct-sec:not(.cur) .ct-sec-face:hover { border-style: dashed; border-color: var(--ct-line); }
+  .ct-sec.cur .ct-sec-face { border-color: var(--ct-ink); background: var(--own-f); }
+  /* Pressed: the face moves 3 px into its shadow, as every plate does. */
+  .ct-secs .ct-sec .ct-sec-face:has(a:active) { transform: translate(3px, 3px); border-style: solid; border-color: var(--ct-ink); }
+
+  .ct-sec-face a {
+    display: flex; align-items: center; height: 100%; padding: 0 12px; border-radius: 8px;
+    font: 500 15px var(--ct-display); white-space: nowrap; color: inherit; text-decoration: none;
+  }
+  .ct-sec.cur .ct-sec-face a { font-weight: 600; }
+  .ct-sec-face a:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: -2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ct-secs, .ct-secs * { transition: none !important; }
+  }
+</style>

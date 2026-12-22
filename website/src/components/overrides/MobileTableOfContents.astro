@@ -1,0 +1,61 @@
+---
+// "On this page" below 72rem: Starlight's own bar, list and behaviour (close on pick, outside click and
+// Escape), drawn as the top bar's plates. The toggle is a small plate with a mono label; the open list is
+// a paper sheet with the ink edge, unfolding top to bottom; the current heading is marked as in the side
+// menu, with ink, weight and a soft neutral fill. No accent colour.
+import Default from '@astrojs/starlight/components/MobileTableOfContents.astro';
+---
+
+<div class="nmtoc"><Default /></div>
+
+<style is:global>
+  .nmtoc { --nmtoc-std: cubic-bezier(0.4, 0, 0.2, 1); }
+  .nmtoc nav { background: var(--ct-page); border-top: 0; }
+  .nmtoc summary { border-bottom: 1.5px solid var(--ct-ink); gap: 12px; padding-inline: 16px; }
+  .nmtoc .toggle {
+    height: 32px; box-sizing: border-box; padding-block: 0; padding-inline: 10px 8px; gap: 8px;
+    border: 1.5px solid var(--ct-ink); border-radius: 8px; background: var(--ct-paper);
+    color: var(--ct-ink); font: 500 11px/1 var(--sl-font-mono); letter-spacing: 1px; text-transform: uppercase;
+    box-shadow: 2px 2px 0 var(--ct-ink);
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  .nmtoc details .toggle:hover { border-color: var(--ct-ink); color: var(--ct-ink); }
+  .nmtoc details[open] .toggle {
+    border-color: var(--ct-ink); color: var(--ct-ink); transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ct-ink);
+  }
+  .nmtoc .caret { transition: transform 150ms var(--nmtoc-std); }
+  .nmtoc .display-current { font-size: 14px; font-weight: 600; color: var(--ct-ink); }
+
+  .nmtoc .dropdown {
+    margin: 8px 12px 0; border: 1.5px solid var(--ct-ink); border-radius: 10px;
+    background: var(--ct-paper); box-shadow: 3px 3px 0 var(--ct-ink); padding: 4px;
+    max-height: calc(80vh - var(--sl-nav-height) - var(--sl-mobile-toc-height));
+    scrollbar-width: thin; scrollbar-color: var(--sl-color-gray-5) transparent;
+  }
+  .nmtoc .dropdown a {
+    border-top: 0; border-radius: 6px; padding-block: 9px; font-size: 14px; line-height: 20px;
+    color: var(--sl-color-gray-2);
+  }
+  .nmtoc .dropdown a:hover { background: var(--sl-color-gray-6); color: var(--ct-ink); }
+  .nmtoc .dropdown a[aria-current='true'],
+  .nmtoc .dropdown a[aria-current='true']:hover,
+  .nmtoc .dropdown a[aria-current='true']:focus {
+    background: var(--sl-color-gray-6); color: var(--ct-ink); font-weight: 600;
+  }
+  .nmtoc .dropdown a[aria-current='true']::after { background-color: var(--ct-ink); }
+
+  /* The sheet unfolds top to bottom in 150 ms, as the side menu's groups and the phone menu do. */
+  @supports selector(::details-content) {
+    .nmtoc details::details-content {
+      clip-path: inset(0 -8px 100% -8px);
+      transition: clip-path 150ms var(--nmtoc-std), content-visibility 150ms allow-discrete;
+    }
+    .nmtoc details[open]::details-content { clip-path: inset(0 -8px -8px -8px); }
+    @starting-style {
+      .nmtoc details[open]::details-content { clip-path: inset(0 -8px 100% -8px); }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nmtoc *, .nmtoc details::details-content { transition: none !important; }
+  }
+</style>

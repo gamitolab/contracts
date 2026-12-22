@@ -1,0 +1,297 @@
+---
+// Search, on top of Starlight's own: its button, its dialog,
+// its Ctrl K / ⌘ K shortcut and its Pagefind UI are reused as they are; only the look changes.
+// Starlight's search always opens a modal dialog (`dialog.showModal()`), so on a phone the dialog
+// is made transparent and its parts are laid over the bar: the Pagefind field grows out of the 40 px
+// plate, its results are the plate under the bar, and its close button sits over the menu button,
+// which shows the cross meanwhile (topbar/Menu.astro). From 50rem the dialog hangs under the bar and
+// grows out of the plate with the menu's reveal (see the styles below).
+import StarlightSearch from '@astrojs/starlight/components/Search.astro';
+---
+
+<StarlightSearch {...Astro.props} />
+<div class="ct-search-scrim" aria-hidden="true"></div>
+
+<script>
+  document.querySelectorAll('site-search').forEach((search) => {
+    // The close button is Starlight's "Cancel"; on a phone it is the cross over the menu button.
+    search.querySelector('button[data-close-modal]')?.setAttribute('aria-label', 'Close search');
+    // The dialog returns focus to what had it before; when that is gone (search opened with
+    // Ctrl/⌘ K from the menu, which closed), focus goes back to the search plate instead.
+    const open = search.querySelector<HTMLButtonElement>('button[data-open-modal]');
+    search.querySelector('dialog')?.addEventListener('close', () => {
+      if (!document.activeElement || document.activeElement === document.body) open?.focus({ preventScroll: true });
+    });
+
+    // The opening circle is centred on the plate. Measured on load, on resize and just before
+    // Starlight opens the dialog (pointer down, Ctrl/⌘ K), never while it opens: a layout read during
+    // the first frame would start the transitions from stale values.
+    const dialog = search.querySelector('dialog');
+    const root = document.documentElement;
+    const place = () => {
+      if (!open || dialog?.open || !matchMedia('(min-width: 50rem)').matches) return;
+      const p = open.getBoundingClientRect();
+      const bar = search.closest('header')?.getBoundingClientRect();
+      if (!p.width || !bar) return;
+      const cs = getComputedStyle(root);
+      const rem = parseFloat(cs.fontSize) || 16;
+      const pad = parseFloat(getComputedStyle(search.closest('header')!).paddingInlineEnd) || 0;
+      const vw = root.clientWidth, vh = innerHeight;
+      const x = p.left + p.width / 2, y = p.top + p.height / 2;
+      // The dialog box, as the CSS above places it.
+      const top = bar.bottom + 10, width = Math.min(40 * rem, vw - 2 * pad), left = vw - pad - width;
+      const tallest = vh - 14 - top;
+      const cx = x - left, cy = y - top;
+      const rad = Math.ceil(Math.hypot(Math.max(cx, width - cx) + 8, Math.max(-cy, tallest - cy) + 8));
+      root.style.setProperty('--ct-plate-r', `${width - cx}px`);
+      root.style.setProperty('--ct-plate-y', `${cy}px`);
+      root.style.setProperty('--ct-plate-rad', `${rad}px`);
+      root.style.setProperty('--ct-scrim-y', `${y - bar.bottom}px`);
+    };
+    place();
+    addEventListener('resize', place);
+    addEventListener('load', place);
+    open?.addEventListener('pointerdown', place);
+    addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) place(); }, { capture: true });
+    // Results that arrive with the opening wait for the panel; later ones follow the typing at once.
+    let entering = 0;
+    new MutationObserver(() => {
+      if (!dialog?.open) return;
+      dialog.classList.add('ct-entering');
+      clearTimeout(entering);
+      entering = window.setTimeout(() => dialog.classList.remove('ct-entering'), 420);
+    }).observe(dialog!, { attributes: true, attributeFilter: ['open'] });
+  });
+</script>
+
+<style is:global>
+  site-search {
+    --ct-std: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* ---- the trigger: a plate at every width (40 px on a phone, 200 px from 50rem, 280 px from 72rem) */
+  site-search button[data-open-modal] {
+    width: 40px; height: 40px; box-sizing: border-box; flex: none; justify-content: center; gap: 10px;
+    padding: 0; border: 1.5px solid var(--ct-ink); border-radius: 10px;
+    background: var(--ct-paper); color: var(--ct-ink); font-size: 14px;
+    box-shadow: 3px 3px 0 var(--ct-host-d); cursor: pointer;
+    /* Only the face travels; the shadow offset swaps at once (no per-frame box-shadow). */
+    transition: transform 0.12s ease-out;
+  }
+  site-search button[data-open-modal]:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ct-host-d); }
+  site-search button[data-open-modal]:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ct-host-d); }
+  site-search button[data-open-modal]:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: 3px; }
+  site-search button[data-open-modal] > svg { flex: none; width: 18px; height: 18px; }
+  site-search button[data-open-modal] > kbd {
+    margin-inline-start: auto; gap: 0.25em; padding: 2px 7px; border: 1px solid var(--ct-line); border-radius: 6px;
+    background: var(--ct-page); color: var(--ct-ink); font: 11px/16px var(--sl-font-mono);
+  }
+  site-search button[data-open-modal] > kbd kbd { font: inherit; background: none; padding: 0; }
+  @media (min-width: 50rem) {
+    site-search button[data-open-modal] {
+      width: 200px; max-width: none; justify-content: flex-start; padding: 0 8px 0 12px;
+      border: 1.5px solid var(--ct-ink); background: var(--ct-paper); color: var(--ct-muted); font-size: 14px;
+    }
+    site-search button[data-open-modal]:hover { border-color: var(--ct-ink); color: var(--ct-ink); }
+    site-search button[data-open-modal] > svg { color: var(--ct-ink); }
+  }
+  /* The keyboard hint shows only on the 280 px field. */
+  @media not all and (min-width: 72rem) {
+    site-search button[data-open-modal] > kbd { display: none !important; }
+  }
+  @media (min-width: 72rem) {
+    site-search button[data-open-modal] { width: 280px; }
+  }
+
+  .ct-search-scrim { display: none; }
+
+  /* ---- from 50rem: the dialog grows out of the search plate, as the menu grows out of its button.
+     It hangs under the bar, right-aligned with it, like the menu panel. Three layers, each clipped by
+     a circle centred on the plate (measured by the script below, never during the opening): the scrim
+     under the bar, a 14 px ring in the deep accent (dialog::before) and the panel (.dialog-frame).
+     Then its rows wipe in from the left with the menu's stagger; closing is the same in reverse, kept
+     on screen by `display` and `overlay` (allow-discrete) until the circle is back in the plate. */
+  @media (min-width: 50rem) {
+    site-search dialog {
+      --ct-at: calc(100% - var(--ct-plate-r, 50%)) var(--ct-plate-y, 0px);
+      inset: calc(var(--sl-nav-height) + 10px) var(--sl-nav-pad-x) auto auto; margin: 0;
+      width: min(40rem, 100% - 2 * var(--sl-nav-pad-x)); min-height: 15rem;
+      max-height: calc(100dvh - var(--sl-nav-height) - 24px);
+      padding: 0; border: 0; border-radius: 14px; background: transparent; box-shadow: none; overflow: visible;
+      transition: display 260ms allow-discrete, overlay 260ms allow-discrete;
+    }
+    site-search dialog:not([open]) { pointer-events: none; }
+    site-search dialog::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    site-search dialog::before {
+      content: ''; position: absolute; inset: 0; border-radius: 14px; background: var(--ct-host-d);
+      clip-path: circle(14px at var(--ct-at));
+      transition: clip-path 220ms var(--ct-std);
+    }
+    site-search .dialog-frame {
+      box-sizing: border-box; border: 1.5px solid var(--ct-ink); border-radius: 14px; background: var(--ct-paper);
+      box-shadow: 4px 4px 0 var(--ct-host-d); color: var(--ct-ink);
+      clip-path: circle(0px at var(--ct-at));
+      transition: clip-path 220ms var(--ct-std);
+    }
+    site-search dialog[open] {
+      &::before { clip-path: circle(calc(var(--ct-plate-rad, 150vmax) + 14px) at var(--ct-at)); transition-duration: 420ms; }
+      & .dialog-frame { clip-path: circle(var(--ct-plate-rad, 150vmax) at var(--ct-at)); transition-duration: 420ms; }
+    }
+    @starting-style {
+      site-search dialog[open]::before { clip-path: circle(14px at var(--ct-at)); }
+      site-search dialog[open] .dialog-frame { clip-path: circle(0px at var(--ct-at)); }
+    }
+
+    /* The scrim: the phone's circle, centred on the plate, under the bar (the bar stays readable). It spans
+       the viewport, so the plate sits one bar padding further from its right edge than from the dialog's. */
+    .ct-search-scrim {
+      display: block; position: fixed; inset: var(--sl-nav-height) 0 0 0; z-index: calc(var(--sl-z-index-navbar) - 1);
+      background: var(--ct-scrim); pointer-events: none;
+      clip-path: circle(0px at calc(100% - var(--sl-nav-pad-x) - var(--ct-plate-r, 50%)) var(--ct-scrim-y, 0px));
+      /* Outside site-search, so the easing is written out. */
+      transition: clip-path 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    body[data-search-modal-open] .ct-search-scrim {
+      clip-path: circle(hypot(100vw, 100vh) at calc(100% - var(--sl-nav-pad-x) - var(--ct-plate-r, 50%)) var(--ct-scrim-y, 0px));
+      transition-duration: 420ms;
+    }
+
+    /* The field: a plate, 16 px type. */
+    site-search #starlight__search .pagefind-ui__search-input {
+      height: 48px; border: 1.5px solid var(--ct-ink); border-radius: 10px; background: var(--ct-paper);
+      color: var(--ct-ink); box-shadow: 3px 3px 0 var(--ct-host-d); font-size: 16px; outline: none;
+    }
+    site-search #starlight__search .pagefind-ui__search-input:focus-visible { box-shadow: 3px 3px 0 var(--ct-host-d), 0 0 0 2px var(--ct-focus); }
+    site-search #starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed { visibility: hidden; }
+
+    /* Rows: the field at 140 ms, the message at 166 ms, then each result 40 ms after the one before
+       (from 240 ms while the dialog opens, at once while typing). All leave together in 100 ms. */
+    site-search :is(.pagefind-ui__form, .pagefind-ui__message, .pagefind-ui__result) {
+      clip-path: inset(-6px -8px -8px -6px); transform: translateX(0px);
+      transition: clip-path var(--dur, 170ms) var(--ct-std) var(--t, 0ms), transform var(--dur, 170ms) var(--ct-std) var(--t, 0ms);
+    }
+    site-search .pagefind-ui__form { --t: 140ms; }
+    site-search .pagefind-ui__message { --t: 166ms; }
+    site-search .pagefind-ui__result { --dur: 160ms; --t: calc(var(--ct-hit-at, 0ms) + 40ms * var(--n, 0)); }
+    site-search .pagefind-ui__result:nth-child(2) { --n: 1; }
+    site-search .pagefind-ui__result:nth-child(3) { --n: 2; }
+    site-search .pagefind-ui__result:nth-child(4) { --n: 3; }
+    site-search .pagefind-ui__result:nth-child(5) { --n: 4; }
+    site-search .pagefind-ui__result:nth-child(n + 6) { --n: 5; }
+    site-search dialog.ct-entering .pagefind-ui__result { --ct-hit-at: 240ms; }
+    @starting-style {
+      site-search :is(.pagefind-ui__form, .pagefind-ui__message, .pagefind-ui__result) { clip-path: inset(-6px 100% -8px -6px); transform: translateX(-10px); }
+    }
+    site-search dialog:not([open]) :is(.pagefind-ui__form, .pagefind-ui__message, .pagefind-ui__result) {
+      clip-path: inset(-6px 100% -8px -6px); transform: translateX(-10px);
+      transition: clip-path 100ms var(--ct-std), transform 100ms var(--ct-std);
+    }
+  }
+
+  /* ---- below 50rem: the field grows across the bar, the results are a plate under it */
+  @media not all and (min-width: 50rem) {
+    /* Bar geometry: 12 px side padding, three 40 px plates 8 px apart. The field runs from the
+       left padding to the right edge of the theme plate; the search plate starts 88 px before it. */
+    site-search {
+      --ct-pad: var(--sl-nav-pad-x);
+      --ct-top: calc((var(--sl-nav-height) - 40px) / 2);
+    }
+    .ct-search-scrim {
+      display: block; position: fixed; inset: var(--sl-nav-height) 0 0 0; z-index: calc(var(--sl-z-index-navbar) - 1);
+      background: var(--ct-scrim); pointer-events: none;
+      clip-path: circle(0px at calc(100% - var(--sl-nav-pad-x) - 116px) calc(var(--sl-nav-height) / -2));
+      transition: clip-path 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    body[data-search-modal-open] .ct-search-scrim {
+      clip-path: circle(hypot(100vw, 100vh) at calc(100% - var(--sl-nav-pad-x) - 116px) calc(var(--sl-nav-height) / -2));
+      transition-duration: 420ms;
+    }
+
+    /* The dialog is only a transparent carrier: the bar, the scrim and the page show through it. */
+    site-search dialog {
+      background: transparent; border: 0; box-shadow: none; overflow: visible;
+      transition: display 260ms allow-discrete, overlay 260ms allow-discrete;
+    }
+    site-search dialog::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    site-search .dialog-frame { display: contents; }
+
+    /* Close: Starlight's cancel button, invisible, exactly over the menu button that shows the cross. */
+    site-search button[data-close-modal] {
+      position: fixed; top: var(--ct-top); right: var(--ct-pad); width: 40px; height: 40px; padding: 0;
+      border-radius: 10px; color: transparent; font-size: 0; overflow: hidden;
+    }
+    site-search button[data-close-modal]:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: 3px; }
+
+    /* The field. The input sits at its final size and is uncovered by clip-path; its left end is a
+       separate cap (form::before) with the lens (form::after) that travel with the leading edge, so
+       the growing plate keeps its border without animating width or left. */
+    site-search .search-container { position: static; }
+    site-search .pagefind-ui__form {
+      position: fixed; top: var(--ct-top); left: var(--ct-pad); right: calc(var(--ct-pad) + 48px); height: 40px;
+      /* Where the search plate starts inside the field: the field width minus 88 px. */
+      container-type: inline-size;
+      --ct-from: calc(100cqw - 88px);
+    }
+    site-search #starlight__search .pagefind-ui__search-input {
+      width: 100%; height: 40px; box-sizing: border-box; padding: 0 44px 0 40px;
+      border: 1.5px solid var(--ct-ink); border-radius: 10px; background: var(--ct-paper); color: var(--ct-ink);
+      box-shadow: 3px 3px 0 var(--ct-host-d); font-size: 16px; line-height: 22px; outline: none;
+      clip-path: inset(-2px -6px -6px calc(var(--ct-from) + 10px));
+      transition: clip-path 200ms var(--ct-std);
+    }
+    site-search #starlight__search .pagefind-ui__search-input:focus-visible { box-shadow: 3px 3px 0 var(--ct-host-d), 0 0 0 2px var(--ct-focus); }
+    site-search .pagefind-ui__form::before,
+    site-search .pagefind-ui__form::after {
+      content: ''; position: absolute; top: 0; left: 0; z-index: 1; display: block; opacity: 1;
+      transform: translateX(var(--ct-from));
+      transition: transform 200ms var(--ct-std);
+    }
+    site-search .pagefind-ui__form::before {
+      width: 40px; height: 40px; box-sizing: border-box; border: 1.5px solid var(--ct-ink); border-right: 0;
+      border-radius: 10px 0 0 10px; background: var(--ct-paper); box-shadow: 0 3px 0 var(--ct-host-d);
+      -webkit-mask: none; mask: none;
+    }
+    site-search .pagefind-ui__form::after {
+      width: 18px; height: 18px; margin: 11px 0 0 11px; background: var(--ct-ink);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5'/%3E%3Cline x1='12.8' y1='12.8' x2='17' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5'/%3E%3Cline x1='12.8' y1='12.8' x2='17' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    site-search dialog[open] {
+      & #starlight__search .pagefind-ui__search-input { clip-path: inset(-2px -6px -6px 0px); transition-duration: 300ms; }
+      & .pagefind-ui__form::before, & .pagefind-ui__form::after { transform: translateX(0px); transition-duration: 300ms; }
+    }
+    @starting-style {
+      site-search dialog[open] #starlight__search .pagefind-ui__search-input { clip-path: inset(-2px -6px -6px calc(var(--ct-from) + 10px)); }
+      site-search dialog[open] .pagefind-ui__form::before,
+      site-search dialog[open] .pagefind-ui__form::after { transform: translateX(var(--ct-from)); }
+    }
+    site-search #starlight__search .pagefind-ui__search-clear {
+      top: 1.5px; right: 4px; height: 37px; width: 36px; z-index: 2; border-radius: 8px;
+    }
+    /* Pagefind marks the clear button .pagefind-ui__suppressed while the field is empty; it stays in the
+       tab order there. visibility:hidden removes it from the order and from the accessibility tree. */
+    site-search #starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed { visibility: hidden; }
+
+    /* The results: a plate that unrolls downward from under the bar. */
+    site-search #starlight__search .pagefind-ui__drawer {
+      position: fixed; top: calc(var(--sl-nav-height) + 10px); left: 10px; right: 14px;
+      max-height: calc(100dvh - var(--sl-nav-height) - 24px); overflow-y: auto; overscroll-behavior: contain;
+      box-sizing: border-box; padding: 14px; gap: 10px;
+      border: 1.5px solid var(--ct-ink); border-radius: 14px; background: var(--ct-paper);
+      box-shadow: 4px 4px 0 var(--ct-host-d);
+      clip-path: inset(-2px -8px -8px -2px);
+      transition: clip-path 240ms var(--ct-std) 140ms;
+    }
+    @starting-style {
+      site-search #starlight__search .pagefind-ui__drawer { clip-path: inset(-2px -8px 100% -2px); }
+    }
+    site-search dialog:not([open]) #starlight__search .pagefind-ui__drawer {
+      clip-path: inset(-2px -8px 100% -2px); transition: clip-path 140ms var(--ct-std);
+    }
+    site-search #starlight__search .pagefind-ui__message { margin-top: 0; padding: 0 0 8px; font-size: 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    site-search *, site-search *::before, site-search *::after, site-search dialog, .ct-search-scrim { transition: none !important; }
+  }
+</style>

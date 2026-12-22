@@ -1,0 +1,27 @@
+---
+// The menu glyph: three bars, each a small plate with its offset
+// shadow. The shadow layer and the ink layer each hold the three bars; translate + scaleX live on a
+// group and the rotation on the line inside it, so "gather" and "twist" can be timed apart.
+// No ids and no masks, so the glyph can appear more than once on a page. The motion lives in
+// topbar/Menu.astro, keyed on the state of the button that holds the glyph.
+const parts = ['top', 'mid', 'bot'];
+---
+
+<svg
+  class="ct-mi"
+  viewBox="-12 -12 24 24"
+  width="22"
+  height="22"
+  aria-hidden="true"
+  focusable="false"
+  fill="none"
+  stroke-width="2.4"
+  stroke-linecap="round"
+>
+  <g class="sh" transform="translate(1.6 1.6)">
+    {parts.map((p) => <g class={`t t-${p}`}><line class={`r r-${p}`} x1="-8" y1="0" x2="8" y2="0" /></g>)}
+  </g>
+  <g class="fg">
+    {parts.map((p) => <g class={`t t-${p}`}><line class={`r r-${p}`} x1="-8" y1="0" x2="8" y2="0" /></g>)}
+  </g>
+</svg>

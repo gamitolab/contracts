@@ -1,0 +1,431 @@
+---
+// The mobile menu: a plate button in the bar, and a panel that a
+// hard-edged circle uncovers from that button (scrim, a 14 px ring, the panel), followed by the rows.
+// It replaces Starlight's popover menu: Starlight only mounts its menu on pages with a sidebar, so
+// splash pages (home, 404) had no navigation below 72rem. The rows come from Starlight's own sidebar
+// data (`starlightRoute.sidebar`), so a new page in astro.config.mjs appears here without changes.
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+import MenuIcon from './MenuIcon.astro';
+import { GROUP_AT, GROUP_STEP, GROUP_DUR, LINK_AT, LINK_STEP, LINK_DUR, FOOT_AT, FOOT_DUR, timing } from './motion';
+import ThemeSwitch from '../overrides/ThemeSelect.astro';
+import GitHubLink from './GitHubLink.astro';
+import { OWNERS, TAGS } from '../../data/navigation';
+
+type Entry = StarlightRouteData['sidebar'][number];
+type Link = Extract<Entry, { type: 'link' }>;
+
+const { sidebar, hasSidebar } = Astro.locals.starlightRoute;
+
+// Timing of the opening (motion.ts): groups from 140 ms every 26 ms, pages of the open group from
+// 280 ms every 26 ms, the footer at 340 ms.
+
+const links = (e: Entry): Link[] => (e.type === 'link' ? [e] : e.entries.flatMap(links));
+const hasCurrent = (e: Entry): boolean => links(e).some((l) => l.isCurrent);
+
+const rows = sidebar.map((entry, i) => ({
+  entry,
+  index: i,
+  owner: OWNERS[entry.label],
+  tag: entry.badge?.text ?? TAGS[entry.label],
+  soon: Boolean(entry.badge),
+  open: entry.type === 'group' && hasCurrent(entry),
+  pages: links(entry),
+  style: timing(GROUP_AT + GROUP_STEP * i, GROUP_DUR),
+}));
+---
+
+<ct-menu class="ct-menu" data-wide={hasSidebar ? undefined : ''}>
+  <button
+    type="button"
+    class="ts-btn ct-menu-btn"
+    aria-expanded="false"
+    aria-controls="ct-menu-panel"
+    aria-label="Menu"
+  >
+    <MenuIcon />
+  </button>
+  <div class="ct-layers">
+    <div class="ct-scrim" data-close></div>
+    <div class="ct-menu-sheet">
+      <div class="ct-ring" aria-hidden="true"></div>
+      <div class="ct-panel" id="ct-menu-panel">
+        <nav class="ct-nav" aria-label="All pages">
+          {rows.map(({ entry, index, owner, tag, soon, open, pages, style }) =>
+            entry.type === 'group' ? (
+              <div class:list={['ct-row ct-grp', owner && `ct-${owner}`, { 'is-expanded': open }]} style={style}>
+                <button
+                  type="button"
+                  class="ct-g"
+                  aria-expanded={open ? 'true' : 'false'}
+                  aria-controls={`ct-menu-g${index}`}
+                  aria-label={[entry.label, tag?.toLowerCase(), `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`].filter(Boolean).join(', ')}
+                >
+                  <span class:list={['ct-sq', { soon }]} aria-hidden="true"></span>
+                  <span class="ct-g-l">{entry.label}</span>
+                  {tag && (
+                    <span class:list={['ct-tag', { soon }]} aria-hidden="true">{tag}</span>
+                  )}
+                  <span class="ct-g-n" aria-hidden="true">{pages.length}</span>
+
+                  <svg class="ct-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 L8 6 L4.5 9.5" /></svg>
+                </button>
+                <ul class="ct-links" id={`ct-menu-g${index}`} hidden={!open}>
+                  {pages.map((page, j) => (
+                    <li>
+                      <a
+                        class:list={['ct-row ct-link', { cur: page.isCurrent }]}
+                        href={page.href}
+                        aria-current={page.isCurrent ? 'page' : undefined}
+                        style={timing(LINK_AT + LINK_STEP * j, LINK_DUR)}
+                      >
+                        <span>{page.label}</span>
+                        {page.isCurrent && <span class="ct-here">You are here</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <a
+                class:list={['ct-row ct-g', owner && `ct-${owner}`]}
+                href={entry.href}
+                aria-current={entry.isCurrent ? 'page' : undefined}
+                style={style}
+              >
+                <span class="ct-sq" aria-hidden="true"></span>
+                <span class="ct-g-l">{entry.label}</span>
+                <svg class="ct-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6 H10 M6.5 2.5 L10 6 L6.5 9.5" /></svg>
+              </a>
+            ),
+          )}
+        </nav>
+        <div class="ct-row ct-foot" style={timing(FOOT_AT, FOOT_DUR)}>
+          <ThemeSwitch />
+          <span class="ct-foot-tx">
+            <span class="ct-foot-k">Theme</span>
+            <span class="ct-foot-v ct-light">Light theme</span>
+            <span class="ct-foot-v ct-dark">Dark theme</span>
+          </span>
+        </div>
+        <div class="ct-row ct-foot-gh" style={timing(FOOT_AT + GROUP_STEP, FOOT_DUR)}>
+          <GitHubLink />
+        </div>
+      </div>
+    </div>
+  </div>
+</ct-menu>
+
+<style is:global>
+  /* Shown below 50rem on pages with a sidebar (Starlight shows the sidebar from 50rem), and below
+     72rem on splash pages, which have no sidebar and lose the section links below 72rem. */
+  .ct-menu { display: none; }
+  @media not all and (min-width: 50rem) { .ct-menu { display: contents; } }
+  @media not all and (min-width: 72rem) { .ct-menu[data-wide] { display: contents; } }
+
+  /* The page is held while the menu is open (released by the same script on every close). */
+  html.ct-locked, html.ct-locked body { overflow: hidden; }
+  /* Only where scrollbars take space: keep their gutter while the page is held, so the bar does not move. */
+  html.ct-gutter { scrollbar-gutter: stable; }
+
+  .ct-menu {
+    --ct-std: cubic-bezier(0.4, 0, 0.2, 1);
+    --ct-over: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  /* ---- the glyph: three plates gather, the middle one sinks into its shadow, two turn into a cross */
+  .ct-mi { display: block; overflow: visible; }
+  .ct-mi .sh { stroke: var(--ct-host); }
+  .ct-mi .fg { stroke: currentColor; }
+  .ct-mi .t, .ct-mi .r { transform-box: view-box; transform-origin: 0 0; }
+  .ct-mi .t-top { transform: translate(0px, -6px) scaleX(1); }
+  .ct-mi .t-mid { transform: translate(0px, 0px) scaleX(1); }
+  .ct-mi .t-bot { transform: translate(-3px, 6px) scaleX(0.625); }
+  .ct-mi .r { transform: rotate(0deg); }
+  /* Closing: untwist 130 ms, then spread from 110 ms for 150 ms. */
+  .ct-mi .t { transition: transform 150ms var(--ct-over, ease) 110ms; }
+  .ct-mi .r { transition: transform 130ms var(--ct-std, ease); }
+  :is(.ct-menu-btn[aria-expanded='true'], .ct-search-open .ct-menu-btn) .ct-mi {
+    & .t-top, & .t-bot, & .t-mid { transform: translate(0px, 0px) scaleX(1); }
+    & .t-mid { transform: translate(0px, 0px) scaleX(0); }
+    & .fg .t-mid { transform: translate(1.6px, 1.6px) scaleX(0); }
+    & .r-top { transform: rotate(45deg); }
+    & .r-bot { transform: rotate(-45deg); }
+    /* Opening: gather 170 ms, then twist from 150 ms for 270 ms with a small overshoot. */
+    & .t { transition: transform 170ms var(--ct-std); }
+    & .r { transition: transform 270ms var(--ct-over) 150ms; }
+  }
+
+  /* ---- layers: scrim, ring and panel, each clipped by a circle centred on the button */
+  /* Out of flow: the menu sits in the bar's flex row through `display: contents`, and an in-flow
+     layer box would add one more gap after the button. Its children are all fixed. */
+  .ct-layers { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden; transition: visibility 0s linear 260ms; }
+  .ct-menu.is-open .ct-layers { visibility: visible; transition-delay: 0s; }
+  .ct-scrim {
+    position: fixed; inset: var(--sl-nav-height) 0 0 0; z-index: calc(var(--sl-z-index-navbar) - 1);
+    background: var(--ct-scrim);
+    clip-path: circle(0px at var(--sx, 100%) var(--sy, 0px));
+    transition: clip-path 220ms var(--ct-std);
+  }
+  .ct-menu-sheet {
+    position: fixed; z-index: var(--sl-z-index-navbar);
+    top: calc(var(--sl-nav-height) + 10px); right: 14px;
+    width: min(26rem, calc(100% - 24px));
+  }
+  .ct-ring, .ct-panel { border-radius: 14px; box-sizing: border-box; }
+  .ct-ring {
+    position: absolute; inset: 0; background: var(--ct-host-d);
+    clip-path: circle(14px at var(--cx, 100%) var(--cy, 0px));
+    transition: clip-path 220ms var(--ct-std);
+  }
+  .ct-panel {
+    position: relative; display: flex; flex-direction: column; gap: 6px;
+    max-height: calc(100dvh - var(--sl-nav-height) - 24px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 12px; border: 1.5px solid var(--ct-ink); background: var(--ct-paper); color: var(--ct-ink);
+    box-shadow: 4px 4px 0 var(--ct-host-d);
+    clip-path: circle(0px at var(--cx, 100%) var(--cy, 0px));
+    transition: clip-path 220ms var(--ct-std);
+  }
+  .ct-menu.is-open {
+    & .ct-scrim { clip-path: circle(var(--rs, 150vmax) at var(--sx, 100%) var(--sy, 0px)); transition-duration: 420ms; }
+    & .ct-ring { clip-path: circle(calc(var(--rp, 150vmax) + 14px) at var(--cx, 100%) var(--cy, 0px)); transition-duration: 420ms; }
+    & .ct-panel { clip-path: circle(var(--rp, 150vmax) at var(--cx, 100%) var(--cy, 0px)); transition-duration: 420ms; }
+  }
+
+  /* ---- rows wipe in from the left with their own delay; on the way out all go together in 100 ms */
+  .ct-row {
+    clip-path: inset(-4px 100% -8px -4px); transform: translateX(-10px);
+    transition: clip-path 100ms var(--ct-std), transform 100ms var(--ct-std);
+  }
+  .ct-menu.is-open .ct-row {
+    clip-path: inset(-4px -8px -8px -4px); transform: translateX(0px);
+    transition: clip-path var(--dur) var(--ct-std) var(--t), transform var(--dur) var(--ct-std) var(--t);
+  }
+
+  .ct-nav { display: flex; flex-direction: column; gap: 2px; }
+  .ct-nav ul { list-style: none; margin: 0; padding: 0; }
+  .ct-nav li { margin: 0; }
+  .ct-nav > * { --own-f: var(--ct-paper); --own-d: var(--ct-ink); }
+  .ct-menu .ct-host { --own-f: var(--ct-host-f); --own-d: var(--ct-host-d); }
+  .ct-menu .ct-react { --own-f: var(--ct-react-f); --own-d: var(--ct-react-d); }
+  .ct-grp { border: 1.5px solid transparent; border-radius: 10px; }
+  .ct-grp.is-expanded {
+    margin: 4px 3px 6px 0; padding-bottom: 6px; border-color: var(--ct-ink); background: var(--ct-paper);
+    box-shadow: 3px 3px 0 var(--own-d);
+  }
+  .ct-g {
+    display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; box-sizing: border-box;
+    padding: 0 10.5px; margin: 0; border: 0; border-radius: 10px; background: transparent;
+    color: var(--ct-ink); text-decoration: none; cursor: pointer; font: inherit; text-align: start;
+  }
+  a.ct-g { padding: 0 12px; }
+  .ct-g:hover { background: var(--sl-color-gray-6); }
+  .ct-g-l { font: 600 16px/22px var(--ct-display); white-space: nowrap; }
+  .ct-g-n { margin-inline-start: auto; font: 12px var(--sl-font-mono); color: var(--ct-muted); }
+  .ct-chev { flex: none; transition: transform 150ms var(--ct-std); }
+  .ct-g[aria-expanded='true'] .ct-chev { transform: rotate(90deg); }
+  .ct-arrow { flex: none; margin-inline-start: auto; }
+  .ct-sq {
+    flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 4px;
+    border: 1.5px solid var(--own-d, var(--ct-ink)); background: var(--own-f, var(--ct-paper));
+  }
+  .ct-sq.soon { border-style: dashed; border-color: var(--ct-line); background: transparent; }
+  .ct-tag {
+    font: 10px/14px var(--sl-font-mono); letter-spacing: 0.8px; text-transform: uppercase; white-space: nowrap;
+    padding: 2px 7px; border: 1px solid var(--ct-line); border-radius: 999px; color: var(--ct-muted);
+  }
+  .ct-tag.soon { border-style: dashed; }
+  /* A group opens and closes in 150 ms, without the stagger. */
+  .ct-links {
+    display: block; clip-path: inset(-4px -8px -8px -4px);
+    transition: clip-path 150ms var(--ct-std), display 150ms allow-discrete;
+  }
+  .ct-links[hidden] { display: none; clip-path: inset(0 0 100% 0); }
+  @starting-style { .ct-links:not([hidden]) { clip-path: inset(0 0 100% 0); } }
+  .ct-link {
+    display: flex; align-items: center; gap: 10px; height: 40px; box-sizing: border-box; margin: 0 6px;
+    padding: 0 12px 0 28px; border-radius: 4px; font-size: 15px; line-height: 20px; color: var(--ct-ink);
+    text-decoration: none; white-space: nowrap;
+  }
+  .ct-link > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .ct-link:hover { background: var(--sl-color-gray-6); }
+  /* Current page: ink, weight and a soft neutral fill, as in the side menu. No accent colour, no edge bar. */
+  .ct-link.cur { background: var(--sl-color-gray-6); color: var(--ct-ink); font-weight: 600; }
+  .ct-here { margin-inline-start: auto; font: 500 10px var(--sl-font-mono); letter-spacing: 0.8px; text-transform: uppercase; }
+  .ct-menu :is(.ct-g, .ct-link):focus-visible { outline: 2px solid var(--ct-focus); outline-offset: -2px; }
+
+  .ct-foot {
+    display: flex; align-items: center; gap: 14px; margin-top: auto;
+    padding: 14px 6px 4px 4px; border-top: 1.5px solid var(--ct-ink);
+  }
+  /* The GitHub plate under the theme switch; the footer's top rule above it belongs to the first row. */
+  .ct-foot-gh { padding: 4px 6px 6px 4px; }
+  .ct-foot-gh .ct-gh-label { display: inline; }
+  .ct-foot-tx { display: flex; flex-direction: column; }
+  .ct-foot-k { font: 11px/16px var(--sl-font-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--ct-muted); }
+  .ct-foot-v { font-size: 14px; line-height: 20px; font-weight: 500; }
+  :root[data-theme='light'] .ct-foot-v.ct-dark, :root:not([data-theme='light']) .ct-foot-v.ct-light { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ct-menu, .ct-menu * { transition: none !important; }
+  }
+</style>
+
+<script>
+  const SIDEBAR_FROM = '(min-width: 50rem)';
+  const LINKS_FROM = '(min-width: 72rem)';
+  const FOCUSABLE = 'a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])';
+
+  // checkVisibility() is missing in older Safari and Firefox; fall back to layout boxes.
+  const visible = (el: HTMLElement) =>
+    typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+  class NuibMenu extends HTMLElement {
+    private button!: HTMLButtonElement;
+    private panel!: HTMLElement;
+    private scrim!: HTMLElement;
+    private inerted: HTMLElement[] = [];
+
+    connectedCallback() {
+      this.button = this.querySelector('.ct-menu-btn')!;
+      this.panel = this.querySelector('.ct-panel')!;
+      this.scrim = this.querySelector('.ct-scrim')!;
+
+      this.button.addEventListener('click', () => (this.isOpen ? this.close(true) : this.open()));
+      this.scrim.addEventListener('click', () => this.close(true));
+      // Following a link closes the menu (a hash link stays on the page).
+      this.panel.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a[href]')) this.close(false);
+      });
+      this.querySelectorAll<HTMLButtonElement>('.ct-g[aria-controls]').forEach((g) =>
+        g.addEventListener('click', () => this.toggleGroup(g)),
+      );
+      document.addEventListener('keydown', (e) => this.onKey(e));
+      this.measureScrollbar();
+      addEventListener('resize', () => this.measureScrollbar());
+
+      // The menu exists only below the width where the sidebar or the section links take over.
+      const query = matchMedia(this.hasAttribute('data-wide') ? LINKS_FROM : SIDEBAR_FROM);
+      query.addEventListener('change', () => query.matches && this.close(false));
+      // Coming back through the history cache must not restore a locked page.
+      addEventListener('pageshow', (e) => e.persisted && this.close(false));
+
+      // Menu and search are exclusive: when Starlight opens its search dialog (click or Ctrl/⌘ K),
+      // the menu closes, and the menu button shows the cross that closes search.
+      new MutationObserver(() => {
+        const searching = document.body.hasAttribute('data-search-modal-open');
+        this.classList.toggle('ct-search-open', searching);
+        if (searching) this.gutter(true);
+        else if (!this.isOpen) this.gutter(false);
+          if (searching && this.isOpen) this.close(false);
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-search-modal-open'] });
+    }
+
+    get isOpen() {
+      return this.classList.contains('is-open');
+    }
+
+    /** Measure the circle from the centre of the button at the moment it is pressed. */
+    private measure() {
+      const b = this.button.getBoundingClientRect();
+      const x = b.left + b.width / 2;
+      const y = b.top + b.height / 2;
+      const far = (box: DOMRect, pad: number) =>
+        Math.ceil(Math.hypot(Math.max(x - box.left, box.right - x) + pad, Math.max(y - box.top, box.bottom - y) + pad));
+      const p = this.panel.getBoundingClientRect();
+      const s = this.scrim.getBoundingClientRect();
+      // The panel grows when a group opens, up to the bottom of the screen: cover that box too.
+      const tallest = new DOMRect(p.left, p.top, p.width, Math.max(p.height, s.bottom - p.top));
+      this.style.setProperty('--cx', `${x - p.left}px`);
+      this.style.setProperty('--cy', `${y - p.top}px`);
+      this.style.setProperty('--rp', `${far(tallest, 4)}px`);
+      this.style.setProperty('--sx', `${x - s.left}px`);
+      this.style.setProperty('--sy', `${y - s.top}px`);
+      this.style.setProperty('--rs', `${far(s, 0)}px`);
+    }
+
+    open() {
+      if (this.isOpen) return;
+      this.measure();
+      this.classList.add('is-open');
+      this.button.setAttribute('aria-expanded', 'true');
+      this.hold(true);
+      // Focus moves to the first group; the panel is visible from this frame on.
+      this.panel.querySelector<HTMLElement>('.ct-g')?.focus({ preventScroll: true });
+    }
+
+    close(returnFocus: boolean) {
+      if (!this.isOpen) return;
+      const hadFocus = this.panel.contains(document.activeElement);
+      this.classList.remove('is-open');
+      this.button.setAttribute('aria-expanded', 'false');
+      this.hold(false);
+      if (returnFocus || hadFocus) {
+        this.button.focus({ preventScroll: true });
+        // Widening the window hides the button, and focus() on a hidden element does nothing (focus
+        // would fall to <body>). Move it to the theme switch, which is visible at every width.
+        if (document.activeElement !== this.button && hadFocus) {
+          this.closest('header')?.querySelector<HTMLElement>('.right-group > starlight-theme-switch .ts-btn')?.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    /** Lock the page scroll and make everything outside the bar inert; always undone on close. */
+    private hold(on: boolean) {
+      this.gutter(on || document.body.hasAttribute('data-search-modal-open'));
+      document.documentElement.classList.toggle('ct-locked', on);
+      if (on) {
+        this.inerted = [...document.querySelectorAll<HTMLElement>('.main-frame, nav.sidebar, .sl-skip-link')];
+        this.inerted.forEach((el) => (el.inert = true));
+      } else {
+        this.inerted.forEach((el) => (el.inert = false));
+        this.inerted = [];
+      }
+    }
+
+    /** Keep the scrollbar's space while scrolling is locked (menu or Starlight's search). The width
+        is measured while the page is not locked; with overlay scrollbars there is nothing to keep. */
+    private scrollbar = 0;
+    private measureScrollbar() {
+      const root = document.documentElement;
+      if (!root.classList.contains('ct-gutter') && !document.body.hasAttribute('data-search-modal-open') && !this.isOpen) {
+        this.scrollbar = innerWidth - root.clientWidth;
+      }
+    }
+    private gutter(on: boolean) {
+      document.documentElement.classList.toggle('ct-gutter', on && this.scrollbar > 0);
+    }
+
+    private toggleGroup(g: HTMLButtonElement) {
+      const list = document.getElementById(g.getAttribute('aria-controls')!)!;
+      const expand = g.getAttribute('aria-expanded') !== 'true';
+      g.setAttribute('aria-expanded', String(expand));
+      list.hidden = !expand;
+      g.parentElement!.classList.toggle('is-expanded', expand);
+    }
+
+    private onKey(e: KeyboardEvent) {
+      if (!this.isOpen) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.close(true);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      // Tab stays inside the bar and the panel while the menu is open.
+      const header = this.closest('header') ?? this;
+      const items = [...header.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => visible(el));
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !header.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !header.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+  customElements.define('ct-menu', NuibMenu);
+</script>

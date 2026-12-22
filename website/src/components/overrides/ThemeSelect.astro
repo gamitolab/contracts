@@ -1,0 +1,155 @@
+---
+// One plate button replaces Starlight's three-option theme select.
+// It keeps Starlight's contract: `data-theme` on <html> and the `starlight-theme` localStorage key
+// ('light' | 'dark', or empty for "follow the system"), so the no-flash script in ThemeProvider still works.
+---
+
+<starlight-theme-switch>
+  <button type="button" class="ts-btn" aria-label="Switch to dark theme">
+    <svg class="ts-ic" viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <g class="rays" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="7.60" y1="0.00" x2="10.00" y2="0.00" />
+        <line x1="5.37" y1="5.37" x2="7.07" y2="7.07" />
+        <line x1="0.00" y1="7.60" x2="0.00" y2="10.00" />
+        <line x1="-5.37" y1="5.37" x2="-7.07" y2="7.07" />
+        <line x1="-7.60" y1="0.00" x2="-10.00" y2="0.00" />
+        <line x1="-5.37" y1="-5.37" x2="-7.07" y2="-7.07" />
+        <line x1="0.00" y1="-7.60" x2="0.00" y2="-10.00" />
+        <line x1="5.37" y1="-5.37" x2="7.07" y2="-7.07" />
+      </g>
+      <circle class="core" r="4.5" fill="currentColor" />
+      <circle class="bite" r="6.5" fill="var(--ct-paper)" />
+      <path class="star" d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z" fill="currentColor" />
+    </svg>
+  </button>
+</starlight-theme-switch>
+
+<style is:global>
+  starlight-theme-switch { display: inline-flex; }
+  .ts-btn {
+    width: 40px; height: 40px; box-sizing: border-box; flex: none; display: grid; place-items: center;
+    padding: 0; margin: 0; border: 1.5px solid var(--ct-ink); border-radius: 10px;
+    background: var(--ct-paper); color: var(--ct-ink); cursor: pointer;
+    box-shadow: 3px 3px 0 var(--ct-host-d);
+    transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+  }
+  .ts-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ct-host-d); }
+  .ts-btn:active, .ts-btn[data-busy] { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ct-host-d); }
+  .ts-btn:focus-visible { outline: 2px solid var(--ct-focus); outline-offset: 3px; }
+  .ts-ic { display: block; overflow: visible; }
+  .ts-ic .rays, .ts-ic .core, .ts-ic .bite, .ts-ic .star { transform-box: view-box; transform-origin: 0 0; }
+  .ts-ic .rays { transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1), opacity 420ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .ts-ic .core { transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+  .ts-ic .bite { transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .ts-ic .star { transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+  /* Sun: the light theme shows it. */
+  :root[data-theme='light'] .ts-ic .rays { transform: rotate(0deg) scale(1); opacity: 1; }
+  :root[data-theme='light'] .ts-ic .core { transform: scale(1); }
+  :root[data-theme='light'] .ts-ic .bite { transform: translate(13px, -13px) scale(0); }
+  :root[data-theme='light'] .ts-ic .star { transform: translate(6.5px, -6.5px) scale(0); }
+  /* Moon: the dark theme shows it; the star arrives 140 ms late. */
+  :root:not([data-theme='light']) .ts-ic .rays { transform: rotate(60deg) scale(0.3); opacity: 0; }
+  :root:not([data-theme='light']) .ts-ic .core { transform: scale(1.67); }
+  :root:not([data-theme='light']) .ts-ic .bite { transform: translate(4px, -3.5px) scale(1); }
+  :root:not([data-theme='light']) .ts-ic .star { transform: translate(6.5px, -6.5px) scale(1); transition-duration: 280ms; transition-delay: 140ms; }
+  @media (prefers-reduced-motion: reduce) {
+    .ts-btn, .ts-ic * { transition: none !important; }
+  }
+  /* While the reveal runs, drop the default cross-fade; the new snapshot is clipped by script. */
+  :root[data-theme-reveal]::view-transition-old(root),
+  :root[data-theme-reveal]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  :root[data-theme-reveal]::view-transition-old(root) { z-index: 1; }
+  :root[data-theme-reveal]::view-transition-new(root) { z-index: 2; }
+  /* Ring: the old snapshot is cut away 12px beyond the circle, so the pair's background shows as a band. */
+  @property --ts-r { syntax: '<length>'; inherits: true; initial-value: 0px; }
+  :root[data-theme-reveal]::view-transition-image-pair(root) { background: var(--ct-host-d); }
+  :root[data-theme-reveal]::view-transition-old(root) {
+    -webkit-mask-image: radial-gradient(circle at var(--ts-x) var(--ts-y), transparent calc(var(--ts-r) + 12px), #000 calc(var(--ts-r) + 12.5px));
+    mask-image: radial-gradient(circle at var(--ts-x) var(--ts-y), transparent calc(var(--ts-r) + 12px), #000 calc(var(--ts-r) + 12.5px));
+  }
+</style>
+
+<script>
+  const KEY = 'starlight-theme';
+  const MS = 520;
+  const EASE = 'cubic-bezier(.4, 0, .2, 1)';
+  const root = document.documentElement;
+  const light = matchMedia('(prefers-color-scheme: light)');
+
+  const system = (): 'light' | 'dark' => (light.matches ? 'light' : 'dark');
+  const stored = (): 'light' | 'dark' | null => {
+    try {
+      const v = localStorage.getItem(KEY);
+      return v === 'light' || v === 'dark' ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const current = (): 'light' | 'dark' => (root.dataset.theme === 'light' ? 'light' : 'dark');
+
+  class StarlightThemeSwitch extends HTMLElement {
+    private button!: HTMLButtonElement;
+
+    connectedCallback() {
+      this.button = this.querySelector('button')!;
+      this.apply(stored() ?? system());
+      this.button.addEventListener('click', () => this.toggle());
+      // Follow the system only while the visitor has no stored choice.
+      light.addEventListener('change', () => {
+        if (!stored()) this.apply(system());
+      });
+    }
+
+    /** Set the theme and keep the accessible name of every switch on the page in step (the bar has
+        one and the mobile menu footer another). */
+    private apply(theme: 'light' | 'dark') {
+      root.dataset.theme = theme;
+      const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+      document.querySelectorAll('starlight-theme-switch button').forEach((b) => b.setAttribute('aria-label', label));
+    }
+
+    /** Store the choice only when it differs from the system; clear it when it equals it. */
+    private persist(theme: 'light' | 'dark') {
+      try {
+        if (theme === system()) localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, theme);
+      } catch {
+        /* storage unavailable: the choice lasts for this page only */
+      }
+    }
+
+    private toggle() {
+      const next = current() === 'dark' ? 'light' : 'dark';
+      this.persist(next);
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce || typeof document.startViewTransition !== 'function') {
+        this.apply(next);
+        return;
+      }
+      const box = this.button.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      this.button.setAttribute('data-busy', '');
+      root.style.setProperty('--ts-x', `${x}px`);
+      root.style.setProperty('--ts-y', `${y}px`);
+      root.setAttribute('data-theme-reveal', '');
+      const vt = document.startViewTransition(() => this.apply(next));
+      vt.ready.then(() => {
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { duration: MS, easing: EASE, pseudoElement: '::view-transition-new(root)' },
+        );
+        root.animate(
+          { '--ts-r': ['0px', `${r}px`] },
+          { duration: MS, easing: EASE, pseudoElement: '::view-transition-old(root)' },
+        );
+      }).catch(() => {});
+      vt.finished.finally(() => {
+        root.removeAttribute('data-theme-reveal');
+        this.button.removeAttribute('data-busy');
+      });
+    }
+  }
+  customElements.define('starlight-theme-switch', StarlightThemeSwitch);
+</script>
